@@ -72,7 +72,11 @@ export interface ReportsTranslations {
     selectionCount: (count: number) => string;
     button: string;
     submitting: string;
+    download: string;
     success: string;
+    expiryHint: string;
+    jobStatus: (status: string) => string;
+    progress: (rowCount?: number, sheetCount?: number) => string;
     ineligible: string;
     errors: {
       emptySelection: string;
@@ -85,6 +89,9 @@ export interface ReportsTranslations {
       timeout: string;
       network: string;
       invalidResponse: string;
+      stillGenerating: string;
+      expired: string;
+      tooManyJobs: string;
     };
   };
   showHiddenCampaigns: {
@@ -324,7 +331,19 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
         `${count} campaign${count === 1 ? '' : 's'} selected`,
       button: 'Download Campaign Audience Report',
       submitting: 'Preparing click report...',
+      download: 'Download report',
       success: 'Click report download started.',
+      expiryHint: 'Completed reports expire after 24 hours.',
+      jobStatus: status =>
+        ({
+          pending: 'Preparing report...',
+          processing: 'Preparing report...',
+          completed: 'Report ready to download.',
+          failed: 'Report generation failed.',
+          expired: 'Report expired; create a new export.',
+        })[status] || 'Preparing report...',
+      progress: (rowCount, sheetCount) =>
+        `Preparing${rowCount != null ? ` ${rowCount.toLocaleString()} rows` : ''}${rowCount != null && sheetCount != null ? ' across' : ''}${sheetCount != null ? ` ${sheetCount} sheet${sheetCount === 1 ? '' : 's'}` : ''}.`,
       ineligible:
         'A click report is available only for campaigns with an ad link.',
       errors: {
@@ -342,6 +361,10 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
           'Network error while downloading the click report. Please check your connection and try again.',
         invalidResponse:
           'The server returned an invalid click report response.',
+        stillGenerating: 'The report is still being generated.',
+        expired: 'Report expired; create a new export.',
+        tooManyJobs:
+          'You already have too many active report exports. Please wait for one to finish.',
       },
     },
     showHiddenCampaigns: {
@@ -578,7 +601,19 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
       selectionCount: (count: number) => `${count} ارسال انتخاب شده`,
       button: 'دانلود گزارش مخاطبان ارسال',
       submitting: 'در حال آماده‌سازی گزارش کلیک...',
+      download: 'دانلود گزارش',
       success: 'دانلود گزارش کلیک آغاز شد.',
+      expiryHint: 'گزارش‌های آماده‌شده پس از ۲۴ ساعت منقضی می‌شوند.',
+      jobStatus: status =>
+        ({
+          pending: 'در حال آماده‌سازی گزارش...',
+          processing: 'در حال آماده‌سازی گزارش...',
+          completed: 'گزارش آماده دانلود است.',
+          failed: 'ایجاد گزارش ناموفق بود.',
+          expired: 'گزارش منقضی شده است؛ گزارش جدیدی ایجاد کنید.',
+        })[status] || 'در حال آماده‌سازی گزارش...',
+      progress: (rowCount, sheetCount) =>
+        `در حال آماده‌سازی${rowCount != null ? ` ${rowCount.toLocaleString()} ردیف` : ''}${sheetCount != null ? ` در ${sheetCount} شیت` : ''}.`,
       ineligible:
         'گزارش کلیک فقط برای ارسال‌های دارای لینک ضمیمه‌شده در دسترس است.',
       errors: {
@@ -595,6 +630,10 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
         network:
           'هنگام دانلود گزارش کلیک خطای شبکه رخ داد. اتصال خود را بررسی کرده و دوباره تلاش کنید.',
         invalidResponse: 'پاسخ سرور برای گزارش کلیک نامعتبر بود.',
+        stillGenerating: 'گزارش همچنان در حال ایجاد است.',
+        expired: 'گزارش منقضی شده است؛ گزارش جدیدی ایجاد کنید.',
+        tooManyJobs:
+          'تعداد گزارش‌های در حال ایجاد شما بیش از حد مجاز است. منتظر بمانید تا یکی از آن‌ها کامل شود.',
       },
     },
     showHiddenCampaigns: {
