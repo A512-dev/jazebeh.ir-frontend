@@ -160,6 +160,28 @@ export interface BinaryApiResponse {
   filename?: string;
 }
 
+export type CampaignAudienceClickReportJobStatus =
+  | 'pending'
+  | 'processing'
+  | 'completed'
+  | 'failed'
+  | 'expired';
+
+export interface CampaignAudienceClickReportJob {
+  id: string;
+  status: CampaignAudienceClickReportJobStatus;
+  campaign_ids: number[];
+  row_count: number;
+  sheet_count: number;
+  byte_size: number;
+  error_code?: string | null;
+  error_message?: string | null;
+  created_at: string;
+  started_at?: string | null;
+  completed_at?: string | null;
+  expires_at?: string | null;
+}
+
 class ApiService {
   private baseUrl: string;
   private accessToken: string | null = null;
@@ -284,6 +306,8 @@ class ApiService {
         return 'NOT_FOUND';
       case 409:
         return 'CONFLICT_ERROR';
+      case 410:
+        return 'GONE';
       case 423:
         return 'RESOURCE_LOCKED';
       case 429:
@@ -1714,6 +1738,57 @@ class ApiService {
     campaignIds: number[]
   ): Promise<BinaryApiResponse> {
     return this.exportCampaignAudienceReport({ campaign_ids: campaignIds });
+  }
+
+  async createCampaignAudienceClickReportJob(
+    campaignIds: number[]
+  ): Promise<ApiResponse<CampaignAudienceClickReportJob>> {
+    const normalizedCampaignIds = Array.from(
+      new Set(
+        (Array.isArray(campaignIds) ? campaignIds : []).filter(
+          id => Number.isInteger(id) && Number.isFinite(id) && id > 0
+        )
+      )
+    );
+
+    if (normalizedCampaignIds.length === 0) {
+      return this.createErrorResponse('CAMPAIGN_IDS_REQUIRED');
+    }
+
+    return this.request<CampaignAudienceClickReportJob>(
+      '/campaigns/audience-click-report/jobs',
+      {
+        method: 'POST',
+        body: JSON.stringify({ campaign_ids: normalizedCampaignIds }),
+      }
+    );
+  }
+
+  async getCampaignAudienceClickReportJob(
+    jobId: string
+  ): Promise<ApiResponse<CampaignAudienceClickReportJob>> {
+    const normalizedJobId = jobId.trim();
+    if (!normalizedJobId) return this.createErrorResponse('INVALID_JOB_ID');
+
+    return this.request<CampaignAudienceClickReportJob>(
+      `/campaigns/audience-click-report/jobs/${encodeURIComponent(normalizedJobId)}`,
+      { method: 'GET', cache: 'no-store' }
+    );
+  }
+
+  async downloadCampaignAudienceClickReportJob(
+    jobId: string
+  ): Promise<BinaryApiResponse> {
+    const normalizedJobId = jobId.trim();
+    if (!normalizedJobId) return { success: false, message: 'INVALID_JOB_ID' };
+
+    return this.requestBinary(
+      `/campaigns/audience-click-report/jobs/${encodeURIComponent(normalizedJobId)}/download`,
+      {
+        expectedContentType:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }
+    );
   }
   async exportCampaignAudienceReport(
     request: ExportCampaignAudienceReportRequest
