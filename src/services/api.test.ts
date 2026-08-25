@@ -305,6 +305,96 @@ describe('campaign audience click-report export API', () => {
     jestGlobals.restoreAllMocks();
   });
 
+  it('creates a report job with normalized IDs and reads its status', async () => {
+    const fetchMock = jestGlobals
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            success: true,
+            data: { id: 'job-uuid', status: 'pending' },
+          }),
+          { status: 202, headers: { 'content-type': 'application/json' } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              id: 'job-uuid',
+              status: 'processing',
+              row_count: 4300000,
+              sheet_count: 5,
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        )
+      );
+
+    await expect(
+      apiService.createCampaignAudienceClickReportJob([17, 4, 17, -1])
+    ).resolves.toMatchObject({
+      success: true,
+      data: { id: 'job-uuid', status: 'pending' },
+    });
+    await expect(
+      apiService.getCampaignAudienceClickReportJob('job-uuid')
+    ).resolves.toMatchObject({
+      success: true,
+      data: { row_count: 4300000, sheet_count: 5 },
+    });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('/campaigns/audience-click-report/jobs'),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ campaign_ids: [17, 4] }),
+      })
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining('/campaigns/audience-click-report/jobs/job-uuid'),
+      expect.objectContaining({ method: 'GET', cache: 'no-store' })
+    );
+  });
+
+  it('downloads a completed report job as an Excel file', async () => {
+    const report = new Blob(['report'], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const fetchMock = jestGlobals.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(report, {
+        status: 200,
+        headers: {
+          'content-type':
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'content-disposition':
+            'attachment; filename="campaign_audience_report.xlsx"',
+        },
+      })
+    );
+
+    await expect(
+      apiService.downloadCampaignAudienceClickReportJob('job-uuid')
+    ).resolves.toMatchObject({
+      success: true,
+      filename: 'campaign_audience_report.xlsx',
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining(
+        '/campaigns/audience-click-report/jobs/job-uuid/download'
+      ),
+      expect.objectContaining({
+        method: 'GET',
+        headers: expect.objectContaining({
+          Authorization: 'Bearer access-token',
+        }),
+      })
+    );
+  });
+
   it('posts one normalized campaign ID payload with auth and downloads Excel', async () => {
     const report = new Blob(['report'], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
