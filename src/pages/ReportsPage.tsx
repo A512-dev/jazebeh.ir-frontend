@@ -118,6 +118,9 @@ const ReportsPage: React.FC = () => {
   const {
     exportClickReport: exportCampaignAudienceClickReport,
     isExporting: isExportingCampaignAudienceClickReport,
+    downloadClickReport: downloadCampaignAudienceClickReport,
+    isDownloading: isDownloadingCampaignAudienceClickReport,
+    job: campaignAudienceClickReportJob,
   } = useCampaignAudienceClickReportExport(copy);
 
   // Track previous filter values to skip stale-page fetch when filters reset pagination
@@ -612,9 +615,12 @@ const ReportsPage: React.FC = () => {
             copy={copy}
             selectedCount={selectedCampaignIds.length}
             isSubmitting={isExportingCampaignAudienceClickReport}
+            isDownloading={isDownloadingCampaignAudienceClickReport}
+            job={campaignAudienceClickReportJob}
             onSubmit={() =>
               exportCampaignAudienceClickReport(selectedCampaignIds)
             }
+            onDownload={downloadCampaignAudienceClickReport}
           />
         ) : null}
 
