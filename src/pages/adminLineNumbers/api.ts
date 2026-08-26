@@ -4,6 +4,7 @@ import {
   AdminCreateLineNumberRequest,
   AdminLineNumberDTO,
   AdminLineNumberReportItem,
+  AdminUpdateLineNumberPriceFactorRequest,
 } from '../../types/admin';
 import { AdminLineNumberReorderItem } from './types';
 
@@ -51,6 +52,10 @@ export const adminLineNumbersApi = {
   reorder: (items: AdminLineNumberReorderItem[]) =>
     withAdminAccessToken<{ updated: boolean }>(() =>
       adminApi.updateLineNumbersBatch({ items })
+    ),
+  updatePriceFactor: (payload: AdminUpdateLineNumberPriceFactorRequest) =>
+    withAdminAccessToken<AdminLineNumberDTO>(() =>
+      adminApi.updateLineNumberPriceFactor(payload)
     ),
   report: () =>
     withAdminAccessToken<AdminLineNumberReportItem[]>(() =>
