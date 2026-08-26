@@ -32,9 +32,11 @@ const AdminLineNumbersPage: React.FC = () => {
     reportError,
     hasOrderChanges,
     savingOrder,
+    updatingPriceFactorFor,
     refreshAll,
     reorderLineNumber,
     saveOrder,
+    updatePriceFactor,
   } = useAdminLineNumbersData({
     copy,
     onError: showError,
@@ -102,8 +104,10 @@ const AdminLineNumbersPage: React.FC = () => {
         error={lineNumbersError}
         hasOrderChanges={hasOrderChanges}
         savingOrder={savingOrder}
+        updatingPriceFactorFor={updatingPriceFactorFor}
         onReorder={reorderLineNumber}
         onSaveOrder={() => void saveOrder()}
+        onUpdatePriceFactor={updatePriceFactor}
       />
 
       <LineNumbersReportTable
