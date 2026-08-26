@@ -10,6 +10,7 @@ export interface AdminLineNumbersCopy {
     save: string;
     cancel: string;
     submit: string;
+    update: string;
     confirm: string;
     close: string;
     yes: string;
@@ -23,6 +24,7 @@ export interface AdminLineNumbersCopy {
     priority: string;
     priceFactor: string;
     active: string;
+    actions: string;
     noItems: string;
   };
   report: {
@@ -75,6 +77,7 @@ export interface AdminLineNumbersCopy {
     loadReportFailed: string;
     createFailed: string;
     reorderFailed: string;
+    updatePriceFactorFailed: string;
     validationFailed: string;
     lineNumberAlreadyExists: string;
     lineNumberValueRequired: string;
@@ -85,6 +88,7 @@ export interface AdminLineNumbersCopy {
   success: {
     created: string;
     orderSaved: string;
+    priceFactorUpdated: string;
   };
 }
 
@@ -100,6 +104,7 @@ const en: AdminLineNumbersCopy = {
     save: 'Save',
     cancel: 'Cancel',
     submit: 'Submit',
+    update: 'Update',
     confirm: 'Confirm',
     close: 'Close',
     yes: 'Yes',
@@ -113,6 +118,7 @@ const en: AdminLineNumbersCopy = {
     priority: 'Priority',
     priceFactor: 'Price Factor',
     active: 'Active',
+    actions: 'Actions',
     noItems: 'No line numbers found',
   },
   report: {
@@ -165,6 +171,7 @@ const en: AdminLineNumbersCopy = {
     loadReportFailed: 'Failed to load the line number report.',
     createFailed: 'Failed to create the line number.',
     reorderFailed: 'Failed to save the new order.',
+    updatePriceFactorFailed: 'Failed to update the price factor.',
     validationFailed: 'Validation failed.',
     lineNumberAlreadyExists: 'Line number already exists.',
     lineNumberValueRequired: 'Line number is required.',
@@ -175,6 +182,7 @@ const en: AdminLineNumbersCopy = {
   success: {
     created: 'Line number created successfully.',
     orderSaved: 'Line number order saved.',
+    priceFactorUpdated: 'Line number price factor updated.',
   },
 };
 
@@ -191,6 +199,7 @@ const fa: AdminLineNumbersCopy = {
     save: 'ذخیره',
     cancel: 'انصراف',
     submit: 'ثبت',
+    update: 'به‌روزرسانی',
     confirm: 'تأیید',
     close: 'بستن',
     yes: 'بله',
@@ -204,6 +213,7 @@ const fa: AdminLineNumbersCopy = {
     priority: 'اولویت',
     priceFactor: 'ضریب قیمت',
     active: 'فعال',
+    actions: 'عملیات',
     noItems: 'سرشماره‌ای یافت نشد',
   },
   report: {
@@ -257,6 +267,7 @@ const fa: AdminLineNumbersCopy = {
     loadReportFailed: 'دریافت گزارش سرشماره‌ها ناموفق بود.',
     createFailed: 'ایجاد سرشماره ناموفق بود.',
     reorderFailed: 'ذخیره ترتیب جدید ناموفق بود.',
+    updatePriceFactorFailed: 'به‌روزرسانی ضریب قیمت ناموفق بود.',
     validationFailed: 'اعتبارسنجی ناموفق بود.',
     lineNumberAlreadyExists: 'این سرشماره قبلاً ثبت شده است.',
     lineNumberValueRequired: 'سرشماره الزامی است.',
@@ -267,6 +278,7 @@ const fa: AdminLineNumbersCopy = {
   success: {
     created: 'سرشماره با موفقیت ایجاد شد.',
     orderSaved: 'ترتیب سرشماره‌ها ذخیره شد.',
+    priceFactorUpdated: 'ضریب قیمت سرشماره با موفقیت به‌روزرسانی شد.',
   },
 };
 
