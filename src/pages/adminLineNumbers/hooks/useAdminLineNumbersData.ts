@@ -34,6 +34,9 @@ export const useAdminLineNumbersData = ({
 
   const [hasOrderChanges, setHasOrderChanges] = useState(false);
   const [savingOrder, setSavingOrder] = useState(false);
+  const [updatingPriceFactorFor, setUpdatingPriceFactorFor] = useState<
+    string | null
+  >(null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -220,6 +223,56 @@ export const useAdminLineNumbersData = ({
     }
   }, [copy, lineNumbers, onError, onSuccess]);
 
+  const updatePriceFactor = useCallback(
+    async (lineNumber: string, priceFactorValue: string) => {
+      const priceFactor = Number(priceFactorValue);
+      if (!Number.isFinite(priceFactor) || priceFactor <= 0) {
+        onError(copy.validation.priceFactorInvalid);
+        return false;
+      }
+
+      setUpdatingPriceFactorFor(lineNumber);
+      try {
+        const response = await adminLineNumbersApi.updatePriceFactor({
+          line_number: lineNumber,
+          price_factor: priceFactor,
+        });
+
+        if (!isMountedRef.current) {
+          return false;
+        }
+
+        if (!response.success || !response.data) {
+          const message = mapRequestError(
+            response.error?.code,
+            response.message || copy.errors.updatePriceFactorFailed,
+            copy
+          );
+          onError(message);
+          return false;
+        }
+
+        setLineNumbers(currentItems =>
+          currentItems.map(item =>
+            item.id === response.data!.id ? response.data! : item
+          )
+        );
+        onSuccess(copy.success.priceFactorUpdated);
+        return true;
+      } catch {
+        if (isMountedRef.current) {
+          onError(copy.errors.updatePriceFactorFailed);
+        }
+        return false;
+      } finally {
+        if (isMountedRef.current) {
+          setUpdatingPriceFactorFor(null);
+        }
+      }
+    },
+    [copy, onError, onSuccess]
+  );
+
   return {
     lineNumbers,
     lineNumbersLoading,
@@ -229,10 +282,12 @@ export const useAdminLineNumbersData = ({
     reportError,
     hasOrderChanges,
     savingOrder,
+    updatingPriceFactorFor,
     reloadLineNumbers: loadLineNumbers,
     reloadReport: loadReport,
     refreshAll,
     reorderLineNumber,
     saveOrder,
+    updatePriceFactor,
   };
 };
