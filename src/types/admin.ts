@@ -99,6 +99,11 @@ export interface AdminLineNumberDTO {
   updated_at: string;
 }
 
+export interface AdminUpdateLineNumberPriceFactorRequest {
+  line_number: string;
+  price_factor: number;
+}
+
 // Batch update
 export interface AdminUpdateLineNumberItem {
   id: number;
@@ -122,7 +127,9 @@ export interface AdminLineNumberReportItem {
 }
 
 export interface AdminListCampaignsFilter {
-  title?: string;
+  campaign_title?: string;
+  bundle_title?: string;
+  customer_name?: string;
   status?:
     | 'initiated'
     | 'in-progress'
