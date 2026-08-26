@@ -9,6 +9,7 @@ import {
   AdminLoginVerifyOTPResponse,
   AdminCreateLineNumberRequest,
   AdminLineNumberDTO,
+  AdminUpdateLineNumberPriceFactorRequest,
   AdminUpdateLineNumbersRequest,
   AdminLineNumberReportItem,
   AdminListCampaignsFilter,
@@ -493,6 +494,19 @@ class AdminApiService {
     });
   }
 
+  async updateLineNumberPriceFactor(
+    payload: AdminUpdateLineNumberPriceFactorRequest
+  ): Promise<ApiResponse<AdminLineNumberDTO>> {
+    return this.requestJson<AdminLineNumberDTO>(
+      '/admin/line-numbers/price-factor',
+      {
+        method: 'PUT',
+        headers: this.getAdminAuthHeaders(),
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
   async getLineNumbersReport(): Promise<
     ApiResponse<AdminLineNumberReportItem[]>
   > {
@@ -510,7 +524,9 @@ class AdminApiService {
     filter: AdminListCampaignsFilter = {}
   ): Promise<ApiResponse<AdminListCampaignsResponse>> {
     const qs = new URLSearchParams();
-    if (filter.title) qs.set('title', filter.title);
+    if (filter.campaign_title) qs.set('campaign_title', filter.campaign_title);
+    if (filter.bundle_title) qs.set('bundle_title', filter.bundle_title);
+    if (filter.customer_name) qs.set('customer_name', filter.customer_name);
     if (filter.status) qs.set('status', filter.status);
     if (filter.start_date) qs.set('start_date', filter.start_date);
     if (filter.end_date) qs.set('end_date', filter.end_date);
