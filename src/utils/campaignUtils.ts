@@ -394,8 +394,9 @@ export const serializeCampaignPayload = (
       campaignData.content.shortLinkDomain?.trim()
         ? campaignData.content.shortLinkDomain.trim()
         : null,
-    job_category: campaignData.segment.jobCategory || undefined,
-    job: campaignData.segment.job || undefined,
+    // Required by the legacy API, but no longer selected in the UI.
+    job_category: '-',
+    job: '-',
     platform,
     platform_settings_id:
       platform === 'sms'
