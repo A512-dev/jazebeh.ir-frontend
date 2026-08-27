@@ -6,6 +6,7 @@ import {
 } from '../../types/bundle';
 
 export const BUNDLE_TOAST_DURATION_MS = 3000;
+export const BUNDLE_LEGACY_JOB_VALUE = '-';
 
 export const INITIAL_BUNDLE_FORM_VALUES: BundleCreateFormValues = {
   title: '',
