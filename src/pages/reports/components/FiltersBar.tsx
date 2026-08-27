@@ -262,6 +262,18 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
             <option value='lowest_click_rate'>
               {copy.orderOptions.lowestClickRate}
             </option>
+            <option value='schedule_at_asc'>
+              {copy.orderOptions.scheduleAtAsc}
+            </option>
+            <option value='schedule_at_desc'>
+              {copy.orderOptions.scheduleAtDesc}
+            </option>
+            <option value='schedule_time_asc'>
+              {copy.orderOptions.scheduleTimeAsc}
+            </option>
+            <option value='schedule_time_desc'>
+              {copy.orderOptions.scheduleTimeDesc}
+            </option>
           </select>
         </div>
       </div>
