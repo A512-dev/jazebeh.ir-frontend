@@ -17,7 +17,10 @@ import { useCreateBundleForm } from './bundles/hooks/useCreateBundleForm';
 import { useUrlValidation } from '../components/campaign/content/useUrlValidation';
 import { contentI18n } from '../components/campaign/content/contentTranslations';
 import { CreateBundleResponse } from '../types/bundle';
-import { BUNDLE_TOAST_DURATION_MS } from './bundles/utils';
+import {
+  BUNDLE_LEGACY_JOB_VALUE,
+  BUNDLE_TOAST_DURATION_MS,
+} from './bundles/utils';
 import { resetBundlesCache } from '../components/campaign/content/useBundles';
 
 const CreateBundlePage: React.FC = () => {
@@ -81,11 +84,10 @@ const CreateBundlePage: React.FC = () => {
         level3s: [],
         platform: 'sms',
         bundleId,
-        jobCategory:
-          isAgency && values.jobCategory.trim()
-            ? values.jobCategory.trim()
-            : '',
-        job: isAgency && values.job.trim() ? values.job.trim() : '',
+        jobCategory: isAgency
+          ? values.jobCategory.trim()
+          : BUNDLE_LEGACY_JOB_VALUE,
+        job: isAgency ? values.job.trim() : BUNDLE_LEGACY_JOB_VALUE,
       },
       content: {
         insertLink: values.insertLink,
