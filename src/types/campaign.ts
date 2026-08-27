@@ -566,7 +566,11 @@ export interface ListSMSCampaignsParams {
     | 'phase_test_first'
     | 'phase_execution_first'
     | 'highest_click_rate'
-    | 'lowest_click_rate';
+    | 'lowest_click_rate'
+    | 'schedule_at_asc'
+    | 'schedule_at_desc'
+    | 'schedule_time_asc'
+    | 'schedule_time_desc';
   campaign_title?: string;
   bundle_title?: string;
   status?:
