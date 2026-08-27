@@ -33,6 +33,10 @@ export interface ReportsTranslations {
     phaseExecutionFirst: string;
     highestClickRate: string;
     lowestClickRate: string;
+    scheduleAtAsc: string;
+    scheduleAtDesc: string;
+    scheduleTimeAsc: string;
+    scheduleTimeDesc: string;
   };
   bulkHide: {
     modeToggle: string;
@@ -284,6 +288,10 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
       phaseExecutionFirst: 'Phase: Execution First',
       highestClickRate: 'Highest Click Rate',
       lowestClickRate: 'Lowest Click Rate',
+      scheduleAtAsc: 'Scheduled Date: Earliest First',
+      scheduleAtDesc: 'Scheduled Date: Latest First',
+      scheduleTimeAsc: 'Scheduled Time: Earliest First',
+      scheduleTimeDesc: 'Scheduled Time: Latest First',
     },
     bulkHide: {
       modeToggle: 'Hide campaigns',
@@ -559,6 +567,10 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
       phaseExecutionFirst: 'فاز اجرا در ابتدا',
       highestClickRate: 'بیشترین نرخ کلیک',
       lowestClickRate: 'کمترین نرخ کلیک',
+      scheduleAtAsc: 'تاریخ زمان‌بندی: زودترین ابتدا',
+      scheduleAtDesc: 'تاریخ زمان‌بندی: دیرترین ابتدا',
+      scheduleTimeAsc: 'زمان ارسال: زودترین ابتدا',
+      scheduleTimeDesc: 'زمان ارسال: دیرترین ابتدا',
     },
     bulkHide: {
       modeToggle: 'مخفی کردن ارسال‌ها',
