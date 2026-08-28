@@ -122,10 +122,10 @@ const LevelStep: React.FC = () => {
   const [level3s, setLevel3s] = useState<string[]>(
     campaignData.segment.level3s || []
   );
-  const [jobCategory, setJobCategory] = useState<string>(
-    campaignData.segment.jobCategory || '-'
-  );
-  const [job, setJob] = useState<string>(campaignData.segment.job || '-');
+  // Job fields are hidden in this form. Agency values come from the selected
+  // bundle; non-agency campaigns retain the legacy placeholder.
+  const jobCategory = isAgency ? campaignData.segment.jobCategory || '' : '-';
+  const job = isAgency ? campaignData.segment.job || '' : '-';
   const [audienceGrades, setAudienceGrades] = useState<AudienceGrade[]>(
     campaignData.segment.audienceGrades ?? []
   );
@@ -141,8 +141,10 @@ const LevelStep: React.FC = () => {
   // These legacy required values are no longer collected in the segment form.
   // Populate old drafts that predate the new defaults before validation runs.
   useEffect(() => {
-    const defaultJobCategory = campaignData.segment.jobCategory || '-';
-    const defaultJob = campaignData.segment.job || '-';
+    const defaultJobCategory = isAgency
+      ? campaignData.segment.jobCategory || ''
+      : '-';
+    const defaultJob = isAgency ? campaignData.segment.job || '' : '-';
 
     if (
       campaignData.segment.jobCategory !== defaultJobCategory ||
@@ -150,7 +152,12 @@ const LevelStep: React.FC = () => {
     ) {
       updateLevel({ jobCategory: defaultJobCategory, job: defaultJob });
     }
-  }, [campaignData.segment.jobCategory, campaignData.segment.job, updateLevel]);
+  }, [
+    campaignData.segment.jobCategory,
+    campaignData.segment.job,
+    isAgency,
+    updateLevel,
+  ]);
 
   const isTargetAudienceExcelFileModeByValue = (value: unknown): boolean =>
     value !== null && value !== undefined;
@@ -453,8 +460,6 @@ const LevelStep: React.FC = () => {
           : null
       );
       setAudienceGrades(normalized.segment.audienceGrades || []);
-      setJobCategory(normalized.segment.jobCategory || '-');
-      setJob(normalized.segment.job || '-');
 
       lastInitiatedFetchedRef.current = true;
     };
@@ -809,11 +814,16 @@ const LevelStep: React.FC = () => {
     updateLevel({ audienceGrades: grades });
   };
 
-  const handleBundleChange = (value: number | null) => {
+  const handleBundleChange = (
+    value: number | null,
+    bundle?: { jobCategory: string; job: string }
+  ) => {
     targetingModeSequenceRef.current += 1;
     const bundleChanged = value !== campaignData.segment.bundleId;
     updateLevel({
       bundleId: value,
+      jobCategory: isAgency ? bundle?.jobCategory || '' : '-',
+      job: isAgency ? bundle?.job || '' : '-',
       ...(bundleChanged
         ? {
             selectedTagIds: [],
@@ -1294,6 +1304,9 @@ const LevelStep: React.FC = () => {
     const currentCampaign = campaignDataRef.current;
     if (currentCampaign.segment.platform === value) return;
 
+    // Build the persisted version before updating React state. The serializer
+    // omits empty optional fields, so the explicit empty values below are
+    // required to clear targeting belonging to the previous platform.
     const nextCampaign: CampaignData = {
       ...currentCampaign,
       segment: {
@@ -1379,9 +1392,6 @@ const LevelStep: React.FC = () => {
     });
 
     if (currentCampaign.uuid.trim()) {
-      // The generic serializer deliberately omits empty optional fields. A
-      // platform switch must instead send explicit empty values so the PUT
-      // clears targeting that is no longer valid for the new platform.
       const payload = {
         ...serializeCampaignPayload(nextCampaign, {
           includeContent: true,
@@ -1397,10 +1407,7 @@ const LevelStep: React.FC = () => {
         sex: '',
         city: [],
       };
-      void apiService.updateCampaign(
-        currentCampaign.uuid,
-        payload
-      );
+      void apiService.updateCampaign(currentCampaign.uuid, payload);
     }
   };
 
@@ -1421,8 +1428,6 @@ const LevelStep: React.FC = () => {
     setGradeCapacities({ A: 0, B: 0, C: 0 });
     setAudienceGrades([]);
     setTargetAudienceExcelFileName(null);
-    setJobCategory('-');
-    setJob('-');
     clearLevelSelection();
 
     resetCampaign();
