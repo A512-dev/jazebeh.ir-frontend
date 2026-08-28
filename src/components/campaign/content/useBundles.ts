@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
 import { apiService } from '../../../services/api';
 
-type BundleOption = { value: string; label: string };
+export type BundleOption = {
+  value: string;
+  label: string;
+  jobCategory: string;
+  job: string;
+};
 
 const bundlesCache = new Map<string, BundleOption[]>();
 const bundlesFetchInFlight = new Map<string, Promise<BundleOption[]>>();
@@ -58,6 +63,8 @@ export const useBundles = (accessToken: string | null) => {
           .map(item => ({
             value: String(item.id || ''),
             label: item.title || String(item.id || ''),
+            jobCategory: item.job_category?.trim() || '',
+            job: item.job?.trim() || '',
           }))
           .filter(option => option.value);
       })();
