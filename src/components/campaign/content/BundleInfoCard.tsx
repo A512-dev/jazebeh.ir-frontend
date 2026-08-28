@@ -1,14 +1,14 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Package } from 'lucide-react';
 import Card from '../../ui/Card';
 import FormField from '../../ui/FormField';
 import { useNavigation } from '../../../contexts/NavigationContext';
-import { useBundles } from './useBundles';
+import { BundleOption, useBundles } from './useBundles';
 
 interface BundleInfoCardProps {
   bundleId: number | null | undefined;
   phase: string | undefined;
-  onBundleChange: (value: number | null) => void;
+  onBundleChange: (value: number | null, bundle?: BundleOption) => void;
   onPhaseChange: (value: string) => void;
   accessToken: string | null;
   title: string;
@@ -45,6 +45,20 @@ const BundleInfoCard: React.FC<BundleInfoCardProps> = ({
   const { navigate } = useNavigation();
   const { bundleOptions, isLoading, error } = useBundles(accessToken);
   const hasNoBundles = !isLoading && !error && bundleOptions.length === 0;
+  const lastHydratedBundleRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!bundleId) return;
+    const bundle = bundleOptions.find(
+      option => option.value === String(bundleId)
+    );
+    if (!bundle) return;
+
+    const hydrationKey = `${bundle.value}:${bundle.jobCategory}:${bundle.job}`;
+    if (lastHydratedBundleRef.current === hydrationKey) return;
+    lastHydratedBundleRef.current = hydrationKey;
+    onBundleChange(bundleId, bundle);
+  }, [bundleId, bundleOptions, onBundleChange]);
 
   const phaseOptions = [
     { value: 'execution', label: phaseExecutionLabel },
@@ -70,9 +84,12 @@ const BundleInfoCard: React.FC<BundleInfoCardProps> = ({
                 type='select'
                 options={bundleOptions}
                 value={bundleId ? String(bundleId) : ''}
-                onChange={(val: string) =>
-                  onBundleChange(val ? Number(val) : null)
-                }
+                onChange={(val: string) => {
+                  const bundle = bundleOptions.find(
+                    option => option.value === val
+                  );
+                  onBundleChange(val ? Number(val) : null, bundle);
+                }}
                 required
                 placeholder={bundlePlaceholder}
               />
