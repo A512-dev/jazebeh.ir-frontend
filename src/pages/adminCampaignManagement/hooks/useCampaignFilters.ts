@@ -44,7 +44,9 @@ export const useCampaignFilters = ({
   copy,
   onInvalid,
 }: UseCampaignFiltersOptions) => {
-  const [title, setTitle] = useState('');
+  const [campaignTitle, setCampaignTitle] = useState('');
+  const [bundleTitle, setBundleTitle] = useState('');
+  const [customerName, setCustomerName] = useState('');
   const [status, setStatus] = useState<CampaignFilterStatus>(
     DEFAULT_CAMPAIGN_STATUS_FILTER
   );
@@ -74,8 +76,16 @@ export const useCampaignFilters = ({
   const buildParams = useCallback((): BuildResult => {
     const params: AdminListCampaignsFilter = {};
 
-    if (title.trim()) {
-      params.title = title.trim();
+    if (campaignTitle.trim()) {
+      params.campaign_title = campaignTitle.trim();
+    }
+
+    if (bundleTitle.trim()) {
+      params.bundle_title = bundleTitle.trim();
+    }
+
+    if (customerName.trim()) {
+      params.customer_name = customerName.trim();
     }
 
     if (status) {
@@ -108,7 +118,15 @@ export const useCampaignFilters = ({
     }
 
     return { params };
-  }, [title, status, start, end, copy.errors]);
+  }, [
+    campaignTitle,
+    bundleTitle,
+    customerName,
+    status,
+    start,
+    end,
+    copy.errors,
+  ]);
 
   const getAppliedParams = useCallback((): AdminListCampaignsFilter | null => {
     const result = buildParams();
@@ -122,11 +140,15 @@ export const useCampaignFilters = ({
   }, [buildParams, onInvalid]);
 
   return {
-    title,
+    campaignTitle,
+    bundleTitle,
+    customerName,
     status,
     start,
     end,
-    setTitle,
+    setCampaignTitle,
+    setBundleTitle,
+    setCustomerName,
     setStatus,
     setStart,
     setEnd,
