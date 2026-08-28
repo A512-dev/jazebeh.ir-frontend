@@ -115,6 +115,8 @@ describe('campaignUtils API serialization', () => {
       scheduleat: '2030-01-01T08:30:00.000Z',
       short_link_domain: null,
       line_number: '30001234',
+      job_category: '-',
+      job: '-',
       bundle_id: 11,
       phase: 'execution',
       finalize: false,
