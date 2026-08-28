@@ -57,14 +57,16 @@ export const useLineNumbers = (accessToken: string | null) => {
           line_number: string;
           price_factor?: number;
         }>;
-        return items.map(item => ({
-          value: item.line_number,
-          label: item.line_number,
-          priceFactor:
-            typeof item.price_factor === 'number'
-              ? item.price_factor
-              : undefined,
-        }));
+        return items
+          .map(item => ({
+            value: item.line_number,
+            label: item.line_number,
+            priceFactor:
+              typeof item.price_factor === 'number'
+                ? item.price_factor
+                : undefined,
+          }))
+          .sort((a, b) => a.label.localeCompare(b.label));
       })();
       activeLineNumbersFetchInFlight.set(accessToken, request);
     }
