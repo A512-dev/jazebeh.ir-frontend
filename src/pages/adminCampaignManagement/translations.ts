@@ -12,8 +12,12 @@ export interface AdminCampaignManagementCopy {
     notAvailable: string;
   };
   filters: {
-    titleLabel: string;
-    titlePlaceholder: string;
+    campaignTitleLabel: string;
+    campaignTitlePlaceholder: string;
+    bundleTitleLabel: string;
+    bundleTitlePlaceholder: string;
+    customerNameLabel: string;
+    customerNamePlaceholder: string;
     statusLabel: string;
     startDateLabel: string;
     endDateLabel: string;
@@ -154,8 +158,12 @@ const en: AdminCampaignManagementCopy = {
     notAvailable: '-',
   },
   filters: {
-    titleLabel: 'Title',
-    titlePlaceholder: 'Search by title',
+    campaignTitleLabel: 'Campaign Title',
+    campaignTitlePlaceholder: 'Search by campaign title',
+    bundleTitleLabel: 'Bundle Title',
+    bundleTitlePlaceholder: 'Search by bundle title',
+    customerNameLabel: 'Customer Name',
+    customerNamePlaceholder: 'Search by customer name',
     statusLabel: 'Status',
     startDateLabel: 'Start Date',
     endDateLabel: 'End Date',
@@ -302,8 +310,12 @@ const fa: AdminCampaignManagementCopy = {
     notAvailable: '-',
   },
   filters: {
-    titleLabel: 'عنوان/نام مشتری',
-    titlePlaceholder: 'جستجو بر اساس عنوان/نام مشتری',
+    campaignTitleLabel: 'عنوان کمپین',
+    campaignTitlePlaceholder: 'جستجو بر اساس عنوان کمپین',
+    bundleTitleLabel: 'عنوان بسته',
+    bundleTitlePlaceholder: 'جستجو بر اساس عنوان بسته',
+    customerNameLabel: 'نام مشتری',
+    customerNamePlaceholder: 'جستجو بر اساس نام مشتری',
     statusLabel: 'وضعیت',
     startDateLabel: 'تاریخ شروع',
     endDateLabel: 'تاریخ پایان',
