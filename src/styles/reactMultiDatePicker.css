@@ -622,6 +622,15 @@
   z-index: 100;
 }
 
+/*
+ * A date picker opened in a dialog must appear above the dialog. In
+ * particular, the campaign reschedule dialog has a scrollable body; its
+ * picker is portalled to avoid being cut off by that body.
+ */
+.rmdp-container {
+  z-index: 100;
+}
+
 .campaign-date-picker {
   display: inline-block;
   height: max-content;
