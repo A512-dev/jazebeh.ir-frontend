@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react';
 import { AdminGetCampaignResponse } from '../../../types/admin';
 import {
+  RESCHEDULE_MIN_LEAD_MINUTES,
   RESCHEDULE_HOUR_END,
   RESCHEDULE_HOUR_START,
-  RESCHEDULE_MIN_LEAD_MINUTES,
 } from '../constants';
 import { adminCampaignManagementApi } from '../api';
 import { AdminCampaignManagementCopy } from '../translations';
@@ -18,33 +18,80 @@ interface UseCampaignRescheduleOptions {
 
 const TEHRAN_TIMEZONE = 'Asia/Tehran';
 
-const isValidDate = (value: Date | null): value is Date =>
-  Boolean(value && !Number.isNaN(value.getTime()));
+const tehranDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: TEHRAN_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
 
-const getTehranHour = (date: Date): number =>
-  Number(
-    new Intl.DateTimeFormat('en', {
-      timeZone: TEHRAN_TIMEZONE,
-      hour: 'numeric',
-      hour12: false,
-    }).format(date)
+const getTehranParts = (date: Date) => {
+  const parts = tehranDateFormatter.formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find(item => item.type === type)?.value);
+
+  return {
+    year: part('year'),
+    month: part('month'),
+    day: part('day'),
+    hour: part('hour'),
+    minute: part('minute'),
+    second: part('second'),
+  };
+};
+
+const getTehranHour = (date: Date): number => getTehranParts(date).hour;
+
+// react-multi-date-picker renders native Date values in the browser timezone.
+// Give it a local Date with Tehran wall-clock fields so the Persian picker is
+// consistently Tehran-based, regardless of the admin's device timezone.
+const toTehranPickerDate = (date: Date): Date => {
+  const { year, month, day, hour, minute, second } = getTehranParts(date);
+  return new Date(year, month - 1, day, hour, minute, second);
+};
+
+const tehranWallTimeToUtc = (localDate: Date): Date => {
+  const utcWallTime = Date.UTC(
+    localDate.getFullYear(),
+    localDate.getMonth(),
+    localDate.getDate(),
+    localDate.getHours(),
+    localDate.getMinutes(),
+    localDate.getSeconds()
   );
+  let result = new Date(utcWallTime);
 
-const normalizeToRescheduleWindow = (date: Date): Date => {
-  const next = new Date(date);
-
-  if (getTehranHour(next) < RESCHEDULE_HOUR_START) {
-    next.setHours(RESCHEDULE_HOUR_START, 0, 0, 0);
-    return next;
+  // Resolve the Tehran offset for that wall time. Repeating handles offset
+  // transitions without relying on the browser's timezone.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const parts = getTehranParts(result);
+    const renderedWallTime = Date.UTC(
+      parts.year,
+      parts.month - 1,
+      parts.day,
+      parts.hour,
+      parts.minute,
+      parts.second
+    );
+    result = new Date(result.getTime() - (renderedWallTime - utcWallTime));
   }
 
-  if (getTehranHour(next) > RESCHEDULE_HOUR_END) {
-    next.setDate(next.getDate() + 1);
-    next.setHours(RESCHEDULE_HOUR_START, 0, 0, 0);
-    return next;
+  return result;
+};
+
+const getDefaultRescheduleDate = (): Date => {
+  const date = new Date(Date.now() + RESCHEDULE_MIN_LEAD_MINUTES * 60 * 1000);
+
+  // The picker is minute-based, so round up to keep the default valid.
+  if (date.getSeconds() || date.getMilliseconds()) {
+    date.setMinutes(date.getMinutes() + 1, 0, 0);
   }
 
-  return next;
+  return date;
 };
 
 export const useCampaignReschedule = ({
@@ -65,9 +112,7 @@ export const useCampaignReschedule = ({
   >(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const minFutureDate = normalizeToRescheduleWindow(
-    new Date(Date.now() + RESCHEDULE_MIN_LEAD_MINUTES * 60 * 1000)
-  );
+  const minFutureDate = getDefaultRescheduleDate();
   const minLocalDateTimeValue = toDateTimeLocalInputValue(minFutureDate);
 
   const mapErrorByCode = useCallback(
@@ -103,21 +148,11 @@ export const useCampaignReschedule = ({
 
   const openRescheduleModal = useCallback(
     (nextCampaign: AdminGetCampaignResponse) => {
-      const parsed = nextCampaign.scheduleat
-        ? new Date(nextCampaign.scheduleat)
-        : null;
-      const minimumBase = new Date(
-        Date.now() + RESCHEDULE_MIN_LEAD_MINUTES * 60 * 1000
-      );
-
-      const base = isValidDate(parsed)
-        ? new Date(Math.max(parsed.getTime(), minimumBase.getTime()))
-        : minimumBase;
-      const normalized = normalizeToRescheduleWindow(base);
+      const defaultDate = getDefaultRescheduleDate();
 
       setCampaign(nextCampaign);
-      setSelectedDate(normalized);
-      setEnInputValue(toDateTimeLocalInputValue(normalized));
+      setSelectedDate(defaultDate);
+      setEnInputValue(toDateTimeLocalInputValue(defaultDate));
       setValidationError(null);
       setConfirmOpen(false);
       setPendingScheduleAtUtc(null);
@@ -175,8 +210,9 @@ export const useCampaignReschedule = ({
         return;
       }
 
-      setSelectedDate(jsDate);
-      setEnInputValue(toDateTimeLocalInputValue(jsDate));
+      const tehranDate = tehranWallTimeToUtc(jsDate);
+      setSelectedDate(tehranDate);
+      setEnInputValue(toDateTimeLocalInputValue(tehranDate));
     } catch {
       setSelectedDate(null);
       setEnInputValue('');
@@ -293,6 +329,8 @@ export const useCampaignReschedule = ({
     selectedDate,
     enInputValue,
     minFutureDate,
+    faPickerDate: selectedDate ? toTehranPickerDate(selectedDate) : null,
+    faMinPickerDate: toTehranPickerDate(minFutureDate),
     minLocalDateTimeValue,
     validationError,
     confirmOpen,
