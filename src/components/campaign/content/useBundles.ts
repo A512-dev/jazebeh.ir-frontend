@@ -63,8 +63,11 @@ export const useBundles = (accessToken: string | null) => {
           .map(item => ({
             value: String(item.id || ''),
             label: item.title || String(item.id || ''),
-            jobCategory: item.job_category?.trim() || '',
-            job: item.job?.trim() || '',
+            // Campaign segmentation still sends these legacy values. Keep a
+            // bundle without either field usable by supplying the API's
+            // placeholder rather than an empty value.
+            jobCategory: item.job_category?.trim() || '-',
+            job: item.job?.trim() || '-',
           }))
           .filter(option => option.value);
       })();

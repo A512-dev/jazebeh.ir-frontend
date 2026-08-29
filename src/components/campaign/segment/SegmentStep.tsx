@@ -122,10 +122,10 @@ const LevelStep: React.FC = () => {
   const [level3s, setLevel3s] = useState<string[]>(
     campaignData.segment.level3s || []
   );
-  // Job fields are hidden in this form. Agency values come from the selected
-  // bundle; non-agency campaigns retain the legacy placeholder.
-  const jobCategory = isAgency ? campaignData.segment.jobCategory || '' : '-';
-  const job = isAgency ? campaignData.segment.job || '' : '-';
+  // Job fields are hidden in this form. Use the legacy placeholder when the
+  // selected bundle does not provide either value, including for agencies.
+  const jobCategory = campaignData.segment.jobCategory?.trim() || '-';
+  const job = campaignData.segment.job?.trim() || '-';
   const [audienceGrades, setAudienceGrades] = useState<AudienceGrade[]>(
     campaignData.segment.audienceGrades ?? []
   );
@@ -141,10 +141,8 @@ const LevelStep: React.FC = () => {
   // These legacy required values are no longer collected in the segment form.
   // Populate old drafts that predate the new defaults before validation runs.
   useEffect(() => {
-    const defaultJobCategory = isAgency
-      ? campaignData.segment.jobCategory || ''
-      : '-';
-    const defaultJob = isAgency ? campaignData.segment.job || '' : '-';
+    const defaultJobCategory = campaignData.segment.jobCategory?.trim() || '-';
+    const defaultJob = campaignData.segment.job?.trim() || '-';
 
     if (
       campaignData.segment.jobCategory !== defaultJobCategory ||
@@ -822,8 +820,8 @@ const LevelStep: React.FC = () => {
     const bundleChanged = value !== campaignData.segment.bundleId;
     updateLevel({
       bundleId: value,
-      jobCategory: isAgency ? bundle?.jobCategory || '' : '-',
-      job: isAgency ? bundle?.job || '' : '-',
+      jobCategory: bundle?.jobCategory?.trim() || '-',
+      job: bundle?.job?.trim() || '-',
       ...(bundleChanged
         ? {
             selectedTagIds: [],
