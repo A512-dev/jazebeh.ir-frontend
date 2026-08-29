@@ -57,11 +57,15 @@ const AdminCampaignsPage: React.FC = () => {
   });
 
   const {
-    title,
+    campaignTitle,
+    bundleTitle,
+    customerName,
     status,
     start,
     end,
-    setTitle,
+    setCampaignTitle,
+    setBundleTitle,
+    setCustomerName,
     setStatus,
     setStart,
     setEnd,
@@ -151,6 +155,7 @@ const AdminCampaignsPage: React.FC = () => {
     actionError,
     actionSubmitting,
     setActionComment,
+    approveCampaign,
     openActionModal,
     closeActionModal,
     submitAction,
@@ -163,11 +168,24 @@ const AdminCampaignsPage: React.FC = () => {
     },
   });
 
+  const handleSelectAction = useCallback(
+    (campaign: AdminGetCampaignResponse, action: CampaignActionType) => {
+      if (action === 'approve') {
+        void approveCampaign(campaign);
+        return;
+      }
+
+      openActionModal(campaign, action);
+    },
+    [approveCampaign, openActionModal]
+  );
+
   const {
     campaign: rescheduleCampaign,
     selectedDate: rescheduleSelectedDate,
     enInputValue: rescheduleEnInputValue,
-    minFutureDate,
+    faPickerDate: rescheduleFaPickerDate,
+    faMinPickerDate: rescheduleFaMinPickerDate,
     minLocalDateTimeValue,
     validationError: rescheduleValidationError,
     confirmOpen: rescheduleConfirmOpen,
@@ -226,14 +244,18 @@ const AdminCampaignsPage: React.FC = () => {
 
       <FiltersBar
         language={language}
-        title={title}
+        campaignTitle={campaignTitle}
+        bundleTitle={bundleTitle}
+        customerName={customerName}
         status={status}
         start={start}
         end={end}
         loading={loading}
         copy={copy}
         statusOptions={statusOptions}
-        onTitleChange={setTitle}
+        onCampaignTitleChange={setCampaignTitle}
+        onBundleTitleChange={setBundleTitle}
+        onCustomerNameChange={setCustomerName}
         onStatusChange={setStatus}
         onStartChange={setStart}
         onEndChange={setEnd}
@@ -253,7 +275,7 @@ const AdminCampaignsPage: React.FC = () => {
         columnAlignClass={columnAlignClass}
         loadMoreRef={loadMoreRef}
         onRetryLoadMore={handleRetryLoadMore}
-        onSelectAction={openActionModal}
+        onSelectAction={handleSelectAction}
         onOpenDetails={setDetailsCampaign}
         onOpenReschedule={openRescheduleModal}
       />
@@ -285,7 +307,8 @@ const AdminCampaignsPage: React.FC = () => {
         campaign={rescheduleCampaign}
         selectedDate={rescheduleSelectedDate}
         enInputValue={rescheduleEnInputValue}
-        minFutureDate={minFutureDate}
+        faPickerDate={rescheduleFaPickerDate}
+        faMinPickerDate={rescheduleFaMinPickerDate}
         minLocalDateTimeValue={minLocalDateTimeValue}
         validationError={rescheduleValidationError}
         confirmOpen={rescheduleConfirmOpen}
