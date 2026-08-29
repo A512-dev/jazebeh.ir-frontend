@@ -15,7 +15,8 @@ interface RescheduleCampaignModalProps {
   campaign: AdminGetCampaignResponse | null;
   selectedDate: Date | null;
   enInputValue: string;
-  minFutureDate: Date;
+  faPickerDate: Date | null;
+  faMinPickerDate: Date;
   minLocalDateTimeValue: string;
   validationError: string | null;
   confirmOpen: boolean;
@@ -35,7 +36,8 @@ const RescheduleCampaignModal: React.FC<RescheduleCampaignModalProps> = ({
   campaign,
   selectedDate,
   enInputValue,
-  minFutureDate,
+  faPickerDate,
+  faMinPickerDate,
   minLocalDateTimeValue,
   validationError,
   confirmOpen,
@@ -95,16 +97,20 @@ const RescheduleCampaignModal: React.FC<RescheduleCampaignModalProps> = ({
                     className='campaign-time-picker-24h'
                   />,
                 ]}
-                value={selectedDate || undefined}
+                value={faPickerDate || undefined}
                 minDate={
                   new DateObject({
-                    date: minFutureDate,
+                    date: faMinPickerDate,
                     calendar: gregorian,
                     locale: gregorian_en,
                   })
                 }
                 onChange={onFaDateTimeChange}
                 format='YYYY/MM/DD HH:mm'
+                // The modal body scrolls. Rendering the calendar in a portal
+                // prevents the popover from being clipped by that scroll area.
+                portal
+                calendarPosition='bottom-right'
                 containerClassName='campaign-date-picker'
                 inputClass='w-full rounded border border-gray-300 px-3 py-2'
               />
