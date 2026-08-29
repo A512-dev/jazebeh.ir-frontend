@@ -12,14 +12,18 @@ import { AdminCampaignManagementCopy } from '../translations';
 
 interface AdminCampaignFiltersBarProps {
   language: 'en' | 'fa';
-  title: string;
+  campaignTitle: string;
+  bundleTitle: string;
+  customerName: string;
   status: AdminListCampaignsFilter['status'] | undefined;
   start: string;
   end: string;
   loading: boolean;
   copy: AdminCampaignManagementCopy;
   statusOptions: CampaignStatusOption[];
-  onTitleChange: (value: string) => void;
+  onCampaignTitleChange: (value: string) => void;
+  onBundleTitleChange: (value: string) => void;
+  onCustomerNameChange: (value: string) => void;
   onStatusChange: (
     value: AdminListCampaignsFilter['status'] | undefined
   ) => void;
@@ -30,14 +34,18 @@ interface AdminCampaignFiltersBarProps {
 
 const FiltersBar: React.FC<AdminCampaignFiltersBarProps> = ({
   language,
-  title,
+  campaignTitle,
+  bundleTitle,
+  customerName,
   status,
   start,
   end,
   loading,
   copy,
   statusOptions,
-  onTitleChange,
+  onCampaignTitleChange,
+  onBundleTitleChange,
+  onCustomerNameChange,
   onStatusChange,
   onStartChange,
   onEndChange,
@@ -62,17 +70,41 @@ const FiltersBar: React.FC<AdminCampaignFiltersBarProps> = ({
 
   return (
     <>
-      <div className='mb-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4'>
+      <div className='mb-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3'>
         <div>
           <label className='block text-sm font-medium mb-1'>
-            {copy.filters.titleLabel}
+            {copy.filters.campaignTitleLabel}
           </label>
           <input
             type='text'
-            value={title}
-            onChange={e => onTitleChange(e.target.value)}
+            value={campaignTitle}
+            onChange={e => onCampaignTitleChange(e.target.value)}
             className='w-full border rounded px-3 py-2'
-            placeholder={copy.filters.titlePlaceholder}
+            placeholder={copy.filters.campaignTitlePlaceholder}
+          />
+        </div>
+        <div>
+          <label className='block text-sm font-medium mb-1'>
+            {copy.filters.bundleTitleLabel}
+          </label>
+          <input
+            type='text'
+            value={bundleTitle}
+            onChange={e => onBundleTitleChange(e.target.value)}
+            className='w-full border rounded px-3 py-2'
+            placeholder={copy.filters.bundleTitlePlaceholder}
+          />
+        </div>
+        <div>
+          <label className='block text-sm font-medium mb-1'>
+            {copy.filters.customerNameLabel}
+          </label>
+          <input
+            type='text'
+            value={customerName}
+            onChange={e => onCustomerNameChange(e.target.value)}
+            className='w-full border rounded px-3 py-2'
+            placeholder={copy.filters.customerNamePlaceholder}
           />
         </div>
         <div>
