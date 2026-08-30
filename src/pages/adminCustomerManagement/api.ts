@@ -1,6 +1,7 @@
 import adminApi from '../../services/adminApi';
 import {
   AdminCustomersSharesResponse,
+  AdminCustomersSharesRequest,
   AdminCustomerWithCampaignsResponse,
   AdminGetCampaignResponse,
   AdminCustomerDiscountHistoryItem,
@@ -9,9 +10,7 @@ import {
 import { ApiResponse } from '../../services/api';
 
 export const adminCustomerManagementApi = {
-  getCustomersShares: (
-    params: { start_date?: string; end_date?: string } = {}
-  ) =>
+  getCustomersShares: (params: AdminCustomersSharesRequest) =>
     adminApi.getCustomersShares(params) as Promise<
       ApiResponse<AdminCustomersSharesResponse>
     >,
