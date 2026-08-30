@@ -263,8 +263,10 @@ export interface AdminListLevel3OptionsResponse {
 
 // Admin Customer Management - Customers Shares
 export interface AdminCustomersSharesRequest {
-  start_date?: string; // RFC3339
-  end_date?: string; // RFC3339
+  start_date: string; // RFC3339
+  end_date: string; // RFC3339
+  page: number;
+  page_size: number;
 }
 
 export interface AdminCustomersSharesItem {
@@ -290,6 +292,9 @@ export interface AdminCustomersSharesResponse {
   sum_system_share: number;
   sum_tax_share: number;
   sum_total_sent: number;
+  page: number;
+  page_size: number;
+  has_more: boolean;
 }
 
 // Admin Customer Details with Campaigns
