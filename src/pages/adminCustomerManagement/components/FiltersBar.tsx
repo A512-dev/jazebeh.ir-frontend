@@ -32,6 +32,7 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
           </label>
           <input
             type='datetime-local'
+            required
             value={start}
             onChange={e => onStartChange(e.target.value)}
             className='w-full min-w-[220px] rounded-lg border border-gray-200 px-3 py-2 text-sm shadow-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500'
@@ -43,6 +44,7 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
           </label>
           <input
             type='datetime-local'
+            required
             value={end}
             onChange={e => onEndChange(e.target.value)}
             className='w-full min-w-[220px] rounded-lg border border-gray-200 px-3 py-2 text-sm shadow-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500'
@@ -51,7 +53,7 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
         <button
           className='inline-flex items-center justify-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-primary-700 disabled:opacity-60'
           onClick={onApply}
-          disabled={loading}
+          disabled={loading || !start || !end}
         >
           {loading ? copy.common.loading : copy.filters.apply}
         </button>
