@@ -802,13 +802,15 @@ class AdminApiService {
   }
 
   async getCustomersShares(
-    params: { start_date?: string; end_date?: string } = {}
+    params: import('../types/admin').AdminCustomersSharesRequest
   ): Promise<
     ApiResponse<import('../types/admin').AdminCustomersSharesResponse>
   > {
     const qs = new URLSearchParams();
-    if (params.start_date) qs.set('start_date', params.start_date);
-    if (params.end_date) qs.set('end_date', params.end_date);
+    qs.set('start_date', params.start_date);
+    qs.set('end_date', params.end_date);
+    qs.set('page', String(params.page));
+    qs.set('page_size', String(params.page_size));
     const response = await this.requestJson<
       import('../types/admin').AdminCustomersSharesResponse
     >(
