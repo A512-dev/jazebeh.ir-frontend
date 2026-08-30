@@ -8,6 +8,7 @@ import CustomersTable from './components/CustomersTable';
 import DetailsModal from './components/DetailsModal';
 import DiscountsHistoryModal from './components/DiscountsHistoryModal';
 import FiltersBar from './components/FiltersBar';
+import SharesPagination from './components/SharesPagination';
 import TotalsGrid from './components/TotalsGrid';
 import { useAdminCustomerManagement } from './hooks/useAdminCustomerManagement';
 import { getAdminCustomerManagementCopy } from './translations';
@@ -26,6 +27,8 @@ const AdminCustomerManagementPage: React.FC = () => {
   const {
     start,
     end,
+    page,
+    pageSize,
     loading,
     error,
     data,
@@ -79,7 +82,7 @@ const AdminCustomerManagementPage: React.FC = () => {
           end={end}
           onStartChange={setStart}
           onEndChange={setEnd}
-          onApply={load}
+          onApply={() => load({ page: 1 })}
           loading={loading}
           copy={copy}
         />
@@ -96,6 +99,20 @@ const AdminCustomerManagementPage: React.FC = () => {
           formatNumber={formatNumber}
           toPct={toPct}
         />
+
+        {data && (
+          <SharesPagination
+            page={data.page || page}
+            pageSize={data.page_size || pageSize}
+            hasMore={data.has_more}
+            loading={loading}
+            copy={copy}
+            onPageChange={nextPage => load({ page: nextPage })}
+            onPageSizeChange={nextPageSize =>
+              load({ page: 1, pageSize: nextPageSize })
+            }
+          />
+        )}
 
         <TotalsGrid totals={data} formatNumber={formatNumber} copy={copy} />
       </div>
