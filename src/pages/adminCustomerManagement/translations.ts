@@ -5,6 +5,7 @@ export interface AdminCustomerManagementCopy {
     startDate: string;
     endDate: string;
     apply: string;
+    dateRangeRequired: string;
   };
   table: {
     headers: {
@@ -36,6 +37,12 @@ export interface AdminCustomerManagementCopy {
     systemIncome: string;
     tax: string;
     totalSent: string;
+  };
+  pagination: {
+    page: string;
+    pageSize: string;
+    previous: string;
+    next: string;
   };
   modals: {
     detailsTitle: string;
@@ -156,6 +163,7 @@ const adminCustomerManagementEn: AdminCustomerManagementCopy = {
     startDate: 'Start Date',
     endDate: 'End Date',
     apply: 'Apply',
+    dateRangeRequired: 'Start and end dates are required.',
   },
   table: {
     headers: {
@@ -187,6 +195,12 @@ const adminCustomerManagementEn: AdminCustomerManagementCopy = {
     systemIncome: 'Sum System Income',
     tax: 'Sum Tax',
     totalSent: 'Sum Total Sent',
+  },
+  pagination: {
+    page: 'Page',
+    pageSize: 'Rows per page',
+    previous: 'Previous',
+    next: 'Next',
   },
   modals: {
     detailsTitle: 'Customer Details',
@@ -307,6 +321,7 @@ const adminCustomerManagementFa: AdminCustomerManagementCopy = {
     startDate: 'تاریخ شروع',
     endDate: 'تاریخ پایان',
     apply: 'اعمال',
+    dateRangeRequired: 'تاریخ شروع و پایان الزامی است.',
   },
   table: {
     headers: {
@@ -338,6 +353,12 @@ const adminCustomerManagementFa: AdminCustomerManagementCopy = {
     systemIncome: 'مجموع درآمد ما',
     tax: 'مجموع مالیات',
     totalSent: 'مجموع کل ارسال',
+  },
+  pagination: {
+    page: 'صفحه',
+    pageSize: 'تعداد در هر صفحه',
+    previous: 'قبلی',
+    next: 'بعدی',
   },
   modals: {
     detailsTitle: 'جزئیات مشتری',
