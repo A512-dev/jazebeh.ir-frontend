@@ -69,8 +69,8 @@ const CampaignsTable: React.FC<CampaignsTableProps> = ({
 }) => {
   return (
     <div className='overflow-x-auto'>
-      <table className='min-w-[2800px] table-fixed border text-sm'>
-        <colgroup>
+      <table className='block w-full text-sm md:table md:min-w-[2800px] md:table-fixed md:border'>
+        <colgroup className='hidden md:table-column-group'>
           <col className='w-[70px]' />
           <col className='w-[110px]' />
           <col className='w-[220px]' />
@@ -92,7 +92,7 @@ const CampaignsTable: React.FC<CampaignsTableProps> = ({
           <col className='w-[260px]' />
           <col className='w-[220px]' />
         </colgroup>
-        <thead className='bg-gray-50'>
+        <thead className='hidden bg-gray-50 md:table-header-group'>
           <tr>
             {HEADERS.map(headerKey => (
               <th
@@ -104,7 +104,7 @@ const CampaignsTable: React.FC<CampaignsTableProps> = ({
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className='block space-y-3 md:table-row-group md:space-y-0'>
           {loading && items.length === 0 ? (
             <tr>
               <td
