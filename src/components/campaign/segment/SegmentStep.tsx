@@ -1512,7 +1512,7 @@ const LevelStep: React.FC = () => {
         {platform === 'sms' && (
           <div className='md:col-span-2'>
             <LineNumberCard
-              value={campaignData.contencontentI18n[language].lineNumber || ''}
+              value={campaignData.content.lineNumber || ''}
               options={lineNumberOptions}
               isLoading={isLoadingLineNumbers}
               error={lineNumbersError}
