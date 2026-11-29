@@ -81,7 +81,9 @@ interface PersistedCampaignContext {
   audienceTargetingMethod: AudienceTargetingMethod;
 }
 
-const LevelStep: React.FC = () => {
+const LevelStep: React.FC<{
+  onCapacityStartPending?: (pending: boolean) => void;
+}> = ({ onCapacityStartPending }) => {
   const { language } = useLanguage();
   const t =
     campaignLevelI18n[language as keyof typeof campaignLevelI18n] ||
@@ -1573,6 +1575,7 @@ const LevelStep: React.FC = () => {
               />
             ) : null}
             <SmartTargetingExactCapacity
+              onStartPendingChange={onCapacityStartPending}
               campaignUuid={campaignData.uuid || undefined}
               selectedTagIds={campaignData.segment.selectedTagIds || []}
               selectedRawCapacity={
