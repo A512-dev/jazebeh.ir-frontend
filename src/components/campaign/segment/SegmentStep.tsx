@@ -52,7 +52,10 @@ import {
 } from '../../../utils/campaignCreationDraft';
 import { serializeCampaignPayload } from '../../../utils/campaignUtils';
 import { useCampaignValidation } from '../../../hooks/useCampaignValidation';
-import { isCurrentUsableSmartTargetingCapacity } from '../../../utils/smartTargetingCapacity';
+import {
+  isSmartTargetingCapacityActive,
+  isCurrentUsableSmartTargetingCapacity,
+} from '../../../utils/smartTargetingCapacity';
 import { getSmartTargetingExactCapacityInputKey } from '../../../utils/smartTargetingExecutionCalculation';
 import { useSmartTargetingTestSamplingSync } from './useSmartTargetingTestSamplingSync';
 
@@ -82,8 +85,9 @@ interface PersistedCampaignContext {
 }
 
 const LevelStep: React.FC<{
+  capacityStartPending?: boolean;
   onCapacityStartPending?: (pending: boolean) => void;
-}> = ({ onCapacityStartPending }) => {
+}> = ({ capacityStartPending = false, onCapacityStartPending }) => {
   const { language } = useLanguage();
   const t =
     campaignLevelI18n[language as keyof typeof campaignLevelI18n] ||
@@ -97,6 +101,14 @@ const LevelStep: React.FC<{
     ensureCampaignCreated,
     isCampaignCreationPending,
   } = useCampaign();
+  const [autoSelecting, setAutoSelecting] = useState(false);
+  const selectionLocked =
+    capacityStartPending ||
+    isSmartTargetingCapacityActive(
+      campaignData.segment.smartTargetingCapacityCalculation
+    );
+  const selectionLockedRef = useRef(selectionLocked);
+  selectionLockedRef.current = selectionLocked;
   const { accessToken, user } = useAuth();
   const { showError } = useToast();
   const { uploadMedia, isUploading } = useMediaUpload(accessToken);
@@ -899,6 +911,7 @@ const LevelStep: React.FC<{
     selectedRawCapacity: number,
     source: 'local' | 'server'
   ) => {
+    if (selectionLockedRef.current) return;
     updateLevel({
       audienceTargetingMethod: 'smart_targeting',
       selectedTagIds: tagIds,
@@ -1045,6 +1058,7 @@ const LevelStep: React.FC<{
   const handleSmartTargetingScoreClassesChange = useCallback(
     (scoreClasses: AudienceGrade[], source: 'local' | 'server') => {
       const current = campaignDataRef.current.segment;
+      if (source === 'local' && selectionLockedRef.current) return;
       const nextDirty = source === 'local';
       if (
         current.smartTargetingScoreClassesDirty === nextDirty &&
@@ -1531,6 +1545,8 @@ const LevelStep: React.FC<{
         {isSmartTargetingMode ? (
           <div className='md:col-span-2'>
             <SmartTargetingTagsTable
+              selectionLocked={selectionLocked}
+              onAutoSelecting={setAutoSelecting}
               bundleId={campaignData.segment.bundleId}
               campaignUuid={campaignData.uuid || undefined}
               selectedTagIds={campaignData.segment.selectedTagIds || []}
@@ -1555,6 +1571,7 @@ const LevelStep: React.FC<{
             />
             {isSmartTargetingTest ? (
               <SmartTargetingTestSamplingConfiguration
+                scoreClassesLocked={selectionLocked}
                 selectedTagCount={
                   campaignData.segment.selectedTagIds?.length ?? 0
                 }
@@ -1600,9 +1617,10 @@ const LevelStep: React.FC<{
               canCreateCampaign={campaignValidation.isStepCompleted(1)}
               preserveSelectionOrder={isSmartTargetingTest}
               selectionOrderIsPending={
-                isSmartTargetingTest &&
-                campaignData.segment.smartTargetingSelectionOrderPending ===
-                  true
+                autoSelecting ||
+                (isSmartTargetingTest &&
+                  campaignData.segment.smartTargetingSelectionOrderPending ===
+                    true)
               }
               showScoreClassSelector={!isSmartTargetingTest}
               syncScoreClassesFromCalculation={!isSmartTargetingTest}

@@ -1415,6 +1415,7 @@ const CampaignCreationPage: React.FC = () => {
           {(currentStep === 1 || capacityStartPending) && (
             <div hidden={currentStep !== 1}>
               <CampaignSegmentStep
+                capacityStartPending={capacityStartPending}
                 onCapacityStartPending={setCapacityStartPending}
               />
             </div>
