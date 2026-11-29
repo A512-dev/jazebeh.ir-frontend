@@ -14,7 +14,6 @@ import MessageMediaCard from './MessageMediaCard';
 import RubikaMessageCard from './RubikaMessageCard';
 import BaleMessageCard from './BaleMessageCard';
 import SplusMessageCard from './SplusMessageCard';
-import LineNumberCard from './LineNumberCard';
 import ShortLinkDomainCard from './ShortLinkDomainCard';
 import PlatformSettingsCard from './PlatformSettingsCard';
 import PlatformSettingsCta from './PlatformSettingsCta';
@@ -23,7 +22,6 @@ import { useUrlValidation } from './useUrlValidation';
 import { useLinkCharacter } from './useLinkCharacter';
 import { useScheduleTime } from './useScheduleTime';
 import { contentI18n } from './contentTranslations';
-import { useLineNumbers } from './useLineNumbers';
 import { useMediaUpload } from '../../../hooks/useMediaUpload';
 import { usePlatformSettingsList } from '../../../hooks/usePlatformSettingsList';
 import { useNavigation } from '../../../contexts/NavigationContext';
@@ -144,10 +142,6 @@ const ContentStep: React.FC = () => {
     updateContent({ scheduleAt });
   };
 
-  const handleLineNumberChange = (value: string) => {
-    updateContent({ lineNumber: value });
-  };
-
   const handleShortLinkDomainChange = (value: string | null) => {
     updateContent({ shortLinkDomain: value?.trim() ? value : null });
   };
@@ -249,38 +243,6 @@ const ContentStep: React.FC = () => {
     };
   }, [previewUrl]);
 
-  const {
-    lineNumberOptions,
-    isLoading: isLoadingLineNumbers,
-    error: lineNumbersError,
-  } = useLineNumbers(accessToken);
-
-  useEffect(() => {
-    const selectedLineNumber = campaignData.content.lineNumber;
-    if (
-      platform !== 'sms' ||
-      !accessToken ||
-      isLoadingLineNumbers ||
-      lineNumbersError ||
-      !selectedLineNumber
-    ) {
-      return;
-    }
-    if (
-      !lineNumberOptions.some(option => option.value === selectedLineNumber)
-    ) {
-      updateContent({ lineNumber: '' });
-    }
-  }, [
-    campaignData.content.lineNumber,
-    accessToken,
-    isLoadingLineNumbers,
-    lineNumberOptions,
-    lineNumbersError,
-    platform,
-    updateContent,
-  ]);
-
   useEffect(() => {
     const selectedId = campaignData.content.platformSettingsId;
     if (
@@ -338,7 +300,6 @@ const ContentStep: React.FC = () => {
       text: '',
       scheduleAt: undefined,
       shortLinkDomain: null,
-      lineNumber: '',
       platformSettingsId: null,
       mediaUuid: null,
     });
@@ -483,20 +444,7 @@ const ContentStep: React.FC = () => {
         </div>
 
         <div className='md:col-span-2'>
-          {platform === 'sms' ? (
-            <LineNumberCard
-              value={campaignData.content.lineNumber || ''}
-              options={lineNumberOptions}
-              isLoading={isLoadingLineNumbers}
-              error={lineNumbersError}
-              onChange={handleLineNumberChange}
-              title={t.lineNumber}
-              label={''}
-              placeholder={t.lineNumberPlaceholder}
-              helpText={''}
-              priceFactorLabel={t.linePriceFactor}
-            />
-          ) : (
+          {platform !== 'sms' && (
             <div className='space-y-2'>
               {platformOptionsError && (
                 <div className='text-xs text-red-600'>

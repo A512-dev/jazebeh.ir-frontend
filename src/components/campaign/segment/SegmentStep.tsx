@@ -1,3 +1,6 @@
+import LineNumberCard from '../content/LineNumberCard';
+import { useLineNumbers } from '../content/useLineNumbers';
+import { contentI18n } from '../content/contentTranslations';
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useCampaign } from '../../../hooks/useCampaign';
 import { apiService } from '../../../services/api';
@@ -127,6 +130,38 @@ const LevelStep: React.FC<{
   const [platform, setPlatform] = useState<CampaignPlatform>(
     campaignData.segment.platform || 'sms'
   );
+  const {
+    lineNumberOptions,
+    isLoading: isLoadingLineNumbers,
+    error: lineNumbersError,
+  } = useLineNumbers(platform === 'sms' ? accessToken : null);
+
+  useEffect(() => {
+    const selectedLineNumber = campaignData.content.lineNumber;
+    if (
+      platform !== 'sms' ||
+      !accessToken ||
+      isLoadingLineNumbers ||
+      lineNumbersError ||
+      !selectedLineNumber
+    ) {
+      return;
+    }
+    if (
+      !lineNumberOptions.some(option => option.value === selectedLineNumber)
+    ) {
+      updateContent({ lineNumber: '' });
+    }
+  }, [
+    campaignData.content.lineNumber,
+    accessToken,
+    isLoadingLineNumbers,
+    lineNumberOptions,
+    lineNumbersError,
+    platform,
+    updateContent,
+  ]);
+
   const [level1, setLevel1] = useState<string>(
     campaignData.segment.level1 || ''
   );
@@ -1490,6 +1525,22 @@ const LevelStep: React.FC<{
           />
         </div>
 
+        {platform === 'sms' && (
+          <div className='md:col-span-2'>
+            <LineNumberCard
+              value={campaignData.content.lineNumber || ''}
+              options={lineNumberOptions}
+              isLoading={isLoadingLineNumbers}
+              error={lineNumbersError}
+              onChange={value => updateContent({ lineNumber: value })}
+              title={contentI18n[language].lineNumber}
+              label={''}
+              placeholder={contentI18n[language].lineNumberPlaceholder}
+              helpText={''}
+              priceFactorLabel={contentI18n[language].linePriceFactor}
+            />
+          </div>
+        )}
         {/* Campaign Title */}
         <div className='md:col-span-2'>
           <TitleCard
