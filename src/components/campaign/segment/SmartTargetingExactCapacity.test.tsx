@@ -508,8 +508,6 @@ describe('SmartTargetingExactCapacity', () => {
     ).toBeTruthy();
     const indicator = screen.getByRole('button', { name: copy.calculating });
     expect(indicator.getAttribute('aria-busy')).toBe('true');
-    for (const checkbox of screen.getAllByRole('checkbox'))
-      expect(checkbox.closest('fieldset')?.disabled).toBe(true);
     expect(screen.queryByRole('button', { name: copy.calculate })).toBeNull();
   });
 

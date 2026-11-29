@@ -110,8 +110,6 @@ const LevelStep: React.FC<{
     isSmartTargetingCapacityActive(
       campaignData.segment.smartTargetingCapacityCalculation
     );
-  const selectionLockedRef = useRef(selectionLocked);
-  selectionLockedRef.current = selectionLocked;
   const { accessToken, user } = useAuth();
   const { showError } = useToast();
   const { uploadMedia, isUploading } = useMediaUpload(accessToken);
@@ -946,7 +944,6 @@ const LevelStep: React.FC<{
     selectedRawCapacity: number,
     source: 'local' | 'server'
   ) => {
-    if (selectionLockedRef.current) return;
     updateLevel({
       audienceTargetingMethod: 'smart_targeting',
       selectedTagIds: tagIds,
@@ -1093,7 +1090,6 @@ const LevelStep: React.FC<{
   const handleSmartTargetingScoreClassesChange = useCallback(
     (scoreClasses: AudienceGrade[], source: 'local' | 'server') => {
       const current = campaignDataRef.current.segment;
-      if (source === 'local' && selectionLockedRef.current) return;
       const nextDirty = source === 'local';
       if (
         current.smartTargetingScoreClassesDirty === nextDirty &&
@@ -1486,7 +1482,7 @@ const LevelStep: React.FC<{
   const level2Options = getLevel2Options(audienceSpec || null, level1);
 
   return (
-    <div className='space-y-8'>
+    <fieldset disabled={selectionLocked} className='min-w-0 space-y-8'>
       <div className='grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch'>
         {/* Bundle Info */}
         <div className='md:col-span-2'>
@@ -1596,7 +1592,6 @@ const LevelStep: React.FC<{
         {isSmartTargetingMode ? (
           <div className='md:col-span-2'>
             <SmartTargetingTagsTable
-              selectionLocked={selectionLocked}
               onAutoSelecting={setAutoSelecting}
               bundleId={campaignData.segment.bundleId}
               campaignUuid={campaignData.uuid || undefined}
@@ -1622,7 +1617,6 @@ const LevelStep: React.FC<{
             />
             {isSmartTargetingTest ? (
               <SmartTargetingTestSamplingConfiguration
-                scoreClassesLocked={selectionLocked}
                 selectedTagCount={
                   campaignData.segment.selectedTagIds?.length ?? 0
                 }
@@ -1809,7 +1803,7 @@ const LevelStep: React.FC<{
           </Button>
         </div>
       </div>
-    </div>
+    </fieldset>
   );
 };
 

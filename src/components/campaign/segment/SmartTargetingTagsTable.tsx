@@ -89,7 +89,6 @@ export interface SmartTargetingCopy {
 type SelectionChangeSource = 'local' | 'server';
 
 interface SmartTargetingTagsTableProps {
-  selectionLocked?: boolean;
   onAutoSelecting?: (pending: boolean) => void;
   bundleId?: number | null;
   campaignUuid?: string;
@@ -251,7 +250,6 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
   selectedRawCapacity,
   selectionIsDirty,
   preserveSelectionOrder = false,
-  selectionLocked = false,
   onAutoSelecting,
   initialSortBy = '',
   initialSortDirection = 'desc',
@@ -755,7 +753,6 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
   };
 
   const handleToggleRow = (row: SmartTargetingTagItem) => {
-    if (selectionLocked) return;
     const isSelected = selectedSet.has(row.tag_id);
     if (!isSelected && selectedTagIds.length >= MAX_AUTO_SELECT_COUNT) {
       setAutoError(copy.invalidAutoCount);
@@ -775,7 +772,6 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
   };
 
   const handleResetSelection = () => {
-    if (selectionLocked) return;
     if (selectedTagIds.length === 0) return;
 
     hasUserEditedRef.current = true;
@@ -966,7 +962,6 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
   }, [isAutoSelecting, onAutoSelecting]);
 
   const handleAutoSelect = async () => {
-    if (selectionLocked) return;
     if (autoInFlightRef.current) return;
 
     const activeSearch = search.trim();
@@ -1121,7 +1116,6 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
           <label className='block text-sm font-medium text-gray-700'>
             <span>{copy.sortByLabel}</span>
             <select
-              disabled={selectionLocked && preserveSelectionOrder}
               value={sortBy}
               onChange={event =>
                 handleSortByChange(
@@ -1147,7 +1141,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
                   event.target.value as SmartTargetingSortDirection
                 )
               }
-              disabled={!sortBy || (selectionLocked && preserveSelectionOrder)}
+              disabled={!sortBy}
               className='mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm disabled:bg-gray-100 disabled:text-gray-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500'
             >
               <option value='desc'>{copy.descending}</option>
@@ -1175,7 +1169,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
           </label>
           <Button
             onClick={handleAutoSelect}
-            disabled={selectionLocked || !bundleId || isAutoSelecting}
+            disabled={!bundleId || isAutoSelecting}
             className='md:w-fit'
           >
             {isAutoSelecting ? copy.autoSelecting : copy.autoSelectButton}
@@ -1183,7 +1177,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
           <Button
             variant='outline'
             onClick={handleResetSelection}
-            disabled={selectionLocked || selectedTagIds.length === 0}
+            disabled={selectedTagIds.length === 0}
             className='md:w-fit'
           >
             {copy.resetSelection}
@@ -1271,9 +1265,8 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
                         checked={checked}
                         onChange={() => handleToggleRow(row)}
                         disabled={
-                          selectionLocked ||
-                          (!checked &&
-                            selectedTagIds.length >= MAX_AUTO_SELECT_COUNT)
+                          !checked &&
+                          selectedTagIds.length >= MAX_AUTO_SELECT_COUNT
                         }
                         aria-label={row.tag_display_title || String(row.tag_id)}
                         className='h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50'

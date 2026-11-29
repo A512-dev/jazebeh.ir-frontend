@@ -5,7 +5,6 @@ import SmartTargetingScoreClassSelector from './SmartTargetingScoreClassSelector
 import type { SmartTargetingTestPreviewCopy } from './SmartTargetingTestSamplingPreview';
 
 interface SmartTargetingTestSamplingConfigurationProps {
-  scoreClassesLocked?: boolean;
   selectedTagCount: number;
   sampleSizePerTag: number;
   selectedScoreClasses: AudienceGrade[];
@@ -17,7 +16,6 @@ interface SmartTargetingTestSamplingConfigurationProps {
 const SmartTargetingTestSamplingConfiguration: React.FC<
   SmartTargetingTestSamplingConfigurationProps
 > = ({
-  scoreClassesLocked,
   selectedTagCount,
   sampleSizePerTag,
   selectedScoreClasses,
@@ -73,7 +71,6 @@ const SmartTargetingTestSamplingConfiguration: React.FC<
 
       <div className='mt-5'>
         <SmartTargetingScoreClassSelector
-          disabled={scoreClassesLocked}
           value={selectedScoreClasses}
           onChange={onScoreClassesChange}
           copy={copy}

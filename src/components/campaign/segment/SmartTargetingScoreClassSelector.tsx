@@ -17,7 +17,6 @@ interface SmartTargetingScoreClassSelectorProps {
   value: AudienceGrade[];
   onChange: (value: AudienceGrade[]) => void;
   copy: SmartTargetingScoreClassCopy;
-  disabled?: boolean;
   required?: boolean;
   requiredMessage?: string;
 }
@@ -30,7 +29,6 @@ const SmartTargetingScoreClassSelector: React.FC<
   value,
   onChange,
   copy,
-  disabled,
   required = false,
   requiredMessage,
 }) => {
@@ -53,7 +51,7 @@ const SmartTargetingScoreClassSelector: React.FC<
   };
 
   return (
-    <fieldset disabled={disabled}>
+    <fieldset>
       <legend className='text-sm font-medium text-gray-900'>
         {copy.scoreClassesLabel}{' '}
         {required ? <span className='text-red-600'>*</span> : null}

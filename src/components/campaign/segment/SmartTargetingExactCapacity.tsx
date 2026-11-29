@@ -951,7 +951,6 @@ const SmartTargetingExactCapacity: React.FC<
       {showScoreClassSelector ? (
         <div className='mt-5'>
           <SmartTargetingScoreClassSelector
-            disabled={isCalculationPending}
             value={normalizedScoreClasses}
             onChange={next => {
               onScoreClassesChange(next, 'local');
