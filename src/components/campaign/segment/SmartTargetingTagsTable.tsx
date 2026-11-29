@@ -89,6 +89,7 @@ export interface SmartTargetingCopy {
 type SelectionChangeSource = 'local' | 'server';
 
 interface SmartTargetingTagsTableProps {
+  onAutoSelecting?: (pending: boolean) => void;
   bundleId?: number | null;
   campaignUuid?: string;
   useCampaignEndpoints: boolean;
@@ -249,6 +250,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
   selectedRawCapacity,
   selectionIsDirty,
   preserveSelectionOrder = false,
+  onAutoSelecting,
   initialSortBy = '',
   initialSortDirection = 'desc',
   onSortChange,
@@ -953,6 +955,11 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
       ),
     };
   };
+
+  useEffect(() => {
+    onAutoSelecting?.(isAutoSelecting);
+    return () => onAutoSelecting?.(false);
+  }, [isAutoSelecting, onAutoSelecting]);
 
   const handleAutoSelect = async () => {
     if (autoInFlightRef.current) return;
