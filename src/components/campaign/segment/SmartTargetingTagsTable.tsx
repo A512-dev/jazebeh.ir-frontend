@@ -1,3 +1,4 @@
+import TagLabel from '../../ui/TagLabel';
 import React, {
   useCallback,
   useEffect,
@@ -1261,7 +1262,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
                           !checked &&
                           selectedTagIds.length >= MAX_AUTO_SELECT_COUNT
                         }
-                        aria-label={row.tag_display_title || String(row.tag_id)}
+                        aria-label={`${row.tag_display_title?.trim() || ''} #${row.tag_id}`.trim()}
                         className='h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50'
                       />
                     </td>
@@ -1281,7 +1282,12 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
                     </td>
                     <td className='max-w-sm px-4 py-4 align-top'>
                       <p className='font-medium text-gray-900'>
-                        {row.tag_display_title?.trim() || unavailable}
+                        {
+                          <TagLabel
+                            title={row.tag_display_title}
+                            id={row.tag_id}
+                          />
+                        }
                       </p>
                     </td>
                     <td className='px-4 py-4 align-top text-sm text-gray-700'>
