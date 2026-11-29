@@ -31,64 +31,11 @@ export const useCampaignActions = ({
   const [actionSubmitting, setActionSubmitting] = useState(false);
   const actionSubmittingRef = useRef(false);
 
-  const approveCampaign = useCallback(
-    async (campaign: AdminGetCampaignResponse) => {
-      if (actionSubmittingRef.current) return;
-
-      const campaignId =
-        typeof campaign.id === 'number' && campaign.id > 0
-          ? campaign.id
-          : null;
-
-      if (!campaignId) {
-        setActionError(copy.errors.missingNumericId);
-        showError(copy.errors.missingNumericId);
-        return;
-      }
-
-      const comment = 'تایید شد';
-      actionSubmittingRef.current = true;
-      setActionSubmitting(true);
-      setActionError(null);
-
-      try {
-        const response = await adminCampaignManagementApi.approveCampaign(
-          campaignId,
-          comment
-        );
-
-        if (!response.success) {
-          const message = getErrorMessage(
-            response.error?.code,
-            language,
-            copy.errors.approveFailed
-          );
-          setActionError(message);
-          showError(message);
-          return;
-        }
-
-        onActionSuccess(campaign, 'approve', comment);
-      } catch (err) {
-        const message =
-          err instanceof Error && err.message
-            ? err.message
-            : copy.errors.approveFailed;
-        setActionError(message);
-        showError(message);
-      } finally {
-        actionSubmittingRef.current = false;
-        setActionSubmitting(false);
-      }
-    },
-    [copy.errors, language, onActionSuccess, showError]
-  );
-
   const openActionModal = useCallback(
     (campaign: AdminGetCampaignResponse, nextAction: CampaignActionType) => {
       setActionCampaign(campaign);
       setActionType(nextAction);
-      setActionComment(nextAction === 'approve' ? 'Approved' : '');
+      setActionComment('');
       setActionError(null);
     },
     []
@@ -103,7 +50,7 @@ export const useCampaignActions = ({
   }, []);
 
   const submitAction = useCallback(async () => {
-    if (!actionCampaign || !actionType || actionSubmitting) return;
+    if (!actionCampaign || !actionType || actionSubmittingRef.current) return;
 
     const campaignId =
       typeof actionCampaign.id === 'number' && actionCampaign.id > 0
@@ -117,13 +64,14 @@ export const useCampaignActions = ({
     }
 
     const trimmedComment =
-      actionType === 'approve' ? 'Approved' : actionComment.trim();
+      actionType === 'approve' ? 'تایید شد' : actionComment.trim();
     if (requiresComment(actionType) && !trimmedComment) {
       setActionError(copy.errors.commentRequired);
       showError(copy.errors.commentRequired);
       return;
     }
 
+    actionSubmittingRef.current = true;
     setActionSubmitting(true);
     setActionError(null);
 
@@ -178,12 +126,12 @@ export const useCampaignActions = ({
       setActionError(message);
       showError(message);
     } finally {
+      actionSubmittingRef.current = false;
       setActionSubmitting(false);
     }
   }, [
     actionCampaign,
     actionComment,
-    actionSubmitting,
     actionType,
     closeActionModal,
     copy.errors,
@@ -199,7 +147,6 @@ export const useCampaignActions = ({
     actionError,
     actionSubmitting,
     setActionComment,
-    approveCampaign,
     openActionModal,
     closeActionModal,
     submitAction,
