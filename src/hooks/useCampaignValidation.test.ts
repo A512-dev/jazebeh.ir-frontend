@@ -79,6 +79,17 @@ describe('useCampaignValidation transitions', () => {
     expect(result.current.canFinishCampaign()).toBe(false);
   });
 
+  it('requires the SMS line on step one', () => {
+    const campaign = createValidCampaign();
+    campaign.content.lineNumber = '';
+    const { result } = renderHook(() => useCampaignValidation(campaign, 1));
+    expect(result.current.isStepCompleted(1)).toBe(false);
+    expect(result.current.getStepErrors(1)).toContain(
+      'Please select a line number'
+    );
+    expect(result.current.isStepCompleted(2)).toBe(true);
+  });
+
   it('rejects a non-v4 Excel audience UUID', () => {
     const campaign = createValidCampaign();
     campaign.segment.audienceTargetingMethod = 'excel';
