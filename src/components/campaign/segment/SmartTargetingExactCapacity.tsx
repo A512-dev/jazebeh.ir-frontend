@@ -82,6 +82,7 @@ interface ExactCapacityCopy {
 }
 
 interface SmartTargetingExactCapacityProps {
+  onStartPendingChange?: (pending: boolean) => void;
   campaignUuid?: string;
   selectedTagIds: number[];
   selectedRawCapacity: number;
@@ -138,6 +139,7 @@ const EMPTY_CALCULATION_CODES = new Set([
 const SmartTargetingExactCapacity: React.FC<
   SmartTargetingExactCapacityProps
 > = ({
+  onStartPendingChange,
   campaignUuid,
   selectedTagIds,
   selectedRawCapacity,
@@ -166,6 +168,12 @@ const SmartTargetingExactCapacity: React.FC<
     );
   const [isLoadingCurrent, setIsLoadingCurrent] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
+  const [awaitingStatus, setAwaitingStatus] = useState(false);
+  useEffect(() => {
+    onStartPendingChange?.(isStarting || awaitingStatus);
+  }, [isStarting, awaitingStatus, onStartPendingChange]);
+  useEffect(() => () => onStartPendingChange?.(false), [onStartPendingChange]);
+
   const [requestError, setRequestError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const calculationRef = useRef(calculation);
@@ -234,6 +242,7 @@ const SmartTargetingExactCapacity: React.FC<
       // The backend owns capacity freshness. In particular, it may reuse a
       // current calculated result for an equivalent request; do not locally
       // downgrade that result based on an earlier invalidation marker.
+      setAwaitingStatus(false);
       calculationRef.current = next;
       setCalculation(next);
       onCalculationChange(next, source);
@@ -296,6 +305,7 @@ const SmartTargetingExactCapacity: React.FC<
     startInFlightRef.current = false;
     baselineRef.current = null;
     setIsStarting(false);
+    setAwaitingStatus(false);
     setRequestError(null);
     setLoadError(null);
 
@@ -458,9 +468,8 @@ const SmartTargetingExactCapacity: React.FC<
 
         retryCount += 1;
         if (retryCount > SMART_TARGETING_CAPACITY_MAX_POLL_RETRIES) {
-          baselineRef.current = null;
-          commitCalculation(null);
-          setRequestError(copy.pollingStopped);
+          setRequestError(copy.pollingRetry);
+          schedule(60_000);
           return;
         }
         setRequestError(copy.pollingRetry);
@@ -684,6 +693,7 @@ const SmartTargetingExactCapacity: React.FC<
     setRequestError(null);
     setLoadError(null);
 
+    let submittingStart = false;
     try {
       let selectionPersisted = false;
       if (ensureCampaignCreated) {
@@ -783,6 +793,7 @@ const SmartTargetingExactCapacity: React.FC<
         );
       }
 
+      submittingStart = true;
       const response = await apiService.startSmartTargetingCapacityCalculation(
         uuid,
         {
@@ -811,6 +822,13 @@ const SmartTargetingExactCapacity: React.FC<
         return;
       }
       if (!response.success || !response.data) {
+        if (
+          ['TIMEOUT_ERROR', 'NETWORK_ERROR'].includes(
+            response.error?.code || response.message || ''
+          )
+        ) {
+          setAwaitingStatus(true);
+        }
         const pending = normalizeSmartTargetingCapacityCalculation(
           response.error?.details
         );
@@ -870,6 +888,7 @@ const SmartTargetingExactCapacity: React.FC<
         !controller.signal.aborted &&
         contextSequenceRef.current === sequence
       ) {
+        setAwaitingStatus(submittingStart);
         setRequestError(copy.campaignCreationFailed);
       }
     } finally {
@@ -889,7 +908,7 @@ const SmartTargetingExactCapacity: React.FC<
     isSmartTargetingCapacityCalculated(calculation) &&
     !isStale;
   const isFailed = isSmartTargetingCapacityFailed(calculation);
-  const isCalculationPending = isStarting || isActive;
+  const isCalculationPending = isStarting || awaitingStatus || isActive;
   const hasUsableResult =
     isCalculated &&
     typeof calculation?.usable_unique_audience_count === 'number';

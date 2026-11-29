@@ -55,7 +55,10 @@ import {
 } from '../../../utils/campaignCreationDraft';
 import { serializeCampaignPayload } from '../../../utils/campaignUtils';
 import { useCampaignValidation } from '../../../hooks/useCampaignValidation';
-import { isCurrentUsableSmartTargetingCapacity } from '../../../utils/smartTargetingCapacity';
+import {
+  isSmartTargetingCapacityActive,
+  isCurrentUsableSmartTargetingCapacity,
+} from '../../../utils/smartTargetingCapacity';
 import { getSmartTargetingExactCapacityInputKey } from '../../../utils/smartTargetingExecutionCalculation';
 import { useSmartTargetingTestSamplingSync } from './useSmartTargetingTestSamplingSync';
 
@@ -84,7 +87,10 @@ interface PersistedCampaignContext {
   audienceTargetingMethod: AudienceTargetingMethod;
 }
 
-const LevelStep: React.FC = () => {
+const LevelStep: React.FC<{
+  capacityStartPending?: boolean;
+  onCapacityStartPending?: (pending: boolean) => void;
+}> = ({ capacityStartPending = false, onCapacityStartPending }) => {
   const { language } = useLanguage();
   const t =
     campaignLevelI18n[language as keyof typeof campaignLevelI18n] ||
@@ -98,6 +104,12 @@ const LevelStep: React.FC = () => {
     ensureCampaignCreated,
     isCampaignCreationPending,
   } = useCampaign();
+  const [autoSelecting, setAutoSelecting] = useState(false);
+  const selectionLocked =
+    capacityStartPending ||
+    isSmartTargetingCapacityActive(
+      campaignData.segment.smartTargetingCapacityCalculation
+    );
   const { accessToken, user } = useAuth();
   const { showError } = useToast();
   const { uploadMedia, isUploading } = useMediaUpload(accessToken);
@@ -1470,7 +1482,7 @@ const LevelStep: React.FC = () => {
   const level2Options = getLevel2Options(audienceSpec || null, level1);
 
   return (
-    <div className='space-y-8'>
+    <fieldset disabled={selectionLocked} className='min-w-0 space-y-8'>
       <div className='grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch'>
         {/* Bundle Info */}
         <div className='md:col-span-2'>
@@ -1580,6 +1592,7 @@ const LevelStep: React.FC = () => {
         {isSmartTargetingMode ? (
           <div className='md:col-span-2'>
             <SmartTargetingTagsTable
+              onAutoSelecting={setAutoSelecting}
               bundleId={campaignData.segment.bundleId}
               campaignUuid={campaignData.uuid || undefined}
               selectedTagIds={campaignData.segment.selectedTagIds || []}
@@ -1624,6 +1637,7 @@ const LevelStep: React.FC = () => {
               />
             ) : null}
             <SmartTargetingExactCapacity
+              onStartPendingChange={onCapacityStartPending}
               campaignUuid={campaignData.uuid || undefined}
               selectedTagIds={campaignData.segment.selectedTagIds || []}
               selectedRawCapacity={
@@ -1648,9 +1662,10 @@ const LevelStep: React.FC = () => {
               canCreateCampaign={campaignValidation.isStepCompleted(1)}
               preserveSelectionOrder={isSmartTargetingTest}
               selectionOrderIsPending={
-                isSmartTargetingTest &&
-                campaignData.segment.smartTargetingSelectionOrderPending ===
-                  true
+                autoSelecting ||
+                (isSmartTargetingTest &&
+                  campaignData.segment.smartTargetingSelectionOrderPending ===
+                    true)
               }
               showScoreClassSelector={!isSmartTargetingTest}
               syncScoreClassesFromCalculation={!isSmartTargetingTest}
@@ -1788,7 +1803,7 @@ const LevelStep: React.FC = () => {
           </Button>
         </div>
       </div>
-    </div>
+    </fieldset>
   );
 };
 
