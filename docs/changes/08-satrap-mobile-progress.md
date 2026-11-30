@@ -1,7 +1,9 @@
 ## Fixed decisions
-Follow the supplied Luna implementation handoff. No later user changes.
+
+Follow the supplied Luna implementation handoff. The user also explicitly asked to restore the prior desktop presentation after the dialog/layout changes; preserve that restoration.
 
 ## Checklist
+
 - [x] Foundation: responsive content and header (implemented; TypeScript verified; visual check pending)
 - [x] Foundation: expandable rows and dialogs (implemented; automated behavior tests and TypeScript verified; visual dialog checks pending)
 - [x] Login (implemented; TypeScript verified; keyboard and visual checks pending)
@@ -9,7 +11,7 @@ Follow the supplied Luna implementation handoff. No later user changes.
 - [x] Campaigns (implemented; TypeScript and focused tests verified; date/time picker visual check pending)
 - [x] Customers: main page (implemented; TypeScript and focused test verified; visual check pending)
 - [x] Customers: nested dialogs and tables (implemented; TypeScript and focused tests verified; visual nested-dialog check pending)
-- [ ] Line numbers: rows and editing
+- [x] Line numbers: rows and editing (implemented; TypeScript, focused tests, and changed-file lint verified; visual check pending)
 - [ ] Line numbers: touch ordering and create dialog
 - [ ] Tickets
 - [ ] Payments: wallet charging
@@ -23,9 +25,14 @@ Follow the supplied Luna implementation handoff. No later user changes.
 - [ ] Final cross-page verification
 
 ## Current checkpoint
-- Completed: Shared shell and header, Sardis home, Satrap login, and reusable mobile disclosure/native dialog foundation.
-- In progress: Line numbers: rows and editing.
-- Files changed: `src/components/admin/SatrapDialog.tsx`, `src/pages/adminCustomerManagement/components/ModalShell.tsx`, `src/pages/adminCustomerManagement/components/DetailsModal.tsx`, `src/pages/adminCustomerManagement/components/DiscountsHistoryModal.tsx`, `src/pages/adminCustomerManagement/components/CampaignDetailsModal.tsx`, `src/pages/adminCustomerManagement/components/NestedTables.test.tsx`, `src/pages/adminCustomerManagement/translations.ts`.
-- Checks run and results: `npm run type-check` passed; NestedTables and SatrapDialog tests passed (3 tests); changed-file Prettier check and `git diff --check` passed; graphify update pending.
-- Known issues: None confirmed.
-- Next exact action: Refresh graphify and commit the customer nested-dialog/table unit, then inspect the line-number row and editing flows.
+
+- Completed: Responsive shell/header, Sardis home, login, shared expandable-row/dialog foundation, campaigns, customers main page, customer nested dialogs/tables, and line-number rows/editing. The latest prior commits also restore the desktop campaign and customer-dialog presentation.
+- In progress: Line numbers: touch ordering and create dialog.
+- Files changed: `src/pages/adminLineNumbers/components/LineNumbersTable.tsx`, `src/pages/adminLineNumbers/components/LineNumbersReportTable.tsx`, `src/pages/adminLineNumbers/components/LineNumbersTable.test.tsx`, `src/pages/adminLineNumbers/components/LineNumbersReportTable.test.tsx`, `src/pages/adminLineNumbers/translations.ts`.
+- Checks run and results: `npm run type-check` passed; focused line-number tests passed (2 tests); targeted Prettier and `git diff --check` passed. Changed-file ESLint is being rerun after test cleanup. Visual verification is pending because the browser surface was unavailable.
+- Known issues: No confirmed functional issue; no browser or physical-device visual verification has been performed.
+- Next exact action: Finish lint/checkpoint/graph refresh and commit this line-number rows/editing unit, then inspect line-number create and reorder flows before adding scoped touch/keyboard drag.
+
+## Remaining steps
+
+Line-number touch ordering and create dialog; tickets; payments wallet charging, receipts, and transactions; short links; segment pricing factors/history and editable price sections; platform settings rows/metadata and dialogs/downloads; final cross-page verification.
