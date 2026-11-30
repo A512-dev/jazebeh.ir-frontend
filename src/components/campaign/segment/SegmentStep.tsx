@@ -1448,6 +1448,8 @@ const LevelStep: React.FC = () => {
             title={t.bundleInfoTitle}
             bundleLabel={t.bundle}
             bundlePlaceholder={t.bundlePlaceholder}
+            bundleSearchPlaceholder={t.bundleSearchPlaceholder}
+            bundleSearchEmpty={t.bundleSearchEmpty}
             phaseLabel={t.phase}
             phasePlaceholder={t.phasePlaceholder}
             phaseTestLabel={t.phaseTest}

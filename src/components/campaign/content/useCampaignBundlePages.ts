@@ -14,7 +14,8 @@ function toOption(item: BundleListItem): BundleOption {
 
 export function useCampaignBundlePages(
   token: string | null,
-  bundleId?: number | null
+  bundleId?: number | null,
+  searchTerm = ''
 ) {
   const [options, setOptions] = useState<BundleOption[]>([]);
   const [saved, setSaved] = useState<BundleOption | null>(null);
@@ -23,6 +24,7 @@ export function useCampaignBundlePages(
   const [hasMore, setHasMore] = useState(true);
   const nextPage = useRef(1);
   const active = useRef<AbortController | null>(null);
+  const title = useRef('');
 
   const load = useCallback(async () => {
     if (!token || active.current || !nextPage.current) return;
@@ -34,7 +36,7 @@ export function useCampaignBundlePages(
     try {
       apiService.setAccessToken(token);
       const response = await apiService.listBundles(
-        { page, limit: 10 },
+        { page, limit: 10, ...(title.current ? { title: title.current } : {}) },
         controller.signal
       );
       if (controller.signal.aborted) return;
@@ -61,22 +63,32 @@ export function useCampaignBundlePages(
   }, [token]);
 
   useEffect(() => {
+    // Invalidate the previous query immediately, even while the new input is
+    // still inside the debounce window.
+    active.current?.abort();
+    active.current = null;
     nextPage.current = 1;
     setOptions([]);
     setHasMore(true);
     setFailed(false);
     setLoading(Boolean(token));
-    void load();
+    const timeout = window.setTimeout(() => {
+      title.current = searchTerm.trim();
+      void load();
+    }, 300);
     return () => {
+      window.clearTimeout(timeout);
       active.current?.abort();
       active.current = null;
     };
-  }, [load, token]);
+  }, [load, token, searchTerm]);
 
   const selected = options.find(option => option.value === String(bundleId));
   const firstPageLoaded = nextPage.current !== 1;
   useEffect(() => {
     setSaved(null);
+  }, [token, bundleId]);
+  useEffect(() => {
     if (!token || !bundleId || selected || !firstPageLoaded) return;
     const controller = new AbortController();
     apiService.setAccessToken(token);
