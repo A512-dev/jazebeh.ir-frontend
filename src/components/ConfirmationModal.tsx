@@ -13,6 +13,7 @@ interface ConfirmationModalProps {
   children?: React.ReactNode;
   loading?: boolean; // optional loading state for confirm action
   containerClassName?: string;
+  mobileTouchTargets?: boolean;
 }
 
 const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
@@ -26,21 +27,27 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   children,
   loading = false,
   containerClassName,
+  mobileTouchTargets = false,
 }) => {
   const { isRTL } = useLanguage();
   const containerClasses = `flex max-h-[min(100dvh,100svh)] w-full flex-col overflow-hidden rounded-none bg-white shadow-xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-lg ${containerClassName || 'max-w-md'}`;
+  const touchTargetClass = mobileTouchTargets
+    ? 'min-h-11 min-w-11 sm:min-h-0 sm:min-w-0'
+    : '';
 
   if (!isOpen) return null;
 
   return (
-    <div className='fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4'>
+    <div
+      className={`fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4 ${mobileTouchTargets ? 'pb-[env(safe-area-inset-bottom)]' : ''}`}
+    >
       <div className={containerClasses}>
         {/* Header */}
         <div className='flex items-center justify-between border-b border-gray-200 p-4 sm:p-6'>
           <h3 className='text-lg font-medium text-gray-900'>{title}</h3>
           <button
             onClick={onCancel}
-            className='text-gray-400 hover:text-gray-600 transition-colors'
+            className={`text-gray-400 hover:text-gray-600 transition-colors ${touchTargetClass}`}
             disabled={loading}
           >
             <X className='h-5 w-5' />
@@ -64,14 +71,14 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
         >
           <button
             onClick={onCancel}
-            className='px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-60 disabled:cursor-not-allowed'
+            className={`px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-60 disabled:cursor-not-allowed ${touchTargetClass}`}
             disabled={loading}
           >
             {cancelText}
           </button>
           <button
             onClick={onConfirm}
-            className='px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center'
+            className={`px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center ${touchTargetClass}`}
             disabled={loading}
           >
             {loading && (

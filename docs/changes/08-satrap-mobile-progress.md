@@ -14,7 +14,7 @@ Follow the supplied Luna implementation handoff. The user also explicitly asked 
 - [x] Line numbers: rows and editing (implemented; TypeScript, focused tests, and changed-file lint verified; visual check pending)
 - [ ] Line numbers: touch ordering and create dialog (create/confirmation dialogs implemented and tested; touch ordering blocked by npm peer resolution)
 - [x] Tickets (implemented; TypeScript, focused interaction tests, and changed-file lint verified; visual check pending)
-- [ ] Payments: wallet charging
+- [x] Payments: wallet charging (implemented; TypeScript, focused calculation/confirmation tests, and changed-file lint verified; visual check pending)
 - [ ] Payments: receipts
 - [ ] Payments: transactions
 - [ ] Short links
@@ -27,11 +27,11 @@ Follow the supplied Luna implementation handoff. The user also explicitly asked 
 ## Current checkpoint
 
 - Completed: Responsive shell/header, Sardis home, login, shared expandable-row/dialog foundation, campaigns, customers main page, customer nested dialogs/tables, and line-number rows/editing. The latest prior commits also restore the desktop campaign and customer-dialog presentation.
-- In progress: Tickets completed automatically; line-number touch ordering remains blocked by the repository's existing npm peer conflict.
-- Files changed: `src/pages/AdminTicketsPage.tsx`, `src/pages/AdminTicketsPage.test.tsx`, `src/locales/translations.ts`.
-- Checks run and results: `npm run type-check` passed; ticket and SatrapDialog tests passed (4 tests); targeted ESLint and Prettier passed. Visual verification remains pending because the browser surface was unavailable.
+- In progress: Payments: wallet charging completed automatically; line-number touch ordering remains blocked by the repository's existing npm peer conflict.
+- Files changed: `src/components/ConfirmationModal.tsx`, `src/pages/adminPayments/components/AdminChargeWalletSection.tsx`, `src/pages/adminPayments/components/AdminChargeWalletSection.test.tsx`.
+- Checks run and results: `npm run type-check` passed; wallet charging tests passed (2 tests); targeted ESLint, Prettier, and `git diff --check` passed. Visual verification remains pending because the browser surface was unavailable.
 - Known issues: `npm install @dnd-kit/react@0.5.3` failed with ERESOLVE: existing `react-scripts@5.0.1` declares optional TypeScript `^3.2.1 || ^4`, while the repository uses TypeScript 5.9.3. Per plan, no force/legacy peer bypass or compiler downgrade was used. No browser or physical-device visual verification has been performed.
-- Next exact action: Refresh graphify and commit Tickets, then begin Payments: wallet charging. Revisit line-number touch ordering only if the dependency conflict can be resolved without bypassing peer checks.
+- Next exact action: Refresh graphify and commit wallet charging, then begin Payments: receipts. Revisit line-number touch ordering only if the dependency conflict can be resolved without bypassing peer checks.
 
 ## Remaining steps
 
