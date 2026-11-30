@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiService } from '../../../services/api';
 
 export type BundleOption = {
@@ -14,14 +14,16 @@ export const resetBundlesCache = () => {
   bundlesCacheVersion += 1;
 };
 
-export const useBundles = (accessToken: string | null) => {
+export const useBundles = (accessToken: string | null, title = '') => {
   const [bundleOptions, setBundleOptions] = useState<BundleOption[]>([]);
   const [isLoading, setIsLoading] = useState(Boolean(accessToken));
   const [error, setError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [page, setPage] = useState(1);
+  const requestVersion = useRef(0);
 
   useEffect(() => {
+    const requestVersionAtStart = ++requestVersion.current;
     if (!accessToken) {
       setBundleOptions([]);
       setIsLoading(false);
@@ -34,7 +36,9 @@ export const useBundles = (accessToken: string | null) => {
     apiService.setAccessToken(accessToken);
     let isActive = true;
     const cacheVersion = bundlesCacheVersion;
-
+    setBundleOptions([]);
+    setHasMore(false);
+    setPage(1);
     setIsLoading(true);
     setError(null);
     const loadPage = async (requestedPage: number) => {
@@ -42,6 +46,7 @@ export const useBundles = (accessToken: string | null) => {
         const response = await apiService.listBundles({
           page: requestedPage,
           limit: 10,
+          ...(title.trim() ? { title: title.trim() } : {}),
         });
         if (!response.success || !response.data) throw new Error(
           response.error?.code || response.message || 'FETCH_FAILED'
@@ -52,7 +57,7 @@ export const useBundles = (accessToken: string | null) => {
           jobCategory: item.job_category?.trim() || '-',
           job: item.job?.trim() || '-',
         })).filter(option => option.value);
-        if (cacheVersion !== bundlesCacheVersion) return;
+        if (cacheVersion !== bundlesCacheVersion || requestVersionAtStart !== requestVersion.current) return;
         if (!isActive) return;
         setBundleOptions(previous =>
           Array.from(
@@ -79,14 +84,20 @@ export const useBundles = (accessToken: string | null) => {
     return () => {
       isActive = false;
     };
-  }, [accessToken]);
+  }, [accessToken, title]);
 
   const loadMore = useCallback(async () => {
     if (!accessToken || isLoading || !hasMore || page < 2) return;
+    const requestVersionAtStart = requestVersion.current;
     setIsLoading(true);
     setError(null);
     try {
-      const response = await apiService.listBundles({ page, limit: 10 });
+      const response = await apiService.listBundles({
+        page,
+        limit: 10,
+        ...(title.trim() ? { title: title.trim() } : {}),
+      });
+      if (requestVersionAtStart !== requestVersion.current) return;
       if (!response.success || !response.data) throw new Error(
         response.error?.code || response.message || 'FETCH_FAILED'
       );
@@ -107,11 +118,13 @@ export const useBundles = (accessToken: string | null) => {
       setPage(more ? page + 1 : 0);
       setHasMore(more);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'FETCH_FAILED');
+      if (requestVersionAtStart === requestVersion.current) {
+        setError(err instanceof Error ? err.message : 'FETCH_FAILED');
+      }
     } finally {
-      setIsLoading(false);
+      if (requestVersionAtStart === requestVersion.current) setIsLoading(false);
     }
-  }, [accessToken, hasMore, isLoading, page]);
+  }, [accessToken, hasMore, isLoading, page, title]);
 
   return { bundleOptions, isLoading, error, hasMore, loadMore };
 };
