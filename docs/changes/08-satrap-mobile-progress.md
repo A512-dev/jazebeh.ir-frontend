@@ -3,7 +3,7 @@ Follow the supplied Luna implementation handoff. No later user changes.
 
 ## Checklist
 - [x] Foundation: responsive content and header (implemented; TypeScript verified; visual check pending)
-- [ ] Foundation: expandable rows and dialogs
+- [x] Foundation: expandable rows and dialogs (implemented; automated behavior tests and TypeScript verified; visual dialog checks pending)
 - [x] Login (implemented; TypeScript verified; keyboard and visual checks pending)
 - [x] Sardis home (implemented; TypeScript verified; visual check pending)
 - [ ] Campaigns
@@ -23,9 +23,9 @@ Follow the supplied Luna implementation handoff. No later user changes.
 - [ ] Final cross-page verification
 
 ## Current checkpoint
-- Completed: Shared shell and header, Sardis home, and Satrap login responsive adaptations.
-- In progress: Foundation: expandable rows and dialogs.
-- Files changed: `src/App.tsx`, `src/components/Header.tsx`, `src/pages/AdminSardisPage.tsx`, `src/pages/adminLogin/index.tsx`, `src/pages/adminLogin/components/AdminCaptchaStep.tsx`, `src/pages/adminLogin/components/AdminOtpStep.tsx`.
-- Checks run and results: `npm run type-check` passed; `git diff --check` passed; graphify updated.
+- Completed: Shared shell and header, Sardis home, Satrap login, and reusable mobile disclosure/native dialog foundation.
+- In progress: Campaigns.
+- Files changed: `src/components/admin/MobileExpandableFields.tsx`, `src/components/admin/MobileExpandableFields.test.tsx`, `src/components/admin/SatrapDialog.tsx`, `src/components/admin/SatrapDialog.test.tsx` (previous completed units are recorded in prior commits).
+- Checks run and results: `npm run type-check` passed; both focused tests passed; `git diff --check` passed; graphify updated.
 - Known issues: None confirmed.
-- Next exact action: Inspect existing Satrap modal patterns and add the smallest reusable mobile disclosure/dialog behavior before page-specific work.
+- Next exact action: Extend the current campaign mobile rows with summary/secondary fields and keep actions visible.
