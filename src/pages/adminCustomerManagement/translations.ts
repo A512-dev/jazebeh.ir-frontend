@@ -45,6 +45,7 @@ export interface AdminCustomerManagementCopy {
     next: string;
   };
   modals: {
+    closeLabel: string;
     detailsTitle: string;
     campaignTitle: string;
     discountsTitle: string;
@@ -205,6 +206,7 @@ const adminCustomerManagementEn: AdminCustomerManagementCopy = {
     next: 'Next',
   },
   modals: {
+    closeLabel: 'Close dialog',
     detailsTitle: 'Customer Details',
     campaignTitle: 'Campaign Details',
     discountsTitle: 'Discounts History',
@@ -365,6 +367,7 @@ const adminCustomerManagementFa: AdminCustomerManagementCopy = {
     next: 'بعدی',
   },
   modals: {
+    closeLabel: 'بستن پنجره',
     detailsTitle: 'جزئیات مشتری',
     campaignTitle: 'جزئیات کمپین',
     discountsTitle: 'تاریخچه شارژهای هدیه',

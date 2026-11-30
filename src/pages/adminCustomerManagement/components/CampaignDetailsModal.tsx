@@ -51,6 +51,7 @@ const CampaignDetailsModal: React.FC<CampaignDetailsModalProps> = ({
     <ModalShell
       isOpen={isOpen}
       title={copy.modals.campaignTitle}
+      closeLabel={copy.modals.closeLabel}
       onClose={onClose}
       maxWidthClassName='max-w-5xl'
     >
