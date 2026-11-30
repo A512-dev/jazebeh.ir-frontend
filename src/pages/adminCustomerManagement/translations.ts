@@ -153,6 +153,8 @@ export interface AdminCustomerManagementCopy {
     loading: string;
     yes: string;
     no: string;
+    showMore: string;
+    showLess: string;
   };
 }
 
@@ -311,6 +313,8 @@ const adminCustomerManagementEn: AdminCustomerManagementCopy = {
     loading: 'Loading...',
     yes: 'Yes',
     no: 'No',
+    showMore: 'Show more',
+    showLess: 'Show less',
   },
 };
 
@@ -469,6 +473,8 @@ const adminCustomerManagementFa: AdminCustomerManagementCopy = {
     loading: 'در حال بارگذاری...',
     yes: 'بله',
     no: 'خیر',
+    showMore: 'نمایش بیشتر',
+    showLess: 'نمایش کمتر',
   },
 };
 

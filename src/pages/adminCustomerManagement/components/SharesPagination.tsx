@@ -35,7 +35,7 @@ const SharesPagination: React.FC<SharesPaginationProps> = ({
           value={pageSize}
           disabled={loading}
           onChange={event => onPageSizeChange(Number(event.target.value))}
-          className='rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-700'
+          className='min-h-11 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-base text-gray-700'
         >
           {PAGE_SIZE_OPTIONS.map(option => (
             <option key={option} value={option}>
@@ -47,6 +47,7 @@ const SharesPagination: React.FC<SharesPaginationProps> = ({
       <Button
         variant='outline'
         size='sm'
+        className='min-h-11'
         disabled={loading || page <= 1}
         onClick={() => onPageChange(page - 1)}
       >
@@ -55,6 +56,7 @@ const SharesPagination: React.FC<SharesPaginationProps> = ({
       <Button
         variant='outline'
         size='sm'
+        className='min-h-11'
         disabled={loading || !hasMore}
         onClick={() => onPageChange(page + 1)}
       >

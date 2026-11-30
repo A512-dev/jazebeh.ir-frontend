@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, jest as jestGlobals } from '@jest/globals';
 import { AdminGetCampaignResponse } from '../../../types/admin';
 import { getAdminCampaignManagementCopy } from '../translations';
 import CampaignRow from './CampaignRow';
@@ -34,9 +34,9 @@ const CampaignRowHarness: React.FC = () => {
           formatDateTime={value => value || ''}
           resolveStatusLabel={status => status || ''}
           columnAlignClass='text-left'
-          onSelectAction={jest.fn()}
-          onOpenDetails={jest.fn()}
-          onOpenReschedule={jest.fn()}
+          onSelectAction={jestGlobals.fn()}
+          onOpenDetails={jestGlobals.fn()}
+          onOpenReschedule={jestGlobals.fn()}
         />
       </tbody>
     </table>
