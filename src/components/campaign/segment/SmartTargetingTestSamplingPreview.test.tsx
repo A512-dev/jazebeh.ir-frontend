@@ -139,8 +139,8 @@ describe('SmartTargetingTestSamplingPreview', () => {
 
     expect(screen.getByText('High intent')).toBeTruthy();
     expect(screen.getByText(/Dormant customers/)).toBeTruthy();
-    expect(screen.queryByText(`${copy.tagLabel} 2`)).toBeNull();
-    expect(screen.queryByText(`${copy.tagLabel} 1`)).toBeNull();
+    expect(screen.getByText('#2')).toBeTruthy();
+    expect(screen.getByText('#1')).toBeTruthy();
     await waitFor(() =>
       expect(screen.queryByText(copy.loadingCurrent)).toBeNull()
     );
@@ -163,7 +163,7 @@ describe('SmartTargetingTestSamplingPreview', () => {
       />
     );
 
-    expect(screen.getByText(`${copy.tagLabel} 2`)).toBeTruthy();
+    expect(screen.getByText('#2')).toBeTruthy();
     await waitFor(() =>
       expect(screen.queryByText(copy.loadingCurrent)).toBeNull()
     );

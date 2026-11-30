@@ -213,7 +213,7 @@ describe('SmartTargetingTagsTable', () => {
 
     render(<SelectionHarness />);
 
-    await screen.findByRole('checkbox', { name: 'Not used' });
+    await screen.findByRole('checkbox', { name: 'Not used #1' });
     expect(screen.queryByLabelText(copy.usedInBundleTooltip)).toBeNull();
   });
 
@@ -229,7 +229,7 @@ describe('SmartTargetingTagsTable', () => {
 
     render(<SelectionHarness />);
 
-    const first = await screen.findByRole('checkbox', { name: 'First tag' });
+    const first = await screen.findByRole('checkbox', { name: 'First tag #1' });
     await click(first);
     const nextButton = screen.getByRole('button', {
       name: copy.pagination.next,
@@ -240,7 +240,7 @@ describe('SmartTargetingTagsTable', () => {
     await click(nextButton);
 
     const second = await screen.findByRole('checkbox', {
-      name: 'Second tag',
+      name: 'Second tag #2',
     });
     await click(second);
     const previousButton = screen.getByRole('button', {
@@ -255,7 +255,7 @@ describe('SmartTargetingTagsTable', () => {
       expect(
         (
           screen.getByRole('checkbox', {
-            name: 'First tag',
+            name: 'First tag #1',
           }) as HTMLInputElement
         ).checked
       ).toBe(true);
@@ -275,7 +275,7 @@ describe('SmartTargetingTagsTable', () => {
 
     render(<SelectionHarness initialTagIds={[1, 2]} />);
 
-    await screen.findByRole('checkbox', { name: 'First tag' });
+    await screen.findByRole('checkbox', { name: 'First tag #1' });
     const requestCountBeforeReset =
       mockedApiService.listBundleSmartTargetingTags.mock.calls.length;
 
@@ -371,7 +371,7 @@ describe('SmartTargetingTagsTable', () => {
     );
 
     render(<SelectionHarness />);
-    await screen.findByRole('checkbox', { name: 'First tag' });
+    await screen.findByRole('checkbox', { name: 'First tag #1' });
 
     const viewport = screen.getByRole('region', { name: copy.title });
     Object.defineProperties(viewport, {
@@ -381,8 +381,8 @@ describe('SmartTargetingTagsTable', () => {
     });
     fireEvent.scroll(viewport);
 
-    await screen.findByRole('checkbox', { name: 'Second tag' });
-    expect(screen.getByRole('checkbox', { name: 'First tag' })).toBeTruthy();
+    await screen.findByRole('checkbox', { name: 'Second tag #2' });
+    expect(screen.getByRole('checkbox', { name: 'First tag #1' })).toBeTruthy();
   });
 
   it('uses the bundle endpoint for an unsaved Smart Targeting context', async () => {
@@ -397,7 +397,7 @@ describe('SmartTargetingTagsTable', () => {
       />
     );
 
-    await screen.findByRole('checkbox', { name: 'Bundle tag' });
+    await screen.findByRole('checkbox', { name: 'Bundle tag #1' });
     expect(mockedApiService.listBundleSmartTargetingTags).toHaveBeenCalled();
     expect(
       mockedApiService.listCampaignSmartTargetingTags
@@ -410,7 +410,7 @@ describe('SmartTargetingTagsTable', () => {
     );
 
     render(<SelectionHarness />);
-    await screen.findByRole('checkbox', { name: 'Bundle tag' });
+    await screen.findByRole('checkbox', { name: 'Bundle tag #1' });
 
     expect(
       mockedApiService.listBundleSmartTargetingTags.mock.calls[0]?.[1]
@@ -475,7 +475,9 @@ describe('SmartTargetingTagsTable', () => {
       />
     );
 
-    const checkbox = await screen.findByRole('checkbox', { name: 'Dirty tag' });
+    const checkbox = await screen.findByRole('checkbox', {
+      name: 'Dirty tag #1',
+    });
     expect((checkbox as HTMLInputElement).checked).toBe(true);
     expect(onSelectionChange).not.toHaveBeenCalled();
   });
@@ -491,7 +493,7 @@ describe('SmartTargetingTagsTable', () => {
     );
 
     render(<SelectionHarness />);
-    await screen.findByRole('checkbox', { name: 'Initial tag' });
+    await screen.findByRole('checkbox', { name: 'Initial tag #1' });
 
     await change(
       screen.getByRole('searchbox', { name: copy.searchLabel }),
@@ -530,7 +532,7 @@ describe('SmartTargetingTagsTable', () => {
     );
 
     render(<SelectionHarness />);
-    await screen.findByRole('checkbox', { name: 'Available tag' });
+    await screen.findByRole('checkbox', { name: 'Available tag #1' });
 
     await change(
       screen.getByRole('spinbutton', { name: copy.autoSelectLabel }),
@@ -555,7 +557,7 @@ describe('SmartTargetingTagsTable', () => {
     );
 
     render(<SelectionHarness />);
-    await screen.findByRole('checkbox', { name: 'Tag 1' });
+    await screen.findByRole('checkbox', { name: 'Tag 1 #1' });
 
     await change(
       screen.getByRole('spinbutton', { name: copy.autoSelectLabel }),
@@ -596,7 +598,7 @@ describe('SmartTargetingTagsTable', () => {
     render(
       <SelectionHarness campaignUuid='campaign-uuid' useCampaignEndpoints />
     );
-    await screen.findByRole('checkbox', { name: 'Persisted tag' });
+    await screen.findByRole('checkbox', { name: 'Persisted tag #1' });
 
     await change(
       screen.getByRole('spinbutton', { name: copy.capacityLabel }),
@@ -705,7 +707,7 @@ describe('SmartTargetingTagsTable', () => {
     render(
       <SelectionHarness campaignUuid='campaign-uuid' useCampaignEndpoints />
     );
-    await screen.findByRole('checkbox', { name: 'Persisted tag' });
+    await screen.findByRole('checkbox', { name: 'Persisted tag #1' });
 
     await change(
       screen.getByRole('spinbutton', { name: copy.autoSelectLabel }),
@@ -719,7 +721,7 @@ describe('SmartTargetingTagsTable', () => {
     expect(
       (
         screen.getByRole('checkbox', {
-          name: 'Persisted tag',
+          name: 'Persisted tag #1',
         }) as HTMLInputElement
       ).checked
     ).toBe(true);
@@ -755,7 +757,7 @@ describe('SmartTargetingTagsTable', () => {
         selectionIsDirty
       />
     );
-    await screen.findByRole('checkbox', { name: 'First tag' });
+    await screen.findByRole('checkbox', { name: 'First tag #1' });
     await change(
       screen.getByRole('combobox', { name: copy.sortByLabel }),
       'tag_capacity'

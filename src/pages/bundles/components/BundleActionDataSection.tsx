@@ -1,3 +1,4 @@
+import TagLabel from '../../../components/ui/TagLabel';
 import React, {
   useCallback,
   useEffect,
@@ -482,7 +483,12 @@ const BundleActionDataSection: React.FC<{
             {metrics.map(metric => (
               <tr key={metric.tag_id} className='border-b'>
                 <td className='px-2 py-3'>
-                  {metric.tag_display_name?.trim() || labels.unavailable}
+                  {
+                    <TagLabel
+                      title={metric.tag_display_name}
+                      id={metric.tag_id}
+                    />
+                  }
                 </td>
                 <td className='px-2 py-3'>
                   {atr(metric.test_phase_avg_atr, labels.unavailable)} (

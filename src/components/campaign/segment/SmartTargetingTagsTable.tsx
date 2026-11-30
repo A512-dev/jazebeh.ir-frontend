@@ -41,6 +41,7 @@ export interface SmartTargetingCopy {
   columns: {
     selection: string;
     usedInBundle: string;
+    tagId: string;
     tagDisplayTitle: string;
     tagCapacity: string;
     bundlePersonaFitScore: string;
@@ -1289,6 +1290,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
                     label: copy.columns.usedInBundle,
                     className: 'w-16 text-center',
                   },
+                  { label: copy.columns.tagId },
                   { label: copy.columns.tagDisplayTitle },
                   { label: copy.columns.tagCapacity },
                   { label: copy.columns.bundlePersonaFitScore },
@@ -1324,7 +1326,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
                           !checked &&
                           selectedTagIds.length >= MAX_AUTO_SELECT_COUNT
                         }
-                        aria-label={row.tag_display_title || String(row.tag_id)}
+                        aria-label={`${row.tag_display_title?.trim() || ''} #${row.tag_id}`.trim()}
                         className='h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50'
                       />
                     </td>
@@ -1342,9 +1344,12 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
                         </span>
                       ) : null}
                     </td>
+                    <td className='px-4 py-4 align-top text-sm text-gray-700'>
+                      <bdi dir='ltr'>{row.tag_id}</bdi>
+                    </td>
                     <td className='max-w-sm px-4 py-4 align-top'>
                       <p className='font-medium text-gray-900'>
-                        {row.tag_display_title?.trim() || unavailable}
+                        {row.tag_display_title?.trim() || copy.unavailable || UNAVAILABLE}
                       </p>
                     </td>
                     <td className='px-4 py-4 align-top text-sm text-gray-700'>
