@@ -14,7 +14,7 @@ interface UseBundlesOptions {
 
 const DEFAULT_PAGINATION: BundlePagination = {
   page: 1,
-  limit: 10,
+  limit: 100,
   total_items: 0,
   total_pages: 1,
 };
@@ -70,7 +70,6 @@ export const useBundles = ({ copy }: UseBundlesOptions) => {
   const [titleFilter, setTitleFilter] = useState('');
   const [debouncedTitleFilter, setDebouncedTitleFilter] = useState('');
   const [customerFilter, setCustomerFilter] = useState('');
-  const [customerOptions, setCustomerOptions] = useState<string[]>([]);
   const [pagination, setPagination] =
     useState<BundlePagination>(DEFAULT_PAGINATION);
   const requestIdRef = useRef(0);
@@ -133,23 +132,6 @@ export const useBundles = ({ copy }: UseBundlesOptions) => {
     page,
   ]);
 
-  // Separate fetch to populate customer filter options across all pages.
-  // Uses a high limit so the dropdown is not limited to the current page.
-  useEffect(() => {
-    if (!accessToken) return;
-
-    apiService.setAccessToken(accessToken);
-    bundlesApi
-      .list({ page: 1, limit: 500 })
-      .then(response => {
-        if (!response.success || !response.data) return;
-        setCustomerOptions(buildCustomerOptions(response.data.items || []));
-      })
-      .catch(() => {
-        // Non-critical — options will remain empty
-      });
-  }, [accessToken]);
-
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
       setDebouncedTitleFilter(titleFilter);
@@ -170,6 +152,7 @@ export const useBundles = ({ copy }: UseBundlesOptions) => {
       return customerName === normalizedCustomerFilter;
     });
   }, [customerFilter, items]);
+  const customerOptions = useMemo(() => buildCustomerOptions(items), [items]);
 
   const clearFilters = useCallback(() => {
     setTitleFilter('');

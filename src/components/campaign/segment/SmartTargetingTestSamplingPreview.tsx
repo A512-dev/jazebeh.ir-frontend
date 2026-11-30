@@ -1,3 +1,4 @@
+import TagLabel from '../../ui/TagLabel';
 import React, {
   useCallback,
   useEffect,
@@ -921,8 +922,9 @@ const SmartTargetingTestSamplingPreview: React.FC<
       job.calculation.started_at === null);
 
   const formatNumber = (value: number) => value.toLocaleString(locale);
-  const displayTagName = (item: SmartTargetingTestSamplingTagResult) =>
-    item.tag_display_name?.trim() || `${copy.tagLabel} ${item.tag_id}`;
+  const displayTagName = (item: SmartTargetingTestSamplingTagResult) => (
+    <TagLabel title={item.tag_display_name} id={item.tag_id} />
+  );
   const sortedResults = (items: SmartTargetingTestSamplingTagResult[]) =>
     [...items].sort(
       (left, right) => left.selection_order - right.selection_order

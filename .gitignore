@@ -171,3 +171,6 @@ src/data/*
 !src/data/generatedForbiddenTerms.ts
 
 *.mp4
+# Local Graphify knowledge graph output
+graphify-out/
+ 

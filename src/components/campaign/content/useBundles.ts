@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiService } from '../../../services/api';
 
 export type BundleOption = {
@@ -8,95 +8,123 @@ export type BundleOption = {
   job: string;
 };
 
-const bundlesCache = new Map<string, BundleOption[]>();
-const bundlesFetchInFlight = new Map<string, Promise<BundleOption[]>>();
 let bundlesCacheVersion = 0;
 
 export const resetBundlesCache = () => {
   bundlesCacheVersion += 1;
-  bundlesCache.clear();
-  bundlesFetchInFlight.clear();
 };
 
-export const useBundles = (accessToken: string | null) => {
+export const useBundles = (accessToken: string | null, title = '') => {
   const [bundleOptions, setBundleOptions] = useState<BundleOption[]>([]);
   const [isLoading, setIsLoading] = useState(Boolean(accessToken));
   const [error, setError] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const requestVersion = useRef(0);
 
   useEffect(() => {
+    const requestVersionAtStart = ++requestVersion.current;
     if (!accessToken) {
       setBundleOptions([]);
       setIsLoading(false);
       setError(null);
+      setHasMore(false);
+      setPage(1);
       return;
     }
 
     apiService.setAccessToken(accessToken);
     let isActive = true;
     const cacheVersion = bundlesCacheVersion;
-
-    const cached = bundlesCache.get(accessToken);
-    if (cached) {
-      setBundleOptions(cached);
-      setIsLoading(false);
-      setError(null);
-      return () => {
-        isActive = false;
-      };
-    }
-
+    setBundleOptions([]);
+    setHasMore(false);
+    setPage(1);
     setIsLoading(true);
     setError(null);
-    let request = bundlesFetchInFlight.get(accessToken);
-    if (!request) {
-      request = (async () => {
+    const loadPage = async (requestedPage: number) => {
+      try {
         const response = await apiService.listBundles({
-          page: 1,
-          limit: 500,
+          page: requestedPage,
+          limit: 10,
+          ...(title.trim() ? { title: title.trim() } : {}),
         });
-        if (!response.success || !response.data) {
-          throw new Error(
-            response.error?.code || response.message || 'FETCH_FAILED'
-          );
-        }
-        return (response.data.items || [])
-          .map(item => ({
-            value: String(item.id || ''),
-            label: item.title || String(item.id || ''),
-            // Campaign segmentation still sends these legacy values. Keep a
-            // bundle without either field usable by supplying the API's
-            // placeholder rather than an empty value.
-            jobCategory: item.job_category?.trim() || '-',
-            job: item.job?.trim() || '-',
-          }))
-          .filter(option => option.value);
-      })();
-      bundlesFetchInFlight.set(accessToken, request);
-    }
-
-    request
-      .then(options => {
-        if (cacheVersion !== bundlesCacheVersion) return;
-        bundlesCache.set(accessToken, options);
+        if (!response.success || !response.data) throw new Error(
+          response.error?.code || response.message || 'FETCH_FAILED'
+        );
+        const options = (response.data.items || []).map(item => ({
+          value: String(item.id || ''),
+          label: item.title || String(item.id || ''),
+          jobCategory: item.job_category?.trim() || '-',
+          job: item.job?.trim() || '-',
+        })).filter(option => option.value);
+        if (cacheVersion !== bundlesCacheVersion || requestVersionAtStart !== requestVersion.current) return;
         if (!isActive) return;
-        setBundleOptions(options);
+        setBundleOptions(previous =>
+          Array.from(
+            new Map(
+              [...previous, ...options].map(option => [option.value, option])
+            ).values()
+          )
+        );
+        const more = requestedPage < response.data.pagination.total_pages;
+        setPage(more ? requestedPage + 1 : 0);
+        setHasMore(more);
         setError(null);
-      })
-      .catch((err: unknown) => {
+      } catch (err: unknown) {
         if (!isActive) return;
         setError(err instanceof Error ? err.message : 'FETCH_FAILED');
-      })
-      .finally(() => {
-        if (bundlesFetchInFlight.get(accessToken) === request) {
-          bundlesFetchInFlight.delete(accessToken);
-        }
         if (isActive) setIsLoading(false);
-      });
+      }
+      if (isActive) setIsLoading(false);
+    };
+
+    setPage(1);
+    void loadPage(1);
 
     return () => {
       isActive = false;
     };
-  }, [accessToken]);
+  }, [accessToken, title]);
 
-  return { bundleOptions, isLoading, error };
+  const loadMore = useCallback(async () => {
+    if (!accessToken || isLoading || !hasMore || page < 2) return;
+    const requestVersionAtStart = requestVersion.current;
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await apiService.listBundles({
+        page,
+        limit: 10,
+        ...(title.trim() ? { title: title.trim() } : {}),
+      });
+      if (requestVersionAtStart !== requestVersion.current) return;
+      if (!response.success || !response.data) throw new Error(
+        response.error?.code || response.message || 'FETCH_FAILED'
+      );
+      const options = (response.data.items || []).map(item => ({
+        value: String(item.id || ''),
+        label: item.title || String(item.id || ''),
+        jobCategory: item.job_category?.trim() || '-',
+        job: item.job?.trim() || '-',
+      })).filter(option => option.value);
+      setBundleOptions(previous =>
+        Array.from(
+          new Map(
+            [...previous, ...options].map(option => [option.value, option])
+          ).values()
+        )
+      );
+      const more = page < response.data.pagination.total_pages;
+      setPage(more ? page + 1 : 0);
+      setHasMore(more);
+    } catch (err) {
+      if (requestVersionAtStart === requestVersion.current) {
+        setError(err instanceof Error ? err.message : 'FETCH_FAILED');
+      }
+    } finally {
+      if (requestVersionAtStart === requestVersion.current) setIsLoading(false);
+    }
+  }, [accessToken, hasMore, isLoading, page, title]);
+
+  return { bundleOptions, isLoading, error, hasMore, loadMore };
 };

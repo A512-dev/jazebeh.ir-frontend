@@ -61,6 +61,7 @@ const isUnknownFinalizationFailure = (errorCode: string): boolean =>
 const SMART_TARGETING_CAPACITY_PENDING_MAX_RETRIES = 12;
 
 const CampaignCreationPage: React.FC = () => {
+  const [capacityStartPending, setCapacityStartPending] = React.useState(false);
   const { t } = useTranslation();
   const { isRTL, language } = useLanguage();
   const { accessToken, user } = useAuth();
@@ -1315,7 +1316,7 @@ const CampaignCreationPage: React.FC = () => {
   const renderCurrentStep = () => {
     switch (currentStep) {
       case 1:
-        return <CampaignSegmentStep />;
+        return null;
       case 2:
         return <CampaignContentStep />;
       case 3:
@@ -1331,7 +1332,7 @@ const CampaignCreationPage: React.FC = () => {
           />
         );
       default:
-        return <CampaignSegmentStep />;
+        return null;
     }
   };
 
@@ -1410,7 +1411,17 @@ const CampaignCreationPage: React.FC = () => {
         )}
 
         {/* Step Content */}
-        <div className='mb-8'>{renderCurrentStep()}</div>
+        <div className='mb-8'>
+          {(currentStep === 1 || capacityStartPending) && (
+            <div hidden={currentStep !== 1}>
+              <CampaignSegmentStep
+                capacityStartPending={capacityStartPending}
+                onCapacityStartPending={setCapacityStartPending}
+              />
+            </div>
+          )}
+          {renderCurrentStep()}
+        </div>
 
         {/* Navigation Buttons */}
         <div className='flex items-center justify-between'>
