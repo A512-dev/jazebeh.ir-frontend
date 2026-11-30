@@ -62,7 +62,7 @@ const CampaignRow: React.FC<CampaignRowProps> = ({
   );
 
   return (
-    <tr className='block min-w-0 rounded border p-3 odd:bg-white even:bg-gray-50 lg:table-row lg:rounded-none [&>td]:hidden lg:[&>td]:table-cell'>
+    <tr className='block min-w-0 rounded border p-3 odd:bg-white even:bg-gray-50 lg:table-row lg:rounded-none lg:border-0 lg:p-0 [&>td]:hidden lg:[&>td]:table-cell'>
       <td className='!block min-w-0 space-y-2 break-words lg:!hidden'>
         <h2 className='font-semibold'>
           {campaign.title} <bdi>#{campaign.id}</bdi>
