@@ -9,6 +9,9 @@ interface SatrapDialogProps {
   closeLabel: string;
   presentation?: SatrapDialogPresentation;
   desktopMaxWidthClassName?: string;
+  desktopHeaderTone?: 'gray' | 'plain';
+  desktopCloseButtonMode?: 'icon' | 'label';
+  closeDisabled?: boolean;
   onClose: () => void;
   children: React.ReactNode;
 }
@@ -19,7 +22,10 @@ const SatrapDialog: React.FC<SatrapDialogProps> = ({
   title,
   closeLabel,
   presentation = 'full-screen',
-  desktopMaxWidthClassName = 'sm:max-w-3xl',
+  desktopMaxWidthClassName,
+  desktopHeaderTone = 'gray',
+  desktopCloseButtonMode = 'icon',
+  closeDisabled = false,
   onClose,
   children,
 }) => {
@@ -36,8 +42,11 @@ const SatrapDialog: React.FC<SatrapDialogProps> = ({
 
   const layoutClass =
     presentation === 'sheet'
-      ? 'fixed inset-x-0 bottom-0 top-auto max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] w-full rounded-t-2xl sm:inset-0 sm:m-auto sm:max-h-[75vh] sm:w-[calc(100vw-2rem)] sm:max-w-xl sm:rounded-2xl'
-      : `fixed inset-0 h-dvh max-h-dvh w-screen rounded-none sm:m-auto sm:h-fit sm:max-h-none sm:w-[calc(100vw-2rem)] ${desktopMaxWidthClassName} sm:rounded-2xl sm:border sm:border-gray-100 sm:shadow-2xl`;
+      ? `fixed inset-x-0 bottom-0 top-auto max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] w-full rounded-t-2xl sm:inset-0 sm:m-auto sm:max-h-[75vh] sm:w-[calc(100vw-2rem)] ${desktopMaxWidthClassName || 'sm:max-w-xl'} sm:rounded-2xl`
+      : `fixed inset-0 h-dvh max-h-dvh w-screen rounded-none sm:m-auto sm:h-fit sm:max-h-none sm:w-[calc(100vw-2rem)] ${desktopMaxWidthClassName || 'sm:max-w-3xl'} sm:rounded-2xl sm:border sm:border-gray-100 sm:shadow-2xl`;
+
+  const headerToneClass =
+    desktopHeaderTone === 'plain' ? 'sm:bg-white' : 'sm:bg-gray-50';
 
   return (
     <dialog
@@ -57,7 +66,9 @@ const SatrapDialog: React.FC<SatrapDialogProps> = ({
           : ''
       }
     >
-      <header className='flex shrink-0 items-center justify-between gap-4 border-b border-gray-200 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:border-gray-100 sm:bg-gray-50 sm:px-6 sm:py-4 sm:pt-4'>
+      <header
+        className={`flex shrink-0 items-center justify-between gap-4 border-b border-gray-200 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:border-gray-100 ${headerToneClass} sm:px-6 sm:py-4 sm:pt-4`}
+      >
         <h2 id={titleId} className='min-w-0 break-words text-lg font-semibold'>
           {title}
         </h2>
@@ -65,9 +76,16 @@ const SatrapDialog: React.FC<SatrapDialogProps> = ({
           type='button'
           onClick={onClose}
           aria-label={closeLabel}
-          className='inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-auto sm:w-auto sm:rounded-none sm:text-gray-400 sm:hover:bg-transparent sm:hover:text-gray-600'
+          disabled={closeDisabled}
+          className={`inline-flex h-11 shrink-0 items-center justify-center rounded-lg px-3 text-gray-600 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-auto sm:rounded-none sm:text-gray-400 sm:hover:bg-transparent sm:hover:text-gray-600 ${desktopCloseButtonMode === 'icon' ? 'w-11 sm:w-auto' : 'w-auto sm:px-0'}`}
         >
-          <X aria-hidden='true' className='h-5 w-5' />
+          <X
+            aria-hidden='true'
+            className={`h-5 w-5 ${desktopCloseButtonMode === 'label' ? 'sm:hidden' : ''}`}
+          />
+          {desktopCloseButtonMode === 'label' && (
+            <span className='hidden text-sm sm:inline'>{closeLabel}</span>
+          )}
         </button>
       </header>
       <div
