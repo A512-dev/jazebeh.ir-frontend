@@ -1,3 +1,4 @@
+import TagLabel from '../../../components/ui/TagLabel';
 import React, { useEffect } from 'react';
 import {
   AlertCircle,
@@ -39,10 +40,15 @@ const formatCodeLabel = (value: string): string =>
     .replace(/[_-]+/g, ' ')
     .replace(/\b\w/g, character => character.toUpperCase());
 
-const getTagTitle = (score: BundleTagScoreItem): string =>
-  score.tag_display_title_snapshot?.trim() ||
-  score.tag_name_snapshot?.trim() ||
-  `#${score.tag_id}`;
+const renderTagTitle = (score: BundleTagScoreItem) => (
+  <TagLabel
+    id={score.tag_id}
+    title={
+      score.tag_display_title_snapshot?.trim() ||
+      score.tag_name_snapshot?.trim()
+    }
+  />
+);
 
 const BundleTagEvaluationSection: React.FC<BundleTagEvaluationSectionProps> = ({
   bundle,
@@ -250,7 +256,7 @@ const BundleTagEvaluationSection: React.FC<BundleTagEvaluationSectionProps> = ({
                       <tr key={`${score.evaluation_run_id}-${score.tag_id}`}>
                         <td className='max-w-xs px-4 py-4 align-top'>
                           <p className='font-semibold text-gray-900'>
-                            {getTagTitle(score)}
+                            {renderTagTitle(score)}
                           </p>
                           {score.tag_persona_snapshot ? (
                             <p className='mt-1 line-clamp-2 text-xs leading-5 text-gray-500'>
@@ -290,7 +296,7 @@ const BundleTagEvaluationSection: React.FC<BundleTagEvaluationSectionProps> = ({
                     className='rounded-2xl border border-gray-200 p-4'
                   >
                     <h3 className='font-semibold text-gray-900'>
-                      {getTagTitle(score)}
+                      {renderTagTitle(score)}
                     </h3>
                     {score.tag_persona_snapshot ? (
                       <p className='mt-1 text-xs leading-5 text-gray-500'>
