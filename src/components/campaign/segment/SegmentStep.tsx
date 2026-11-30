@@ -125,6 +125,7 @@ const LevelStep: React.FC<{
   const [campaignTitle, setCampaignTitle] = useState<string>(
     campaignData.segment.campaignTitle || ''
   );
+  const [bundleTitleSearch, setBundleTitleSearch] = useState('');
   const [platform, setPlatform] = useState<CampaignPlatform>(
     campaignData.segment.platform || 'sms'
   );
@@ -1458,6 +1459,7 @@ const LevelStep: React.FC<{
 
   const handleReset = () => {
     if (!hasLocalDraftCampaign()) return;
+    setBundleTitleSearch('');
     targetingModeSequenceRef.current += 1;
     excelUploadSequenceRef.current += 1;
 
@@ -1488,6 +1490,8 @@ const LevelStep: React.FC<{
         <div className='md:col-span-2'>
           <BundleInfoCard
             bundleId={campaignData.segment.bundleId}
+            searchTerm={bundleTitleSearch}
+            onSearchTermChange={setBundleTitleSearch}
             phase={campaignData.segment.phase}
             onBundleChange={handleBundleChange}
             onPhaseChange={handlePhaseChange}

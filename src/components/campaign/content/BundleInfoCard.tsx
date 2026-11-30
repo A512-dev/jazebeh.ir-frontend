@@ -8,6 +8,8 @@ import { useCampaignBundlePages } from './useCampaignBundlePages';
 
 interface BundleInfoCardProps {
   bundleId: number | null | undefined;
+  searchTerm: string;
+  onSearchTermChange: (value: string) => void;
   phase: string | undefined;
   onBundleChange: (value: number | null, bundle?: BundleOption) => void;
   onPhaseChange: (value: string) => void;
@@ -29,6 +31,8 @@ interface BundleInfoCardProps {
 
 const BundleInfoCard: React.FC<BundleInfoCardProps> = ({
   bundleId,
+  searchTerm,
+  onSearchTermChange,
   phase,
   onBundleChange,
   onPhaseChange,
@@ -48,7 +52,6 @@ const BundleInfoCard: React.FC<BundleInfoCardProps> = ({
   createLabel,
 }) => {
   const { navigate } = useNavigation();
-  const [searchTerm, setSearchTerm] = useState('');
   const { options, selected, loading, failed, hasMore, load } =
     useCampaignBundlePages(accessToken, bundleId, searchTerm);
   const [open, setOpen] = useState(false);
@@ -124,7 +127,7 @@ const BundleInfoCard: React.FC<BundleInfoCardProps> = ({
                   <input
                     type='search'
                     value={searchTerm}
-                    onChange={event => setSearchTerm(event.target.value)}
+                    onChange={event => onSearchTermChange(event.target.value)}
                     placeholder={bundleSearchPlaceholder}
                     aria-label={bundleSearchPlaceholder}
                     dir='auto'
