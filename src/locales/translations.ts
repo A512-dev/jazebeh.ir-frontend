@@ -638,6 +638,8 @@ export const translations = {
       reply: 'Reply',
       active: 'Active',
       inactive: 'Inactive',
+      showMore: 'Show more',
+      showLess: 'Show less',
     },
 
     // Support (Customer)
@@ -1383,6 +1385,8 @@ export const translations = {
       reply: 'پاسخ دادن',
       active: 'فعال',
       inactive: 'غیرفعال',
+      showMore: 'نمایش بیشتر',
+      showLess: 'نمایش کمتر',
     },
 
     // Support (Customer)
