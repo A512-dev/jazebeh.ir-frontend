@@ -82,6 +82,8 @@ interface ExactCapacityCopy {
 }
 
 interface SmartTargetingExactCapacityProps {
+  inputKey?: string;
+  inputsArePersisted?: boolean;
   onStartPendingChange?: (pending: boolean) => void;
   campaignUuid?: string;
   selectedTagIds: number[];
@@ -110,7 +112,8 @@ interface SmartTargetingExactCapacityProps {
   ) => void;
   onCalculationChange: (
     calculation: SmartTargetingCapacityCalculationResponse | null,
-    source: CalculationUpdateSource
+    source: CalculationUpdateSource,
+    inputKey?: string
   ) => void;
   copy: ExactCapacityCopy;
 }
@@ -139,6 +142,8 @@ const EMPTY_CALCULATION_CODES = new Set([
 const SmartTargetingExactCapacity: React.FC<
   SmartTargetingExactCapacityProps
 > = ({
+  inputKey,
+  inputsArePersisted = true,
   onStartPendingChange,
   campaignUuid,
   selectedTagIds,
@@ -177,6 +182,21 @@ const SmartTargetingExactCapacity: React.FC<
   const [requestError, setRequestError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const calculationRef = useRef(calculation);
+  const inputKeyRef = useRef(inputKey);
+  const inputsArePersistedRef = useRef(inputsArePersisted);
+  const startedInputKeyRef = useRef<string | undefined | null>(null);
+  inputKeyRef.current = inputKey;
+  inputsArePersistedRef.current = inputsArePersisted;
+  const canUseResult = useCallback(
+    (key: string | undefined, scoreClasses?: unknown) =>
+      key === inputKeyRef.current &&
+      (inputsArePersistedRef.current || startedInputKeyRef.current === key) &&
+      (key === undefined ||
+        scoreClasses === undefined ||
+        getEffectiveScoreClassKey(scoreClasses) ===
+          selectedScoreClassKeyRef.current),
+    []
+  );
 
   const contextSequenceRef = useRef(0);
   const startInFlightRef = useRef(false);
@@ -239,15 +259,27 @@ const SmartTargetingExactCapacity: React.FC<
       next: SmartTargetingCapacityCalculationResponse | null,
       source: CalculationUpdateSource = 'lookup'
     ) => {
-      // The backend owns capacity freshness. In particular, it may reuse a
-      // current calculated result for an equivalent request; do not locally
-      // downgrade that result based on an earlier invalidation marker.
+      // Server freshness only applies to the inputs that were persisted for
+      // this request. Never attach a previous result to new local inputs.
+      if (!next && inputKey !== inputKeyRef.current) return;
+      const result =
+        next &&
+        !canUseResult(inputKey, next.selected_score_classes) &&
+        !isSmartTargetingCapacityActive(next)
+          ? {
+              ...next,
+              status: 'recalculation_required',
+              is_current: false,
+              recalculation_required: true,
+            }
+          : next;
       setAwaitingStatus(false);
-      calculationRef.current = next;
-      setCalculation(next);
-      onCalculationChange(next, source);
+      calculationRef.current = result;
+      setCalculation(result);
+      if (inputKey === undefined) onCalculationChange(result, source);
+      else onCalculationChange(result, source, inputKey);
     },
-    [onCalculationChange]
+    [onCalculationChange, inputKey, canUseResult]
   );
 
   const markCalculationStale = useCallback(() => {
@@ -272,6 +304,7 @@ const SmartTargetingExactCapacity: React.FC<
     const baseline = baselineRef.current;
     if (
       calculation &&
+      !isSmartTargetingCapacityActive(calculation) &&
       baseline &&
       (baseline.tagKey !== selectedTagKey ||
         baseline.scoreClassKey !== selectedScoreClassKey)
@@ -362,7 +395,11 @@ const SmartTargetingExactCapacity: React.FC<
 
         const hasUnsavedTargetingChanges =
           selectionIsDirtyRef.current || scoreClassesAreDirtyRef.current;
-        if (hasUnsavedTargetingChanges) {
+        if (
+          hasUnsavedTargetingChanges &&
+          !isSmartTargetingCapacityActive(normalized) &&
+          !(inputKey !== undefined && canUseResult(inputKey))
+        ) {
           baselineRef.current = {
             tagKey: selectedTagKeyRef.current,
             scoreClassKey: selectedScoreClassKeyRef.current,
@@ -382,7 +419,10 @@ const SmartTargetingExactCapacity: React.FC<
             normalized.selected_score_classes
           ),
         };
-        if (syncScoreClassesFromCalculationRef.current) {
+        if (
+          syncScoreClassesFromCalculationRef.current &&
+          canUseResult(inputKey, normalized.selected_score_classes)
+        ) {
           onScoreClassesChange(normalized.selected_score_classes, 'server');
         }
         commitCalculation(normalized, 'lookup');
@@ -400,6 +440,25 @@ const SmartTargetingExactCapacity: React.FC<
     // The current calculation is loaded immediately when the Campaign changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignUuid]);
+
+  useEffect(() => {
+    // The provider clears/replaces capacity on eligibility and budget edits.
+    // Synchronize that invalidation even when the campaign UUID is unchanged.
+    const next = normalizeSmartTargetingCapacityCalculation(initialCalculation);
+    const result =
+      next &&
+      !canUseResult(inputKey, next.selected_score_classes) &&
+      !isSmartTargetingCapacityActive(next)
+        ? {
+            ...next,
+            status: 'recalculation_required',
+            is_current: false,
+            recalculation_required: true,
+          }
+        : next;
+    calculationRef.current = result;
+    setCalculation(result);
+  }, [initialCalculation, inputKey, inputsArePersisted, canUseResult]);
 
   useEffect(() => {
     if (
@@ -426,15 +485,6 @@ const SmartTargetingExactCapacity: React.FC<
     const poll = async () => {
       if (stopped || requestController) return;
       const baseline = baselineRef.current;
-      if (
-        !baseline ||
-        baseline.tagKey !== selectedTagKeyRef.current ||
-        baseline.scoreClassKey !== selectedScoreClassKeyRef.current
-      ) {
-        markCalculationStale();
-        return;
-      }
-
       requestController = new AbortController();
       let response;
       try {
@@ -538,11 +588,9 @@ const SmartTargetingExactCapacity: React.FC<
 
       const controller = new AbortController();
       currentLookupAbortRef.current = controller;
-      const response =
-        await apiService.getCurrentSmartTargetingCapacityCalculation(
-          uuid,
-          controller.signal
-        );
+      const response = await apiService
+        .getCurrentSmartTargetingCapacityCalculation(uuid, controller.signal)
+        .catch(() => null);
       if (currentLookupAbortRef.current === controller) {
         currentLookupAbortRef.current = null;
       }
@@ -554,8 +602,8 @@ const SmartTargetingExactCapacity: React.FC<
         return;
       }
 
-      if (!response.success || !response.data) {
-        const errorCode = response.error?.code || '';
+      if (!response?.success || !response.data) {
+        const errorCode = response?.error?.code || '';
         if (EMPTY_CALCULATION_CODES.has(errorCode)) {
           retryCount = 0;
           baselineRef.current = null;
@@ -565,6 +613,9 @@ const SmartTargetingExactCapacity: React.FC<
           return;
         }
         if (NON_RETRYABLE_POLL_ERRORS.has(errorCode)) {
+          // A terminal lookup must also release an ambiguous start. Otherwise
+          // no further refresh is scheduled and the parent remains locked.
+          setAwaitingStatus(false);
           setRequestError(
             getErrorMessage(errorCode, language, copy.pollingStopped)
           );
@@ -597,7 +648,11 @@ const SmartTargetingExactCapacity: React.FC<
 
       retryCount = 0;
       setRequestError(null);
-      if (selectionIsDirtyRef.current || scoreClassesAreDirtyRef.current) {
+      if (
+        (selectionIsDirtyRef.current || scoreClassesAreDirtyRef.current) &&
+        !isSmartTargetingCapacityActive(normalized) &&
+        !(inputKey !== undefined && canUseResult(inputKey))
+      ) {
         baselineRef.current = {
           tagKey: selectedTagKeyRef.current,
           scoreClassKey: selectedScoreClassKeyRef.current,
@@ -615,7 +670,10 @@ const SmartTargetingExactCapacity: React.FC<
             normalized.selected_score_classes
           ),
         };
-        if (syncScoreClassesFromCalculationRef.current) {
+        if (
+          syncScoreClassesFromCalculationRef.current &&
+          canUseResult(inputKey, normalized.selected_score_classes)
+        ) {
           onScoreClassesChange(normalized.selected_score_classes, 'server');
         }
         commitCalculation(normalized, 'lookup');
@@ -633,6 +691,9 @@ const SmartTargetingExactCapacity: React.FC<
       }
     };
   }, [
+    accessToken,
+    inputKey,
+    canUseResult,
     calculation,
     campaignUuid,
     commitCalculation,
@@ -716,6 +777,11 @@ const SmartTargetingExactCapacity: React.FC<
           );
           return;
         }
+        if (inputKey !== inputKeyRef.current) {
+          setRequestError(copy.selectionChangedDuringRequest);
+          return;
+        }
+        startedInputKeyRef.current = inputKey;
         uuid = creationResult.uuid.trim();
         selectionPersisted =
           creationResult.selectionPersisted === true ||
@@ -842,7 +908,10 @@ const SmartTargetingExactCapacity: React.FC<
               pending.selected_score_classes
             ),
           };
-          if (syncScoreClassesFromCalculationRef.current) {
+          if (
+            syncScoreClassesFromCalculationRef.current &&
+            canUseResult(inputKey, pending.selected_score_classes)
+          ) {
             onScoreClassesChange(pending.selected_score_classes, 'server');
           }
           setRequestError(null);
@@ -878,7 +947,10 @@ const SmartTargetingExactCapacity: React.FC<
           normalized.selected_score_classes
         ),
       };
-      if (syncScoreClassesFromCalculationRef.current) {
+      if (
+        syncScoreClassesFromCalculationRef.current &&
+        canUseResult(inputKey, normalized.selected_score_classes)
+      ) {
         onScoreClassesChange(normalized.selected_score_classes, 'server');
       }
       commitCalculation(normalized, 'start');

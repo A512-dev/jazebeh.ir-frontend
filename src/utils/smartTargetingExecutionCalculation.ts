@@ -1,3 +1,4 @@
+import { getEffectiveScoreClassKey } from './smartTargetingCapacity';
 import {
   CampaignData,
   SmartTargetingExecutionCalculationResponse,
@@ -163,3 +164,19 @@ export const getSmartTargetingExecutionCalculationInputKey = (
 /** Exact-capacity validity has the same backend-invalidating inputs. */
 export const getSmartTargetingExactCapacityInputKey =
   getSmartTargetingExecutionCalculationInputKey;
+
+/** Provenance ignores creation's UUID assignment and normalizes implicit/all
+ * score classes, while retaining all eligibility and budget inputs. */
+export const getSmartTargetingCapacityContextKey = (
+  campaign: CampaignData
+): string =>
+  getSmartTargetingExactCapacityInputKey({
+    ...campaign,
+    uuid: '',
+    segment: {
+      ...campaign.segment,
+      smartTargetingScoreClasses: getEffectiveScoreClassKey(
+        campaign.segment.smartTargetingScoreClasses
+      ).split(',') as CampaignData['segment']['smartTargetingScoreClasses'],
+    },
+  });

@@ -46,7 +46,7 @@ export const normalizeLinkPlaceholder = (text: string): string =>
   text
     .replace(/\{YOUR_LINK\}/gi, LINK_PLACEHOLDER)
     .replace(/\u{1F517}/gu, LINK_PLACEHOLDER)
-    .replace(/(?:jo1n|joinsahel)\.ir\/xxxxxx/gi, LINK_PLACEHOLDER);
+    .replace(/(?:jo1n|joinsahel|jzbe)\.ir\/xxxxxx/gi, LINK_PLACEHOLDER);
 
 export const hasLinkPlaceholder = (text: string): boolean =>
   normalizeLinkPlaceholder(text).includes(LINK_PLACEHOLDER);

@@ -37,6 +37,13 @@ export interface CampaignSegment {
   smartTargetingTestSamplingInputsDirty?: boolean;
   smartTargetingCapacityCalculation?: SmartTargetingCapacityCalculationResponse | null;
   smartTargetingExactCapacityInputKey?: string | null;
+  /** Saved request provenance survives step unmounts independently of results. */
+  smartTargetingCapacitySavedInputs?: {
+    campaignUuid: string;
+    contextKey: string;
+  } | null;
+  /** Pending mutations restored from storage must be treated as uncertain. */
+  smartTargetingAutoSelectionState?: 'pending' | 'uncertain' | null;
   /** A current result is insufficient until a user starts a new calculation. */
   smartTargetingExactCapacityForceFreshCalculation?: boolean;
   smartTargetingExactCapacityInvalidatedCalculationId?: number | null;
