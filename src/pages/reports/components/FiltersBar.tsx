@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import DatePicker from 'react-multi-date-picker';
 import DateObject from 'react-date-object';
 import TimePicker from 'react-multi-date-picker/plugins/time_picker';
@@ -71,7 +71,8 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
   accessToken,
   copy,
 }) => {
-  const { bundleOptions, isLoading: bundlesLoading } = useBundles(accessToken);
+  const { bundleOptions, isLoading: bundlesLoading, hasMore, loadMore } = useBundles(accessToken);
+  const [bundleMenuOpen, setBundleMenuOpen] = useState(false);
   const isFa = language === 'fa';
 
   const selectCls =
@@ -129,23 +130,19 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
           <label className='text-sm font-medium text-gray-700'>
             {copy.filterByBundle}
           </label>
-          <select
-            value={bundleIdFilter ?? ''}
-            onChange={e =>
-              onBundleIdChange(e.target.value ? Number(e.target.value) : null)
-            }
-            className={selectCls}
-            disabled={bundlesLoading}
-          >
-            <option value=''>
-              {bundlesLoading ? copy.bundleLoading : copy.bundleAll}
-            </option>
-            {bundleOptions.map(opt => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+          <div className='relative'>
+            <button type='button' className={`${selectCls} text-left`} disabled={bundlesLoading && !bundleOptions.length} onClick={() => setBundleMenuOpen(open => !open)}>
+              {bundleIdFilter == null ? (bundlesLoading && !bundleOptions.length ? copy.bundleLoading : copy.bundleAll) : bundleOptions.find(option => Number(option.value) === bundleIdFilter)?.label || String(bundleIdFilter)}
+            </button>
+            {bundleMenuOpen && <div role='listbox' className='absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-md border border-gray-200 bg-white shadow-lg' onScroll={event => {
+              const list = event.currentTarget;
+              if (hasMore && !bundlesLoading && list.scrollTop + list.clientHeight >= list.scrollHeight - 8) void loadMore();
+            }}>
+              <button type='button' role='option' aria-selected={bundleIdFilter == null} className='block w-full px-3 py-2 text-left text-sm hover:bg-gray-50' onClick={() => { onBundleIdChange(null); setBundleMenuOpen(false); }}>{copy.bundleAll}</button>
+              {bundleOptions.map(option => <button key={option.value} type='button' role='option' aria-selected={Number(option.value) === bundleIdFilter} className='block w-full px-3 py-2 text-left text-sm hover:bg-gray-50' onClick={() => { onBundleIdChange(Number(option.value)); setBundleMenuOpen(false); }}>{option.label}</button>)}
+              {bundlesLoading && <div role='status' className='px-3 py-2 text-sm text-gray-500'>{copy.bundleLoading}</div>}
+            </div>}
+          </div>
         </div>
 
         <div className={fieldCls}>
