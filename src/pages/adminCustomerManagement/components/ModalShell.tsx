@@ -15,7 +15,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
   title,
   onClose,
   children,
-  maxWidthClassName = 'max-w-5xl',
+  maxWidthClassName = 'sm:max-w-5xl',
   closeLabel,
 }) => {
   return (

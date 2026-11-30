@@ -56,13 +56,13 @@ const DiscountsHistoryModal: React.FC<DiscountsHistoryModalProps> = ({
       title={copy.modals.discountsTitle}
       closeLabel={copy.modals.closeLabel}
       onClose={onClose}
-      maxWidthClassName='max-w-4xl'
+      maxWidthClassName='sm:max-w-4xl'
     >
       {loading ? (
         <div className='text-sm text-gray-500'>{copy.common.loading}</div>
       ) : (
         <>
-          <div className='hidden overflow-x-auto rounded-xl border border-gray-100 lg:block'>
+          <div className='hidden overflow-x-auto rounded-xl border border-gray-100 md:block'>
             <table className='min-w-full divide-y divide-gray-100 text-sm'>
               <thead className='bg-gray-50'>
                 <tr>
@@ -135,7 +135,7 @@ const DiscountsHistoryModal: React.FC<DiscountsHistoryModalProps> = ({
               </tbody>
             </table>
           </div>
-          <div className='space-y-3 lg:hidden'>
+          <div className='space-y-3 md:hidden'>
             {error ? (
               <p className='break-words py-4 text-center text-red-600'>
                 {error}

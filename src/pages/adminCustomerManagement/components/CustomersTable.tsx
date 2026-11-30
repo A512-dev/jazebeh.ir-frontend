@@ -68,7 +68,7 @@ const CustomersTable: React.FC<CustomersTableProps> = ({
 
   return (
     <div className='overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm'>
-      <div className='hidden overflow-x-auto lg:block'>
+      <div className='hidden overflow-x-auto md:block'>
         <table className='min-w-full divide-y divide-gray-100 text-sm'>
           <thead className='bg-gray-50'>
             <tr>
@@ -226,7 +226,7 @@ const CustomersTable: React.FC<CustomersTableProps> = ({
         </table>
       </div>
 
-      <div className='space-y-3 p-3 lg:hidden'>
+      <div className='space-y-3 p-3 md:hidden'>
         {loading ? (
           <p className='py-6 text-center text-gray-500'>
             {copy.common.loading}

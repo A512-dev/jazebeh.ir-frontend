@@ -62,7 +62,7 @@ const DetailsModal: React.FC<DetailsModalProps> = ({
       title={copy.modals.detailsTitle}
       closeLabel={copy.modals.closeLabel}
       onClose={onClose}
-      maxWidthClassName='max-w-6xl'
+      maxWidthClassName='sm:max-w-6xl'
     >
       {loading && (
         <div className='text-sm text-gray-500'>{copy.common.loading}</div>
@@ -75,7 +75,7 @@ const DetailsModal: React.FC<DetailsModalProps> = ({
       )}
       {!loading && !error && details && (
         <div className='space-y-6'>
-          <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'>
+          <div className='grid grid-cols-1 gap-4 md:grid-cols-3'>
             <InfoItem label={fields.id} value={details.customer.id} />
             <InfoItem label={fields.uuid} value={details.customer.uuid} />
             <InfoItem
@@ -179,7 +179,7 @@ const DetailsModal: React.FC<DetailsModalProps> = ({
             <div className='text-xs uppercase tracking-[0.2em] text-gray-400'>
               {copy.modals.campaignsSectionTitle}
             </div>
-            <div className='mx-auto mt-3 hidden overflow-x-auto rounded-xl border border-gray-100 lg:block'>
+            <div className='mx-auto mt-3 hidden overflow-x-auto rounded-xl border border-gray-100 md:block'>
               <table className='min-w-full divide-y divide-gray-100 text-sm'>
                 <thead className='bg-gray-50'>
                   <tr>
@@ -276,7 +276,7 @@ const DetailsModal: React.FC<DetailsModalProps> = ({
                 </tbody>
               </table>
             </div>
-            <div className='mt-3 space-y-3 lg:hidden'>
+            <div className='mt-3 space-y-3 md:hidden'>
               {details.campaigns.length === 0 ? (
                 <p className='py-4 text-center text-sm text-gray-500'>
                   {copy.campaignsTable.noData}

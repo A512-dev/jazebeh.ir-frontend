@@ -19,6 +19,21 @@ describe('SatrapDialog', () => {
     });
   });
 
+  it('does not render a closed dialog over the page', () => {
+    render(
+      <SatrapDialog
+        open={false}
+        title='Discount history'
+        closeLabel='Close details'
+        onClose={jest.fn()}
+      >
+        <p>History content</p>
+      </SatrapDialog>
+    );
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('names the dialog and reports close requests', () => {
     const onClose = jest.fn();
     render(
@@ -29,14 +44,13 @@ describe('SatrapDialog', () => {
         onClose={onClose}
       >
         <p>Details content</p>
-      </SatrapDialog>,
+      </SatrapDialog>
     );
 
-    expect(
-      screen
-        .getByRole('dialog', { name: 'Customer details' })
-        .hasAttribute('open'),
-    ).toBe(true);
+    const dialog = screen.getByRole('dialog', { name: 'Customer details' });
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(dialog.className).toContain('fixed inset-0');
+    expect(dialog.className).toContain('sm:m-auto');
     fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });

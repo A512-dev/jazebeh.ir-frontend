@@ -53,7 +53,7 @@ const CampaignDetailsModal: React.FC<CampaignDetailsModalProps> = ({
       title={copy.modals.campaignTitle}
       closeLabel={copy.modals.closeLabel}
       onClose={onClose}
-      maxWidthClassName='max-w-5xl'
+      maxWidthClassName='sm:max-w-5xl'
     >
       {loading && (
         <div className='text-sm text-gray-500'>{copy.common.loading}</div>

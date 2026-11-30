@@ -71,7 +71,7 @@ const AdminCustomerManagementPage: React.FC = () => {
       <div className='mx-auto max-w-[1400px] space-y-6 p-4'>
         <div className='flex flex-col gap-3 md:flex-row md:items-center md:justify-between'>
           <button
-            className='inline-flex min-h-11 items-center rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm text-gray-700 shadow-sm hover:bg-gray-50'
+            className='inline-flex min-h-11 items-center rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm text-gray-700 shadow-sm hover:bg-gray-50 lg:min-h-0'
             onClick={() => navigate(ROUTES.ADMIN_SARDIS.path)}
           >
             {copy.backToSardis}
