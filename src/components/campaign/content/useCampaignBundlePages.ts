@@ -75,7 +75,7 @@ export function useCampaignBundlePages(
     const timeout = window.setTimeout(() => {
       title.current = searchTerm.trim();
       void load();
-    }, 300);
+    }, 100);
     return () => {
       window.clearTimeout(timeout);
       active.current?.abort();
