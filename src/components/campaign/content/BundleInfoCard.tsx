@@ -15,6 +15,8 @@ interface BundleInfoCardProps {
   title: string;
   bundleLabel: string;
   bundlePlaceholder: string;
+  bundleSearchPlaceholder: string;
+  bundleSearchEmpty: string;
   phaseLabel: string;
   phasePlaceholder: string;
   phaseTestLabel: string;
@@ -34,6 +36,8 @@ const BundleInfoCard: React.FC<BundleInfoCardProps> = ({
   title,
   bundleLabel,
   bundlePlaceholder,
+  bundleSearchPlaceholder,
+  bundleSearchEmpty,
   phaseLabel,
   phasePlaceholder,
   phaseTestLabel,
@@ -44,11 +48,13 @@ const BundleInfoCard: React.FC<BundleInfoCardProps> = ({
   createLabel,
 }) => {
   const { navigate } = useNavigation();
+  const [searchTerm, setSearchTerm] = useState('');
   const { options, selected, loading, failed, hasMore, load } =
-    useCampaignBundlePages(accessToken, bundleId);
+    useCampaignBundlePages(accessToken, bundleId, searchTerm);
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const hasNoBundles = !loading && !failed && options.length === 0;
+  const hasNoBundles =
+    !searchTerm.trim() && !loading && !failed && options.length === 0;
   const lastHydratedBundleRef = useRef<string | null>(null);
   useEffect(() => {
     if (!bundleId || !selected) return;
@@ -115,6 +121,15 @@ const BundleInfoCard: React.FC<BundleInfoCardProps> = ({
                       void load();
                   }}
                 >
+                  <input
+                    type='search'
+                    value={searchTerm}
+                    onChange={event => setSearchTerm(event.target.value)}
+                    placeholder={bundleSearchPlaceholder}
+                    aria-label={bundleSearchPlaceholder}
+                    dir='auto'
+                    className='sticky top-0 w-full border-b bg-white px-3 py-2 text-start focus:outline-none focus:ring-2 focus:ring-primary-500'
+                  />
                   {options.map(option => (
                     <button
                       type='button'
@@ -144,7 +159,11 @@ const BundleInfoCard: React.FC<BundleInfoCardProps> = ({
                       {errorLabel} ↻
                     </button>
                   )}
-                  {hasNoBundles && <p className='p-2'>{emptyLabel}</p>}
+                  {!loading && !failed && options.length === 0 && (
+                    <p className='p-2' role='status'>
+                      {searchTerm.trim() ? bundleSearchEmpty : emptyLabel}
+                    </p>
+                  )}
                 </div>
               )}
             </div>
