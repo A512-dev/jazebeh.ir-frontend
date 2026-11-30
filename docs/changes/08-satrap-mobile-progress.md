@@ -6,7 +6,7 @@ Follow the supplied Luna implementation handoff. No later user changes.
 - [x] Foundation: expandable rows and dialogs (implemented; automated behavior tests and TypeScript verified; visual dialog checks pending)
 - [x] Login (implemented; TypeScript verified; keyboard and visual checks pending)
 - [x] Sardis home (implemented; TypeScript verified; visual check pending)
-- [ ] Campaigns
+- [x] Campaigns (implemented; TypeScript and focused tests verified; date/time picker visual check pending)
 - [ ] Customers: main page
 - [ ] Customers: nested dialogs and tables
 - [ ] Line numbers: rows and editing
@@ -24,8 +24,8 @@ Follow the supplied Luna implementation handoff. No later user changes.
 
 ## Current checkpoint
 - Completed: Shared shell and header, Sardis home, Satrap login, and reusable mobile disclosure/native dialog foundation.
-- In progress: Campaigns.
-- Files changed: `src/components/admin/MobileExpandableFields.tsx`, `src/components/admin/MobileExpandableFields.test.tsx`, `src/components/admin/SatrapDialog.tsx`, `src/components/admin/SatrapDialog.test.tsx` (previous completed units are recorded in prior commits).
-- Checks run and results: `npm run type-check` passed; both focused tests passed; `git diff --check` passed; graphify updated.
+- In progress: Customers: main page.
+- Files changed: `src/pages/AdminCampaignsPage.tsx`, `src/pages/adminCampaignManagement/components/CampaignsTable.tsx`, `src/pages/adminCampaignManagement/components/CampaignRow.tsx`, `src/pages/adminCampaignManagement/components/CampaignActionButtons.tsx`, `src/pages/adminCampaignManagement/components/FiltersBar.tsx`, `src/pages/adminCampaignManagement/components/CampaignRow.test.tsx`, `src/pages/adminCampaignManagement/translations.ts`.
+- Checks run and results: `npm run type-check` passed; CampaignRow and ActionModal tests passed (4 tests); changed-file Prettier check and `git diff --check` passed; graphify update pending.
 - Known issues: None confirmed.
-- Next exact action: Extend the current campaign mobile rows with summary/secondary fields and keep actions visible.
+- Next exact action: Refresh graphify, commit the campaign unit, then inspect the customer main table and details actions.
