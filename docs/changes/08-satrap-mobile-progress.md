@@ -4,7 +4,7 @@ Follow the supplied Luna implementation handoff. No later user changes.
 ## Checklist
 - [x] Foundation: responsive content and header (implemented; TypeScript verified; visual check pending)
 - [ ] Foundation: expandable rows and dialogs
-- [ ] Login
+- [x] Login (implemented; TypeScript verified; keyboard and visual checks pending)
 - [x] Sardis home (implemented; TypeScript verified; visual check pending)
 - [ ] Campaigns
 - [ ] Customers: main page
@@ -23,9 +23,9 @@ Follow the supplied Luna implementation handoff. No later user changes.
 - [ ] Final cross-page verification
 
 ## Current checkpoint
-- Completed: Repository review, graphify lookup, and baseline TypeScript check; shared shell now allows flex children to shrink safely and mobile header controls are in a dismissible menu; Sardis home cards wrap with direction-aware text alignment.
+- Completed: Shared shell and header, Sardis home, and Satrap login responsive adaptations.
 - In progress: Foundation: expandable rows and dialogs.
-- Files changed: `src/App.tsx`, `src/components/Header.tsx`, `src/pages/AdminSardisPage.tsx`.
-- Checks run and results: Baseline and implementation `npm run type-check` passed; graphify updated.
+- Files changed: `src/App.tsx`, `src/components/Header.tsx`, `src/pages/AdminSardisPage.tsx`, `src/pages/adminLogin/index.tsx`, `src/pages/adminLogin/components/AdminCaptchaStep.tsx`, `src/pages/adminLogin/components/AdminOtpStep.tsx`.
+- Checks run and results: `npm run type-check` passed; `git diff --check` passed; graphify updated.
 - Known issues: None confirmed.
-- Next exact action: Build the shared Satrap expandable-record/dialog foundation after inspecting existing modal patterns.
+- Next exact action: Inspect existing Satrap modal patterns and add the smallest reusable mobile disclosure/dialog behavior before page-specific work.
