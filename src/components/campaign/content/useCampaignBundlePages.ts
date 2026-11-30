@@ -1,0 +1,105 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiService } from '../../../services/api';
+import type { BundleListItem } from '../../../types/bundle';
+import type { BundleOption } from './useBundles';
+
+function toOption(item: BundleListItem): BundleOption {
+  return {
+    value: String(item.id),
+    label: item.title || String(item.id),
+    jobCategory: item.job_category?.trim() || '-',
+    job: item.job?.trim() || '-',
+  };
+}
+
+export function useCampaignBundlePages(
+  token: string | null,
+  bundleId?: number | null
+) {
+  const [options, setOptions] = useState<BundleOption[]>([]);
+  const [saved, setSaved] = useState<BundleOption | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
+  const nextPage = useRef(1);
+  const active = useRef<AbortController | null>(null);
+
+  const load = useCallback(async () => {
+    if (!token || active.current || !nextPage.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    const page = nextPage.current;
+    setLoading(true);
+    setFailed(false);
+    try {
+      apiService.setAccessToken(token);
+      const response = await apiService.listBundles(
+        { page, limit: 10 },
+        controller.signal
+      );
+      if (controller.signal.aborted) return;
+      if (!response.success || !response.data) throw new Error();
+      const items = response.data.items.map(toOption);
+      setOptions(previous =>
+        Array.from(
+          new Map(
+            [...previous, ...items].map(option => [option.value, option])
+          ).values()
+        )
+      );
+      const more = page < response.data.pagination.total_pages;
+      nextPage.current = more ? page + 1 : 0;
+      setHasMore(more);
+    } catch {
+      if (!controller.signal.aborted) setFailed(true);
+    } finally {
+      if (!controller.signal.aborted) {
+        active.current = null;
+        setLoading(false);
+      }
+    }
+  }, [token]);
+
+  useEffect(() => {
+    nextPage.current = 1;
+    setOptions([]);
+    setHasMore(true);
+    setFailed(false);
+    setLoading(Boolean(token));
+    void load();
+    return () => {
+      active.current?.abort();
+      active.current = null;
+    };
+  }, [load, token]);
+
+  const selected = options.find(option => option.value === String(bundleId));
+  const firstPageLoaded = nextPage.current !== 1;
+  useEffect(() => {
+    setSaved(null);
+    if (!token || !bundleId || selected || !firstPageLoaded) return;
+    const controller = new AbortController();
+    apiService.setAccessToken(token);
+    void apiService
+      .getBundle(bundleId, controller.signal)
+      .then(response => {
+        if (
+          !controller.signal.aborted &&
+          response.success &&
+          response.data?.item
+        )
+          setSaved(toOption(response.data.item));
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [token, bundleId, selected, firstPageLoaded]);
+
+  return {
+    options,
+    selected: selected || (saved?.value === String(bundleId) ? saved : null),
+    loading,
+    failed,
+    hasMore,
+    load,
+  };
+}
