@@ -64,7 +64,7 @@ export const useCampaignActions = ({
     }
 
     const trimmedComment =
-      actionType === 'approve' ? 'تایید شد' : actionComment.trim();
+      actionType === 'approve' ? 'Approved' : actionComment.trim();
     if (requiresComment(actionType) && !trimmedComment) {
       setActionError(copy.errors.commentRequired);
       showError(copy.errors.commentRequired);
