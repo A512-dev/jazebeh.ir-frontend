@@ -16,6 +16,7 @@ import {
   normalizeLinkPlaceholder,
 } from '../../../utils/campaignUtils';
 import ReportMediaPreview from './reportDetails/ReportMediaPreview';
+import ReportSmartTargetingTagsTable from './ReportSmartTargetingTagsTable';
 import {
   ReportField,
   ReportFieldGrid,
@@ -73,9 +74,13 @@ const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
   const [campaignActionMetric, setCampaignActionMetric] =
     useState<CampaignActionMetric | null>(null);
   const [smartTargetingSummary, setSmartTargetingSummary] = useState<{
+    campaignUuid: string;
+    selectedTagIds: number[];
     selectedTagCount: number;
     selectedRawCapacity: number;
   } | null>(null);
+  const [selectionError, setSelectionError] = useState(false);
+  const [selectionRefresh, setSelectionRefresh] = useState(0);
   const isExportingRef = useRef(false);
   const { exportClickReport, isExporting: isExportingClickReport } =
     useCampaignClickReportExport({ copy });
@@ -130,6 +135,7 @@ const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
 
   useEffect(() => {
     setSmartTargetingSummary(null);
+    setSelectionError(false);
     if (
       campaign.audience_targeting_method !== 'smart_targeting' ||
       !campaign.uuid ||
@@ -143,7 +149,11 @@ const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
     apiService
       .getCampaignSmartTargetingSelection(campaign.uuid)
       .then(response => {
-        if (!isActive || !response.success || !response.data) return;
+        if (!isActive) return;
+        if (!response.success || !response.data) {
+          setSelectionError(true);
+          return;
+        }
 
         const selectedTagIds = Array.from(
           new Set(
@@ -155,6 +165,8 @@ const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
         const responseCount = response.data.summary?.selected_tag_count;
         const responseCapacity = response.data.summary?.selected_raw_capacity;
         setSmartTargetingSummary({
+          campaignUuid: campaign.uuid,
+          selectedTagIds,
           selectedTagCount:
             typeof responseCount === 'number' &&
             Number.isInteger(responseCount) &&
@@ -168,12 +180,19 @@ const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
               : 0,
         });
       })
-      .catch(() => {});
+      .catch(() => {
+        if (isActive) setSelectionError(true);
+      });
 
     return () => {
       isActive = false;
     };
-  }, [accessToken, campaign.audience_targeting_method, campaign.uuid]);
+  }, [
+    accessToken,
+    campaign.audience_targeting_method,
+    campaign.uuid,
+    selectionRefresh,
+  ]);
 
   const hasTrackingResults = useMemo(() => {
     const value = campaign.statistics?.trackingResults;
@@ -620,6 +639,20 @@ const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
             value={formatPercentValue(campaign.click_rate)}
           />
         </ReportFieldGrid>
+        {campaign.audience_targeting_method === 'smart_targeting' ? (
+          <ReportSmartTargetingTagsTable
+            key={campaign.uuid}
+            bundleId={campaign.bundle_id}
+            accessToken={accessToken}
+            selectedTagIds={
+              smartTargetingSummary?.campaignUuid === campaign.uuid
+                ? smartTargetingSummary.selectedTagIds
+                : null
+            }
+            selectionError={selectionError}
+            onRetrySelection={() => setSelectionRefresh(value => value + 1)}
+          />
+        ) : null}
       </ReportSection>
     </ReportModalShell>
   );
