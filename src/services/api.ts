@@ -161,11 +161,7 @@ export interface BinaryApiResponse {
 }
 
 export type CampaignAudienceClickReportJobStatus =
-  | 'pending'
-  | 'processing'
-  | 'completed'
-  | 'failed'
-  | 'expired';
+  'pending' | 'processing' | 'completed' | 'failed' | 'expired';
 
 export interface CampaignAudienceClickReportJob {
   id: string;
@@ -2512,13 +2508,11 @@ class ApiService {
     }
     // Discount rates are stored/sent as a normalized fraction: percent / (percent + 100)
     // Valid range therefore includes 0 and is always less than 1.
-    if (
-      !(
-        Number.isFinite(discount_rate) &&
-        discount_rate >= 0 &&
-        discount_rate < 1
-      )
-    ) {
+    if (!(
+      Number.isFinite(discount_rate) &&
+      discount_rate >= 0 &&
+      discount_rate < 1
+    )) {
       return {
         success: false,
         message: 'Rate must be between 0 and 1',
