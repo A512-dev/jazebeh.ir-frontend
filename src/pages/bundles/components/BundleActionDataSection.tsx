@@ -135,7 +135,8 @@ const BundleActionDataSection: React.FC<{
               )?.data;
               if (!update) return item;
               if (
-                (update.status === 'processed' || update.status === 'deleted') &&
+                (update.status === 'processed' ||
+                  update.status === 'deleted') &&
                 update.status !== item.status
               )
                 final = true;
