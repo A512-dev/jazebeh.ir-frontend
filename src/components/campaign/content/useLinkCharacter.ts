@@ -19,7 +19,7 @@ export const useLinkCharacter = (text: string) => {
   }, [text]);
 
   const insertLinkCharacter = (
-    textAreaRef: React.RefObject<HTMLTextAreaElement>,
+    textAreaRef: React.RefObject<HTMLTextAreaElement | null>,
     currentText: string,
     onTextChange: (text: string) => void
   ) => {
