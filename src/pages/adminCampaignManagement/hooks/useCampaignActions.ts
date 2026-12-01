@@ -36,9 +36,7 @@ export const useCampaignActions = ({
       if (actionSubmittingRef.current) return;
 
       const campaignId =
-        typeof campaign.id === 'number' && campaign.id > 0
-          ? campaign.id
-          : null;
+        typeof campaign.id === 'number' && campaign.id > 0 ? campaign.id : null;
 
       if (!campaignId) {
         setActionError(copy.errors.missingNumericId);
