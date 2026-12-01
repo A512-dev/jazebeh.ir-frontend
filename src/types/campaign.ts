@@ -407,6 +407,12 @@ export interface SmartTargetingTagItem {
   sent_count: number | null;
   delivered_count: number | null;
   click_count: number | null;
+  total_click_count?: number | null;
+  total_delivered_count?: number | null;
+  test_action_count?: number | null;
+  test_eligible_delivered_count?: number | null;
+  overall_action_count?: number | null;
+  overall_eligible_delivered_count?: number | null;
   test_campaign_ctr: number | null;
   overall_avg_ctr: number | null;
   test_phase_avg_atr: number | null;
