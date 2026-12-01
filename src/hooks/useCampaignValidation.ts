@@ -83,6 +83,7 @@ export const useCampaignValidation = (
       segment.campaignTitle.trim() &&
       segment.campaignTitle.length <= MAX_CAMPAIGN_STRING_LENGTH &&
       segment.platform &&
+      (segment.platform !== 'sms' || campaignData.content.lineNumber) &&
       (!isTargetAudienceExcelFileMode || excelFileUploaded) &&
       (!isSmartTargetingMode || hasSmartTargetingSelection) &&
       (!isSmartTargetingTest || sampleSizePerTagValid) &&
@@ -120,7 +121,7 @@ export const useCampaignValidation = (
       level.platform
     ).isValid;
     if (level.platform === 'sms') {
-      return contentValid && !!content.lineNumber;
+      return contentValid;
     }
     return contentValid && !!content.platformSettingsId;
   }, [campaignData]);
@@ -367,6 +368,11 @@ export const useCampaignValidation = (
           ) {
             errors.push('Please upload a valid Excel audience file');
           }
+          if (
+            campaignData.segment.platform === 'sms' &&
+            !campaignData.content.lineNumber
+          )
+            errors.push('Please select a line number');
           if (!campaignData.segment.bundleId) {
             errors.push('Please select a bundle');
           }
@@ -385,11 +391,10 @@ export const useCampaignValidation = (
           if (!validation.isValid && validation.error) {
             errors.push(validation.error);
           }
-          if (campaignData.segment.platform === 'sms') {
-            if (!campaignData.content.lineNumber) {
-              errors.push('Please select a line number');
-            }
-          } else if (!campaignData.content.platformSettingsId) {
+          if (
+            campaignData.segment.platform !== 'sms' &&
+            !campaignData.content.platformSettingsId
+          ) {
             errors.push('Please select an active service');
           }
         }

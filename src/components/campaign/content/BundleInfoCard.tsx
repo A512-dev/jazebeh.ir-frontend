@@ -1,12 +1,15 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Package } from 'lucide-react';
 import Card from '../../ui/Card';
 import FormField from '../../ui/FormField';
 import { useNavigation } from '../../../contexts/NavigationContext';
-import { BundleOption, useBundles } from './useBundles';
+import type { BundleOption } from './useBundles';
+import { useCampaignBundlePages } from './useCampaignBundlePages';
 
 interface BundleInfoCardProps {
   bundleId: number | null | undefined;
+  searchTerm: string;
+  onSearchTermChange: (value: string) => void;
   phase: string | undefined;
   onBundleChange: (value: number | null, bundle?: BundleOption) => void;
   onPhaseChange: (value: string) => void;
@@ -14,6 +17,8 @@ interface BundleInfoCardProps {
   title: string;
   bundleLabel: string;
   bundlePlaceholder: string;
+  bundleSearchPlaceholder: string;
+  bundleSearchEmpty: string;
   phaseLabel: string;
   phasePlaceholder: string;
   phaseTestLabel: string;
@@ -26,6 +31,8 @@ interface BundleInfoCardProps {
 
 const BundleInfoCard: React.FC<BundleInfoCardProps> = ({
   bundleId,
+  searchTerm,
+  onSearchTermChange,
   phase,
   onBundleChange,
   onPhaseChange,
@@ -33,6 +40,8 @@ const BundleInfoCard: React.FC<BundleInfoCardProps> = ({
   title,
   bundleLabel,
   bundlePlaceholder,
+  bundleSearchPlaceholder,
+  bundleSearchEmpty,
   phaseLabel,
   phasePlaceholder,
   phaseTestLabel,
@@ -43,22 +52,20 @@ const BundleInfoCard: React.FC<BundleInfoCardProps> = ({
   createLabel,
 }) => {
   const { navigate } = useNavigation();
-  const { bundleOptions, isLoading, error } = useBundles(accessToken);
-  const hasNoBundles = !isLoading && !error && bundleOptions.length === 0;
+  const { options, selected, loading, failed, hasMore, load } =
+    useCampaignBundlePages(accessToken, bundleId, searchTerm);
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const hasNoBundles =
+    !searchTerm.trim() && !loading && !failed && options.length === 0;
   const lastHydratedBundleRef = useRef<string | null>(null);
-
   useEffect(() => {
-    if (!bundleId) return;
-    const bundle = bundleOptions.find(
-      option => option.value === String(bundleId)
-    );
-    if (!bundle) return;
-
-    const hydrationKey = `${bundle.value}:${bundle.jobCategory}:${bundle.job}`;
-    if (lastHydratedBundleRef.current === hydrationKey) return;
-    lastHydratedBundleRef.current = hydrationKey;
-    onBundleChange(bundleId, bundle);
-  }, [bundleId, bundleOptions, onBundleChange]);
+    if (!bundleId || !selected) return;
+    const key = JSON.stringify(selected);
+    if (key === lastHydratedBundleRef.current) return;
+    lastHydratedBundleRef.current = key;
+    onBundleChange(bundleId, selected);
+  }, [bundleId, selected, onBundleChange]);
 
   const phaseOptions = [
     { value: 'execution', label: phaseExecutionLabel },
@@ -75,25 +82,94 @@ const BundleInfoCard: React.FC<BundleInfoCardProps> = ({
 
         <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
           <div>
-            {error ? (
-              <div className='text-red-600 text-sm'>{errorLabel}</div>
-            ) : (
-              <FormField
+            <div
+              className='relative'
+              onBlur={event => {
+                if (!event.currentTarget.contains(event.relatedTarget))
+                  setOpen(false);
+              }}
+              onKeyDown={event => {
+                if (event.key === 'Escape') {
+                  setOpen(false);
+                  trigger.current?.focus();
+                }
+              }}
+            >
+              <label htmlFor='bundleId' className='block text-sm'>
+                {bundleLabel}
+              </label>
+              <button
                 id='bundleId'
-                label={isLoading ? loadingLabel : bundleLabel}
-                type='select'
-                options={bundleOptions}
-                value={bundleId ? String(bundleId) : ''}
-                onChange={(val: string) => {
-                  const bundle = bundleOptions.find(
-                    option => option.value === val
-                  );
-                  onBundleChange(val ? Number(val) : null, bundle);
-                }}
-                required
-                placeholder={bundlePlaceholder}
-              />
-            )}
+                type='button'
+                ref={trigger}
+                aria-expanded={open}
+                className='w-full rounded border p-2 text-start'
+                onClick={() => setOpen(!open)}
+              >
+                {selected?.label ||
+                  (bundleId ? String(bundleId) : bundlePlaceholder)}
+              </button>
+              {open && (
+                <div
+                  className='absolute z-10 w-full max-h-48 overflow-y-auto rounded border bg-white shadow'
+                  onScroll={event => {
+                    const list = event.currentTarget;
+                    if (
+                      hasMore &&
+                      !loading &&
+                      !failed &&
+                      list.scrollTop + list.clientHeight >=
+                        list.scrollHeight - 8
+                    )
+                      void load();
+                  }}
+                >
+                  <input
+                    type='search'
+                    value={searchTerm}
+                    onChange={event => onSearchTermChange(event.target.value)}
+                    placeholder={bundleSearchPlaceholder}
+                    aria-label={bundleSearchPlaceholder}
+                    dir='auto'
+                    className='sticky top-0 w-full border-b bg-white px-3 py-2 text-start focus:outline-none focus:ring-2 focus:ring-primary-500'
+                  />
+                  {options.map(option => (
+                    <button
+                      type='button'
+                      key={option.value}
+                      className='block w-full px-3 py-2 text-start hover:bg-gray-100 focus:bg-gray-100'
+                      aria-pressed={option.value === String(bundleId)}
+                      onClick={() => {
+                        onBundleChange(Number(option.value), option);
+                        setOpen(false);
+                        trigger.current?.focus();
+                      }}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                  {loading && (
+                    <p role='status' className='p-2'>
+                      {loadingLabel}
+                    </p>
+                  )}
+                  {failed && (
+                    <button
+                      type='button'
+                      className='p-2 text-red-700'
+                      onClick={() => void load()}
+                    >
+                      {errorLabel} ↻
+                    </button>
+                  )}
+                  {!loading && !failed && options.length === 0 && (
+                    <p className='p-2' role='status'>
+                      {searchTerm.trim() ? bundleSearchEmpty : emptyLabel}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
 
             {hasNoBundles && (
               <div className='mt-3 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2'>

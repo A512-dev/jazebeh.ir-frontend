@@ -12,6 +12,7 @@ export interface ReportsTranslations {
   phaseTest: string;
   phaseExecution: string;
   bundleLoading: string;
+  bundleSearchPlaceholder: string;
   platformAll: string;
   orderBy: string;
   startDatePlaceholder: string;
@@ -267,6 +268,7 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
     phaseTest: 'Test',
     phaseExecution: 'Execution',
     bundleLoading: 'Loading bundles...',
+    bundleSearchPlaceholder: 'Search bundle title',
     platformAll: 'All platforms',
     orderBy: 'Order By',
     startDatePlaceholder: 'Select start date',
@@ -546,6 +548,7 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
     phaseTest: 'تست',
     phaseExecution: 'اجرا',
     bundleLoading: 'در حال بارگذاری کمپین‌ها...',
+    bundleSearchPlaceholder: 'جستجو بر اساس عنوان کمپین',
     platformAll: 'همه کانال‌ها',
     orderBy: 'مرتب‌سازی',
     startDatePlaceholder: 'انتخاب تاریخ شروع',

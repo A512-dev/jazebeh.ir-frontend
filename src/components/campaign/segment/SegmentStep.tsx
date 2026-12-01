@@ -1,3 +1,6 @@
+import LineNumberCard from '../content/LineNumberCard';
+import { useLineNumbers } from '../content/useLineNumbers';
+import { contentI18n } from '../content/contentTranslations';
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useCampaign } from '../../../hooks/useCampaign';
 import { apiService } from '../../../services/api';
@@ -52,7 +55,10 @@ import {
 } from '../../../utils/campaignCreationDraft';
 import { serializeCampaignPayload } from '../../../utils/campaignUtils';
 import { useCampaignValidation } from '../../../hooks/useCampaignValidation';
-import { isCurrentUsableSmartTargetingCapacity } from '../../../utils/smartTargetingCapacity';
+import {
+  isSmartTargetingCapacityActive,
+  isCurrentUsableSmartTargetingCapacity,
+} from '../../../utils/smartTargetingCapacity';
 import { getSmartTargetingExactCapacityInputKey } from '../../../utils/smartTargetingExecutionCalculation';
 import { useSmartTargetingTestSamplingSync } from './useSmartTargetingTestSamplingSync';
 
@@ -81,7 +87,10 @@ interface PersistedCampaignContext {
   audienceTargetingMethod: AudienceTargetingMethod;
 }
 
-const LevelStep: React.FC = () => {
+const LevelStep: React.FC<{
+  capacityStartPending?: boolean;
+  onCapacityStartPending?: (pending: boolean) => void;
+}> = ({ capacityStartPending = false, onCapacityStartPending }) => {
   const { language } = useLanguage();
   const t =
     campaignLevelI18n[language as keyof typeof campaignLevelI18n] ||
@@ -95,6 +104,12 @@ const LevelStep: React.FC = () => {
     ensureCampaignCreated,
     isCampaignCreationPending,
   } = useCampaign();
+  const [autoSelecting, setAutoSelecting] = useState(false);
+  const selectionLocked =
+    capacityStartPending ||
+    isSmartTargetingCapacityActive(
+      campaignData.segment.smartTargetingCapacityCalculation
+    );
   const { accessToken, user } = useAuth();
   const { showError } = useToast();
   const { uploadMedia, isUploading } = useMediaUpload(accessToken);
@@ -110,9 +125,42 @@ const LevelStep: React.FC = () => {
   const [campaignTitle, setCampaignTitle] = useState<string>(
     campaignData.segment.campaignTitle || ''
   );
+  const [bundleTitleSearch, setBundleTitleSearch] = useState('');
   const [platform, setPlatform] = useState<CampaignPlatform>(
     campaignData.segment.platform || 'sms'
   );
+  const {
+    lineNumberOptions,
+    isLoading: isLoadingLineNumbers,
+    error: lineNumbersError,
+  } = useLineNumbers(platform === 'sms' ? accessToken : null);
+
+  useEffect(() => {
+    const selectedLineNumber = campaignData.content.lineNumber;
+    if (
+      platform !== 'sms' ||
+      !accessToken ||
+      isLoadingLineNumbers ||
+      lineNumbersError ||
+      !selectedLineNumber
+    ) {
+      return;
+    }
+    if (
+      !lineNumberOptions.some(option => option.value === selectedLineNumber)
+    ) {
+      updateContent({ lineNumber: '' });
+    }
+  }, [
+    campaignData.content.lineNumber,
+    accessToken,
+    isLoadingLineNumbers,
+    lineNumberOptions,
+    lineNumbersError,
+    platform,
+    updateContent,
+  ]);
+
   const [level1, setLevel1] = useState<string>(
     campaignData.segment.level1 || ''
   );
@@ -1411,6 +1459,7 @@ const LevelStep: React.FC = () => {
 
   const handleReset = () => {
     if (!hasLocalDraftCampaign()) return;
+    setBundleTitleSearch('');
     targetingModeSequenceRef.current += 1;
     excelUploadSequenceRef.current += 1;
 
@@ -1435,12 +1484,14 @@ const LevelStep: React.FC = () => {
   const level2Options = getLevel2Options(audienceSpec || null, level1);
 
   return (
-    <div className='space-y-8'>
+    <fieldset disabled={selectionLocked} className='min-w-0 space-y-8'>
       <div className='grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch'>
         {/* Bundle Info */}
         <div className='md:col-span-2'>
           <BundleInfoCard
             bundleId={campaignData.segment.bundleId}
+            searchTerm={bundleTitleSearch}
+            onSearchTermChange={setBundleTitleSearch}
             phase={campaignData.segment.phase}
             onBundleChange={handleBundleChange}
             onPhaseChange={handlePhaseChange}
@@ -1448,6 +1499,8 @@ const LevelStep: React.FC = () => {
             title={t.bundleInfoTitle}
             bundleLabel={t.bundle}
             bundlePlaceholder={t.bundlePlaceholder}
+            bundleSearchPlaceholder={t.bundleSearchPlaceholder}
+            bundleSearchEmpty={t.bundleSearchEmpty}
             phaseLabel={t.phase}
             phasePlaceholder={t.phasePlaceholder}
             phaseTestLabel={t.phaseTest}
@@ -1474,6 +1527,22 @@ const LevelStep: React.FC = () => {
           />
         </div>
 
+        {platform === 'sms' && (
+          <div className='md:col-span-2'>
+            <LineNumberCard
+              value={campaignData.content.lineNumber || ''}
+              options={lineNumberOptions}
+              isLoading={isLoadingLineNumbers}
+              error={lineNumbersError}
+              onChange={value => updateContent({ lineNumber: value })}
+              title={contentI18n[language].lineNumber}
+              label={''}
+              placeholder={contentI18n[language].lineNumberPlaceholder}
+              helpText={''}
+              priceFactorLabel={contentI18n[language].linePriceFactor}
+            />
+          </div>
+        )}
         {/* Campaign Title */}
         <div className='md:col-span-2'>
           <TitleCard
@@ -1529,6 +1598,7 @@ const LevelStep: React.FC = () => {
         {isSmartTargetingMode ? (
           <div className='md:col-span-2'>
             <SmartTargetingTagsTable
+              onAutoSelecting={setAutoSelecting}
               bundleId={campaignData.segment.bundleId}
               campaignUuid={campaignData.uuid || undefined}
               selectedTagIds={campaignData.segment.selectedTagIds || []}
@@ -1573,6 +1643,7 @@ const LevelStep: React.FC = () => {
               />
             ) : null}
             <SmartTargetingExactCapacity
+              onStartPendingChange={onCapacityStartPending}
               campaignUuid={campaignData.uuid || undefined}
               selectedTagIds={campaignData.segment.selectedTagIds || []}
               selectedRawCapacity={
@@ -1597,9 +1668,10 @@ const LevelStep: React.FC = () => {
               canCreateCampaign={campaignValidation.isStepCompleted(1)}
               preserveSelectionOrder={isSmartTargetingTest}
               selectionOrderIsPending={
-                isSmartTargetingTest &&
-                campaignData.segment.smartTargetingSelectionOrderPending ===
-                  true
+                autoSelecting ||
+                (isSmartTargetingTest &&
+                  campaignData.segment.smartTargetingSelectionOrderPending ===
+                    true)
               }
               showScoreClassSelector={!isSmartTargetingTest}
               syncScoreClassesFromCalculation={!isSmartTargetingTest}
@@ -1737,7 +1809,7 @@ const LevelStep: React.FC = () => {
           </Button>
         </div>
       </div>
-    </div>
+    </fieldset>
   );
 };
 
