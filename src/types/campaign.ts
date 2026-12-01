@@ -360,8 +360,7 @@ export interface GetCampaignResponse {
   selected_score_classes?: AudienceGrade[];
   raw_audience_count?: number | null;
   eligible_unique_audience_count_before_approved_campaign_deduction?:
-    | number
-    | null;
+    number | null;
   approved_campaign_audience_deduction?: number | null;
   usable_unique_audience_count?: number | null;
   recalculation_required?: boolean;
@@ -476,8 +475,7 @@ export interface SmartTargetingCapacityCalculationResponse {
   selected_tag_count: number;
   raw_audience_count?: number | null;
   eligible_unique_audience_count_before_approved_campaign_deduction?:
-    | number
-    | null;
+    number | null;
   approved_campaign_audience_deduction?: number | null;
   usable_unique_audience_count?: number | null;
   created_at: string;
