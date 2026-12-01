@@ -10,6 +10,8 @@ export interface AdminCampaignManagementCopy {
     cancel: string;
     unknown: string;
     notAvailable: string;
+    showMore: string;
+    showLess: string;
   };
   filters: {
     campaignTitleLabel: string;
@@ -156,6 +158,8 @@ const en: AdminCampaignManagementCopy = {
     cancel: 'Cancel',
     unknown: 'Unknown',
     notAvailable: '-',
+    showMore: 'Show more',
+    showLess: 'Show less',
   },
   filters: {
     campaignTitleLabel: 'Campaign Title',
@@ -308,6 +312,8 @@ const fa: AdminCampaignManagementCopy = {
     cancel: 'انصراف',
     unknown: 'نامشخص',
     notAvailable: '-',
+    showMore: 'نمایش بیشتر',
+    showLess: 'نمایش کمتر',
   },
   filters: {
     campaignTitleLabel: 'عنوان کمپین',

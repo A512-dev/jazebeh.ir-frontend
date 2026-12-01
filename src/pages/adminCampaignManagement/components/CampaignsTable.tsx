@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { AdminGetCampaignResponse } from '../../../types/admin';
 import { CampaignActionType } from '../constants';
 import { AdminCampaignManagementCopy } from '../translations';
@@ -6,6 +6,7 @@ import CampaignRow from './CampaignRow';
 
 interface CampaignsTableProps {
   items: AdminGetCampaignResponse[];
+  expansionResetKey: number;
   loading: boolean;
   loadingMore: boolean;
   error: string | null;
@@ -52,6 +53,7 @@ const TABLE_COL_SPAN = HEADERS.length;
 
 const CampaignsTable: React.FC<CampaignsTableProps> = ({
   items,
+  expansionResetKey,
   loading,
   loadingMore,
   error,
@@ -67,10 +69,33 @@ const CampaignsTable: React.FC<CampaignsTableProps> = ({
   onOpenDetails,
   onOpenReschedule,
 }) => {
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    setExpandedIds(new Set());
+  }, [expansionResetKey]);
+
+  useEffect(() => {
+    const visibleIds = new Set(items.map(campaign => campaign.uuid));
+    setExpandedIds(current => {
+      const next = new Set([...current].filter(id => visibleIds.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [items]);
+
+  const toggleExpanded = (uuid: string) => {
+    setExpandedIds(current => {
+      const next = new Set(current);
+      if (next.has(uuid)) next.delete(uuid);
+      else next.add(uuid);
+      return next;
+    });
+  };
+
   return (
     <div className='overflow-x-auto'>
-      <table className='block w-full text-sm md:table md:min-w-[2800px] md:table-fixed md:border'>
-        <colgroup className='hidden md:table-column-group'>
+      <table className='block w-full text-sm lg:table lg:min-w-[2800px] lg:table-fixed lg:border'>
+        <colgroup className='hidden lg:table-column-group'>
           <col className='w-[70px]' />
           <col className='w-[110px]' />
           <col className='w-[220px]' />
@@ -92,7 +117,7 @@ const CampaignsTable: React.FC<CampaignsTableProps> = ({
           <col className='w-[260px]' />
           <col className='w-[220px]' />
         </colgroup>
-        <thead className='hidden bg-gray-50 md:table-header-group'>
+        <thead className='hidden bg-gray-50 lg:table-header-group'>
           <tr>
             {HEADERS.map(headerKey => (
               <th
@@ -104,7 +129,7 @@ const CampaignsTable: React.FC<CampaignsTableProps> = ({
             ))}
           </tr>
         </thead>
-        <tbody className='block space-y-3 md:table-row-group md:space-y-0'>
+        <tbody className='block space-y-3 lg:table-row-group lg:space-y-0'>
           {loading && items.length === 0 ? (
             <tr>
               <td
@@ -135,6 +160,8 @@ const CampaignsTable: React.FC<CampaignsTableProps> = ({
                 key={campaign.uuid}
                 rowNumber={index + 1}
                 campaign={campaign}
+                expanded={expandedIds.has(campaign.uuid)}
+                onToggleExpanded={() => toggleExpanded(campaign.uuid)}
                 copy={copy}
                 isActionSubmitting={isActionSubmitting}
                 formatDateTime={formatDateTime}

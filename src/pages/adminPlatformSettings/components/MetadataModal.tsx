@@ -1,4 +1,5 @@
 import React from 'react';
+import SatrapDialog from '../../../components/admin/SatrapDialog';
 import { AdminPlatformSettingsItem } from '../../../types/admin';
 import { AdminPlatformSettingsCopy } from '../translations';
 
@@ -20,16 +21,35 @@ const MetadataModal: React.FC<MetadataModalProps> = ({
   const entries = Object.entries(item.metadata || {});
 
   return (
-    <div className='fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4'>
-      <div className='w-full max-w-lg rounded-lg border bg-white p-4 shadow-lg'>
-        <h2 className='text-lg font-semibold'>{copy.modal.metadataTitle}</h2>
-        <div className='mt-3 max-h-[60vh] overflow-auto rounded border'>
-          {entries.length === 0 ? (
-            <div className='px-3 py-4 text-sm text-gray-600'>
-              {copy.modal.metadataEmpty}
+    <SatrapDialog
+      open
+      title={copy.modal.metadataTitle}
+      closeLabel={copy.actions.cancel}
+      desktopMaxWidthClassName='sm:max-w-lg'
+      onClose={onClose}
+    >
+      <div className='rounded border sm:max-h-[60vh] sm:overflow-auto'>
+        {entries.length === 0 ? (
+          <div className='px-3 py-4 text-sm text-gray-600'>
+            {copy.modal.metadataEmpty}
+          </div>
+        ) : (
+          <>
+            <div className='space-y-3 p-3 sm:hidden'>
+              {entries.map(([key, value]) => (
+                <dl key={key} className='min-w-0 break-all'>
+                  <dt className='font-mono text-xs font-semibold'>{key}</dt>
+                  <dd>
+                    <pre className='whitespace-pre-wrap break-all text-xs'>
+                      {typeof value === 'string'
+                        ? value
+                        : JSON.stringify(value, null, 2)}
+                    </pre>
+                  </dd>
+                </dl>
+              ))}
             </div>
-          ) : (
-            <table className='min-w-full text-sm'>
+            <table className='hidden min-w-full text-sm sm:table'>
               <thead className='bg-gray-50'>
                 <tr>
                   <th className='border px-3 py-2 text-left'>
@@ -57,20 +77,20 @@ const MetadataModal: React.FC<MetadataModalProps> = ({
                 ))}
               </tbody>
             </table>
-          )}
-        </div>
-
-        <div className='mt-4 flex justify-end'>
-          <button
-            type='button'
-            onClick={onClose}
-            className='rounded border px-3 py-2 text-sm text-gray-700 hover:bg-gray-50'
-          >
-            {copy.actions.cancel}
-          </button>
-        </div>
+          </>
+        )}
       </div>
-    </div>
+
+      <div className='mt-4 flex justify-end'>
+        <button
+          type='button'
+          onClick={onClose}
+          className='min-h-11 rounded border px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 sm:min-h-0'
+        >
+          {copy.actions.cancel}
+        </button>
+      </div>
+    </SatrapDialog>
   );
 };
 

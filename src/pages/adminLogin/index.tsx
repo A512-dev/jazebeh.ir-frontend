@@ -43,9 +43,9 @@ const AdminLoginPage: React.FC = () => {
   return (
     <div
       dir={isRTL ? 'rtl' : 'ltr'}
-      className='min-h-screen flex items-center justify-center bg-gray-50 p-4'
+      className='flex min-h-[calc(100dvh-4rem)] items-start justify-center overflow-y-auto bg-gray-50 px-3 py-4 sm:items-center sm:p-4'
     >
-      <div className='w-full max-w-md bg-white shadow-md rounded-lg p-6'>
+      <div className='w-full min-w-0 max-w-md rounded-lg bg-white p-4 shadow-md sm:p-6'>
         {!isOtpStep && (
           <div className='text-center mb-6'>
             <h1 className='text-xl font-semibold'>{strings.title}</h1>
@@ -54,7 +54,7 @@ const AdminLoginPage: React.FC = () => {
         )}
 
         {showBannerError && (
-          <div className='mb-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 whitespace-pre-line'>
+          <div className='mb-4 break-words rounded border border-red-200 bg-red-50 px-3 py-2 text-sm whitespace-pre-line text-red-700'>
             {errorMessage}
           </div>
         )}

@@ -1,6 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { FileUp, Link2, UserCircle } from 'lucide-react';
 import Button from '../../../components/ui/Button';
+import MobileExpandableFields from '../../../components/admin/MobileExpandableFields';
+import SatrapDialog from '../../../components/admin/SatrapDialog';
 import ConfirmationModal from '../../../components/ConfirmationModal';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { useToast } from '../../../hooks/useToast';
@@ -41,6 +49,10 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
       page_size: DEFAULT_PAGE_SIZE,
     });
 
+  const appliedFilters = useRef(
+    JSON.stringify(['', '', '', DEFAULT_PAGE_SIZE])
+  );
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [customerName, setCustomerName] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -113,6 +125,16 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
       return;
     }
 
+    const filters = JSON.stringify([
+      customerName.trim(),
+      startRfc3339 || '',
+      endRfc3339 || '',
+      pageSize,
+    ]);
+    if (filters !== appliedFilters.current || (params.page || 1) !== 1) {
+      setExpanded(new Set());
+      appliedFilters.current = filters;
+    }
     await loadTransactions({
       page: 1,
       page_size: pageSize,
@@ -123,6 +145,7 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
   };
 
   const changePage = async (nextPage: number) => {
+    setExpanded(new Set());
     await loadTransactions({ page: nextPage, page_size: pageSize });
   };
 
@@ -197,26 +220,26 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
             value={customerName}
             placeholder={copy.transactions.customerNameFilter}
             onChange={e => setCustomerName(e.target.value)}
-            className='w-40 rounded border border-gray-300 px-2 py-1'
+            className='min-h-11 min-w-0 w-full rounded border border-gray-300 px-2 py-1 text-base sm:w-40 lg:min-h-0 lg:text-sm'
           />
           <input
             type='datetime-local'
             value={startDate}
             onChange={e => setStartDate(e.target.value)}
-            className='rounded border border-gray-300 px-2 py-1'
+            className='min-h-11 min-w-0 max-w-full rounded border border-gray-300 px-2 py-1 text-base lg:min-h-0 lg:text-sm'
             title={copy.transactions.startDate}
           />
           <input
             type='datetime-local'
             value={endDate}
             onChange={e => setEndDate(e.target.value)}
-            className='rounded border border-gray-300 px-2 py-1'
+            className='min-h-11 min-w-0 max-w-full rounded border border-gray-300 px-2 py-1 text-base lg:min-h-0 lg:text-sm'
             title={copy.transactions.endDate}
           />
           <select
             value={pageSize}
             onChange={e => setPageSize(Number(e.target.value))}
-            className='rounded border border-gray-300 px-2 py-1'
+            className='min-h-11 min-w-0 max-w-full rounded border border-gray-300 px-2 py-1 text-base lg:min-h-0 lg:text-sm'
             title={copy.transactions.pageSize}
           >
             <option value={10}>10</option>
@@ -230,7 +253,105 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
         </div>
       </div>
 
-      <div className='overflow-auto'>
+      <div className='space-y-3 lg:hidden'>
+        {data.items.map(item => {
+          const alreadyAttached = Boolean(item.customer_invoice_uuid);
+          return (
+            <article
+              key={item.uuid}
+              className='min-w-0 rounded-lg border border-gray-200 p-3 text-sm'
+            >
+              <dl className='space-y-2 break-words'>
+                <div>
+                  <dt className='font-medium'>
+                    {copy.transactions.customerInfo.customerId}
+                  </dt>
+                  <dd>{item.customer_id}</dd>
+                </div>
+                <div>
+                  <dt className='font-medium'>
+                    {copy.transactions.table.amount}
+                  </dt>
+                  <dd>
+                    {item.amount.toLocaleString()} {item.currency}
+                  </dd>
+                </div>
+                <div>
+                  <dt className='font-medium'>
+                    {copy.transactions.table.datetime}
+                  </dt>
+                  <dd>
+                    {formatAdminPaymentsDateTime(item.datetime, language)}
+                  </dd>
+                </div>
+              </dl>
+              <MobileExpandableFields
+                id={`transaction-fields-${item.uuid}`}
+                expanded={expanded.has(item.uuid)}
+                onToggle={() =>
+                  setExpanded(previous => {
+                    const next = new Set(previous);
+                    if (next.has(item.uuid)) next.delete(item.uuid);
+                    else next.add(item.uuid);
+                    return next;
+                  })
+                }
+                showMoreLabel={language === 'fa' ? 'نمایش بیشتر' : 'Show more'}
+                showLessLabel={language === 'fa' ? 'نمایش کمتر' : 'Show less'}
+              >
+                <dl className='break-words'>
+                  <dt className='font-medium'>
+                    {copy.transactions.customerInfo.fullName}
+                  </dt>
+                  <dd>
+                    {item.customer_full_name ||
+                      item.customer?.full_name ||
+                      copy.transactions.customerInfo.missingValue}
+                  </dd>
+                </dl>
+              </MobileExpandableFields>
+              <div className='mt-3 flex flex-wrap gap-2'>
+                <Button
+                  size='sm'
+                  variant='outline'
+                  className='min-h-11'
+                  onClick={() => setSelectedCustomerTx(item)}
+                  aria-label={copy.transactions.customerInfo.openModal}
+                >
+                  <UserCircle className='h-4 w-4' />
+                </Button>
+                <Button
+                  size='sm'
+                  variant='outline'
+                  className='min-h-11'
+                  disabled={alreadyAttached}
+                  onClick={() => {
+                    setSelectedTx(item);
+                    setSelectedFile(null);
+                  }}
+                  aria-label={
+                    alreadyAttached
+                      ? copy.transactions.invoice.alreadyAttached
+                      : copy.transactions.invoice.openModal
+                  }
+                >
+                  {alreadyAttached ? (
+                    <Link2 className='h-4 w-4' />
+                  ) : (
+                    <FileUp className='h-4 w-4' />
+                  )}
+                </Button>
+              </div>
+            </article>
+          );
+        })}
+        {data.items.length === 0 && !loading && (
+          <p className='py-4 text-center text-gray-500'>
+            {copy.transactions.errors.noData}
+          </p>
+        )}
+      </div>
+      <div className='hidden overflow-auto lg:block'>
         <table className='min-w-full divide-y divide-gray-200 text-sm text-center'>
           <thead className='bg-gray-50 text-gray-700'>
             <tr>
@@ -317,10 +438,10 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
         </table>
       </div>
 
-      <div className='flex items-center justify-between'>
+      <div className='flex flex-wrap items-center justify-between gap-2'>
         <button
           type='button'
-          className='rounded border border-gray-300 px-3 py-1 text-sm disabled:opacity-50'
+          className='min-h-11 rounded border border-gray-300 px-3 py-1 text-sm disabled:opacity-50 lg:min-h-0'
           onClick={() => changePage(Math.max(1, (params.page || 1) - 1))}
           disabled={loading || !data.pagination.has_previous}
         >
@@ -333,7 +454,7 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
         </span>
         <button
           type='button'
-          className='rounded border border-gray-300 px-3 py-1 text-sm disabled:opacity-50'
+          className='min-h-11 rounded border border-gray-300 px-3 py-1 text-sm disabled:opacity-50 lg:min-h-0'
           onClick={() => changePage((params.page || 1) + 1)}
           disabled={loading || !data.pagination.has_next}
         >
@@ -369,11 +490,11 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
             <input
               type='file'
               onChange={e => setSelectedFile(e.target.files?.[0] || null)}
-              className='w-full rounded border border-gray-300 px-2 py-1 text-sm'
+              className='w-full min-w-0 max-w-full rounded border border-gray-300 px-2 py-1 text-base sm:text-sm'
               disabled={attaching}
             />
             {selectedFile && (
-              <p className='text-xs text-gray-500'>
+              <p className='break-all text-xs text-gray-500'>
                 {copy.transactions.invoice.selectedFile}: {selectedFile.name}
               </p>
             )}
@@ -382,89 +503,83 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
       </ConfirmationModal>
 
       {selectedCustomerTx && (
-        <div className='fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4'>
-          <div className='w-full max-w-lg rounded-lg bg-white shadow-xl'>
-            <div className='flex items-center justify-between border-b border-gray-200 p-4'>
-              <h3 className='text-lg font-semibold text-gray-900'>
-                {copy.transactions.customerInfo.modalTitle}
-              </h3>
-              <button
-                type='button'
-                className='text-sm text-gray-500 hover:text-gray-700'
-                onClick={() => setSelectedCustomerTx(null)}
+        <SatrapDialog
+          open
+          title={copy.transactions.customerInfo.modalTitle}
+          closeLabel={copy.transactions.customerInfo.close}
+          desktopMaxWidthClassName='sm:max-w-lg'
+          desktopHeaderTone='plain'
+          desktopCloseButtonMode='label'
+          onClose={() => setSelectedCustomerTx(null)}
+        >
+          <div className='space-y-3 text-sm'>
+            <div className='rounded-md bg-gray-50 p-3 font-medium text-gray-800'>
+              {copy.transactions.customerInfo.transactionAmount}:{' '}
+              {selectedCustomerTx.amount.toLocaleString()}{' '}
+              {selectedCustomerTx.currency}
+            </div>
+            {[
+              {
+                label: copy.transactions.customerInfo.customerId,
+                value: String(selectedCustomerTx.customer_id),
+              },
+              {
+                label: copy.transactions.customerInfo.fullName,
+                value: selectedCustomerTx.customer?.full_name,
+              },
+              {
+                label: copy.transactions.customerInfo.representativeFirstName,
+                value: selectedCustomerTx.customer?.representative_first_name,
+              },
+              {
+                label: copy.transactions.customerInfo.representativeLastName,
+                value: selectedCustomerTx.customer?.representative_last_name,
+              },
+              {
+                label: copy.transactions.customerInfo.representativeMobile,
+                value: selectedCustomerTx.customer?.representative_mobile,
+              },
+              {
+                label: copy.transactions.customerInfo.email,
+                value: selectedCustomerTx.customer?.email,
+              },
+              {
+                label: copy.transactions.customerInfo.companyName,
+                value: selectedCustomerTx.customer?.company_name,
+              },
+              {
+                label: copy.transactions.customerInfo.companyPhone,
+                value: selectedCustomerTx.customer?.company_phone,
+              },
+              {
+                label: copy.transactions.customerInfo.companyAddress,
+                value: selectedCustomerTx.customer?.company_address,
+              },
+              {
+                label: copy.transactions.customerInfo.postalCode,
+                value: selectedCustomerTx.customer?.postal_code,
+              },
+              {
+                label: copy.transactions.customerInfo.nationalId,
+                value: selectedCustomerTx.customer?.national_id,
+              },
+              {
+                label: copy.transactions.customerInfo.accountType,
+                value: selectedCustomerTx.customer?.account_type,
+              },
+            ].map(field => (
+              <div
+                key={field.label}
+                className='grid grid-cols-1 gap-1 break-words border-b border-gray-100 pb-2 last:border-b-0 sm:grid-cols-2 sm:gap-3'
               >
-                {copy.transactions.customerInfo.close}
-              </button>
-            </div>
-            <div className='space-y-3 p-4 text-sm'>
-              <div className='rounded-md bg-gray-50 p-3 font-medium text-gray-800'>
-                {copy.transactions.customerInfo.transactionAmount}:{' '}
-                {selectedCustomerTx.amount.toLocaleString()}{' '}
-                {selectedCustomerTx.currency}
+                <span className='text-gray-500'>{field.label}</span>
+                <span className='text-gray-900'>
+                  {field.value || copy.transactions.customerInfo.missingValue}
+                </span>
               </div>
-              {[
-                {
-                  label: copy.transactions.customerInfo.customerId,
-                  value: String(selectedCustomerTx.customer_id),
-                },
-                {
-                  label: copy.transactions.customerInfo.fullName,
-                  value: selectedCustomerTx.customer?.full_name,
-                },
-                {
-                  label: copy.transactions.customerInfo.representativeFirstName,
-                  value: selectedCustomerTx.customer?.representative_first_name,
-                },
-                {
-                  label: copy.transactions.customerInfo.representativeLastName,
-                  value: selectedCustomerTx.customer?.representative_last_name,
-                },
-                {
-                  label: copy.transactions.customerInfo.representativeMobile,
-                  value: selectedCustomerTx.customer?.representative_mobile,
-                },
-                {
-                  label: copy.transactions.customerInfo.email,
-                  value: selectedCustomerTx.customer?.email,
-                },
-                {
-                  label: copy.transactions.customerInfo.companyName,
-                  value: selectedCustomerTx.customer?.company_name,
-                },
-                {
-                  label: copy.transactions.customerInfo.companyPhone,
-                  value: selectedCustomerTx.customer?.company_phone,
-                },
-                {
-                  label: copy.transactions.customerInfo.companyAddress,
-                  value: selectedCustomerTx.customer?.company_address,
-                },
-                {
-                  label: copy.transactions.customerInfo.postalCode,
-                  value: selectedCustomerTx.customer?.postal_code,
-                },
-                {
-                  label: copy.transactions.customerInfo.nationalId,
-                  value: selectedCustomerTx.customer?.national_id,
-                },
-                {
-                  label: copy.transactions.customerInfo.accountType,
-                  value: selectedCustomerTx.customer?.account_type,
-                },
-              ].map(field => (
-                <div
-                  key={field.label}
-                  className='grid grid-cols-2 gap-3 border-b border-gray-100 pb-2 last:border-b-0'
-                >
-                  <span className='text-gray-500'>{field.label}</span>
-                  <span className='text-gray-900'>
-                    {field.value || copy.transactions.customerInfo.missingValue}
-                  </span>
-                </div>
-              ))}
-            </div>
+            ))}
           </div>
-        </div>
+        </SatrapDialog>
       )}
     </div>
   );

@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import ModalShell from './ModalShell';
 import Button from '../../../components/ui/Button';
+import MobileExpandableFields from '../../../components/admin/MobileExpandableFields';
 import { AdminCustomerManagementCopy } from '../translations';
 import { AdminCustomerWithCampaignsResponse } from '../../../types/admin';
 
@@ -30,24 +31,51 @@ const DetailsModal: React.FC<DetailsModalProps> = ({
   toPct,
 }) => {
   const fields = copy.detailsFields;
+  const [expandedCampaignIds, setExpandedCampaignIds] = useState<Set<string>>(
+    () => new Set()
+  );
+
+  useEffect(() => {
+    if (!isOpen) setExpandedCampaignIds(new Set());
+  }, [isOpen]);
+
+  useEffect(() => {
+    const campaignIds = new Set((details?.campaigns || []).map(c => c.uuid));
+    setExpandedCampaignIds(current => {
+      const next = new Set([...current].filter(id => campaignIds.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [details?.campaigns]);
+
+  const toggleCampaign = (uuid: string) => {
+    setExpandedCampaignIds(current => {
+      const next = new Set(current);
+      if (next.has(uuid)) next.delete(uuid);
+      else next.add(uuid);
+      return next;
+    });
+  };
 
   return (
     <ModalShell
       isOpen={isOpen}
       title={copy.modals.detailsTitle}
+      closeLabel={copy.modals.closeLabel}
       onClose={onClose}
-      maxWidthClassName='max-w-6xl'
+      maxWidthClassName='sm:max-w-6xl'
     >
       {loading && (
         <div className='text-sm text-gray-500'>{copy.common.loading}</div>
       )}
-      {error && !loading && <div className='text-sm text-red-600'>{error}</div>}
+      {error && !loading && (
+        <div className='break-words text-sm text-red-600'>{error}</div>
+      )}
       {!loading && !error && !details && (
         <div className='text-sm text-gray-500'>{copy.modals.detailsNoData}</div>
       )}
       {!loading && !error && details && (
         <div className='space-y-6'>
-          <div className='grid grid-cols-1 md:grid-cols-3 gap-4'>
+          <div className='grid grid-cols-1 gap-4 md:grid-cols-3'>
             <InfoItem label={fields.id} value={details.customer.id} />
             <InfoItem label={fields.uuid} value={details.customer.uuid} />
             <InfoItem
@@ -151,7 +179,7 @@ const DetailsModal: React.FC<DetailsModalProps> = ({
             <div className='text-xs uppercase tracking-[0.2em] text-gray-400'>
               {copy.modals.campaignsSectionTitle}
             </div>
-            <div className='mt-3 overflow-x-auto rounded-xl border border-gray-100 mx-auto'>
+            <div className='mx-auto mt-3 hidden overflow-x-auto rounded-xl border border-gray-100 md:block'>
               <table className='min-w-full divide-y divide-gray-100 text-sm'>
                 <thead className='bg-gray-50'>
                   <tr>
@@ -234,6 +262,7 @@ const DetailsModal: React.FC<DetailsModalProps> = ({
                           <Button
                             variant='outline'
                             size='sm'
+                            className='min-h-11 lg:min-h-0'
                             onClick={() =>
                               onViewCampaign(c.campaign_id || c.id || 0)
                             }
@@ -246,6 +275,74 @@ const DetailsModal: React.FC<DetailsModalProps> = ({
                   )}
                 </tbody>
               </table>
+            </div>
+            <div className='mt-3 space-y-3 md:hidden'>
+              {details.campaigns.length === 0 ? (
+                <p className='py-4 text-center text-sm text-gray-500'>
+                  {copy.campaignsTable.noData}
+                </p>
+              ) : (
+                details.campaigns.map((campaign, index) => {
+                  const campaignId = campaign.uuid;
+                  const summaryId = `customer-campaign-fields-${campaignId}`;
+                  return (
+                    <article
+                      key={campaignId}
+                      className='min-w-0 rounded-xl border border-gray-200 p-3 text-start'
+                    >
+                      <h3 className='break-words font-semibold text-gray-900'>
+                        {campaign.title || '-'}
+                      </h3>
+                      <dl className='mt-2 grid min-w-0 grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1 break-words text-sm [&_dd]:min-w-0 [&_dd]:break-words'>
+                        <dt>{copy.campaignsTable.status}</dt>
+                        <dd>{campaign.status || '-'}</dd>
+                        <dt>{copy.campaignsTable.schedule}</dt>
+                        <dd>{formatDateTime(campaign.scheduleat)}</dd>
+                      </dl>
+                      <Button
+                        variant='outline'
+                        size='sm'
+                        className='mt-3 min-h-11'
+                        onClick={() =>
+                          onViewCampaign(
+                            campaign.campaign_id || campaign.id || 0
+                          )
+                        }
+                      >
+                        {copy.campaignsTable.details}
+                      </Button>
+                      <MobileExpandableFields
+                        id={summaryId}
+                        expanded={expandedCampaignIds.has(campaignId)}
+                        onToggle={() => toggleCampaign(campaignId)}
+                        showMoreLabel={copy.common.showMore}
+                        showLessLabel={copy.common.showLess}
+                      >
+                        <dl className='grid min-w-0 grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-2 break-words text-sm [&_dd]:min-w-0 [&_dd]:break-words'>
+                          <dt>#</dt>
+                          <dd>{index + 1}</dd>
+                          <dt>{copy.campaignsTable.lineNumber}</dt>
+                          <dd>{campaign.line_number || '-'}</dd>
+                          <dt>{copy.campaignsTable.level3s}</dt>
+                          <dd>
+                            {campaign.level3s?.length
+                              ? campaign.level3s.join('، ')
+                              : '-'}
+                          </dd>
+                          <dt>{copy.campaignsTable.audience}</dt>
+                          <dd>{formatNumber(campaign.num_audience)}</dd>
+                          <dt>{copy.campaignsTable.sent}</dt>
+                          <dd>{formatNumber(campaign.total_sent)}</dd>
+                          <dt>{copy.campaignsTable.clickRate}</dt>
+                          <dd>{toPct(campaign.click_rate)}</dd>
+                          <dt>{copy.campaignsTable.created}</dt>
+                          <dd>{formatDateTime(campaign.created_at)}</dd>
+                        </dl>
+                      </MobileExpandableFields>
+                    </article>
+                  );
+                })
+              )}
             </div>
           </div>
         </div>

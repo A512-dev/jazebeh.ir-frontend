@@ -29,10 +29,10 @@ function App() {
                 ) : (
                   <div className='min-h-screen bg-gray-50 flex flex-col'>
                     <Header />
-                    <div className='flex-1 flex'>
+                  <div className='flex min-w-0 flex-1'>
                       {/* Global sidebar shown on all pages */}
                       <Sidebar />
-                      <main className='flex-1'>
+                      <main className='min-w-0 flex-1'>
                         <AuthRouter />
                       </main>
                     </div>
