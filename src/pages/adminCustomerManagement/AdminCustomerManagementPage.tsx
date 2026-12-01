@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ROUTES } from '../../config/routes';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useLanguage } from '../../hooks/useLanguage';
@@ -18,6 +18,7 @@ const AdminCustomerManagementPage: React.FC = () => {
   const { language } = useLanguage();
   const { showError } = useToast();
   const { navigate } = useNavigation();
+  const [expansionResetKey, setExpansionResetKey] = useState(0);
 
   const copy = useMemo(
     () => getAdminCustomerManagementCopy(language),
@@ -70,7 +71,7 @@ const AdminCustomerManagementPage: React.FC = () => {
       <div className='mx-auto max-w-[1400px] space-y-6 p-4'>
         <div className='flex flex-col gap-3 md:flex-row md:items-center md:justify-between'>
           <button
-            className='inline-flex items-center rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm text-gray-700 shadow-sm hover:bg-gray-50'
+            className='inline-flex min-h-11 items-center rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm text-gray-700 shadow-sm hover:bg-gray-50 lg:min-h-0'
             onClick={() => navigate(ROUTES.ADMIN_SARDIS.path)}
           >
             {copy.backToSardis}
@@ -82,13 +83,17 @@ const AdminCustomerManagementPage: React.FC = () => {
           end={end}
           onStartChange={setStart}
           onEndChange={setEnd}
-          onApply={() => load({ page: 1 })}
+          onApply={() => {
+            setExpansionResetKey(current => current + 1);
+            load({ page: 1 });
+          }}
           loading={loading}
           copy={copy}
         />
 
         <CustomersTable
           items={data?.items || []}
+          expansionResetKey={expansionResetKey}
           loading={loading}
           error={error}
           copy={copy}
@@ -107,10 +112,14 @@ const AdminCustomerManagementPage: React.FC = () => {
             hasMore={data.has_more}
             loading={loading}
             copy={copy}
-            onPageChange={nextPage => load({ page: nextPage })}
-            onPageSizeChange={nextPageSize =>
-              load({ page: 1, pageSize: nextPageSize })
-            }
+            onPageChange={nextPage => {
+              setExpansionResetKey(current => current + 1);
+              load({ page: nextPage });
+            }}
+            onPageSizeChange={nextPageSize => {
+              setExpansionResetKey(current => current + 1);
+              load({ page: 1, pageSize: nextPageSize });
+            }}
           />
         )}
 

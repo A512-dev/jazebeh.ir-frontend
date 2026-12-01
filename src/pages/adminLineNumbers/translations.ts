@@ -16,6 +16,8 @@ export interface AdminLineNumbersCopy {
     yes: string;
     no: string;
     empty: string;
+    showMore: string;
+    showLess: string;
   };
   table: {
     title: string;
@@ -110,6 +112,8 @@ const en: AdminLineNumbersCopy = {
     yes: 'Yes',
     no: 'No',
     empty: '-',
+    showMore: 'Show more',
+    showLess: 'Show less',
   },
   table: {
     title: 'Line Numbers',
@@ -205,6 +209,8 @@ const fa: AdminLineNumbersCopy = {
     yes: 'بله',
     no: 'خیر',
     empty: '-',
+    showMore: 'نمایش بیشتر',
+    showLess: 'نمایش کمتر',
   },
   table: {
     title: 'فهرست سرشماره‌ها',

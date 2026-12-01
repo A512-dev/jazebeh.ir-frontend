@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AdminShortLinkUploadJobDTO } from '../types/admin';
 import { useTranslation } from '../hooks/useTranslation';
-import { useLanguage } from '../hooks/useLanguage';
 import { useNavigation } from '../contexts/NavigationContext';
 import { ROUTES } from '../config/routes';
 import adminApi from '../services/adminApi';
@@ -9,7 +8,6 @@ import { getApiUrl } from '../config/environment';
 
 const AdminShortLinkManagementPage: React.FC = () => {
   const { t } = useTranslation();
-  const { isRTL } = useLanguage();
   const { navigate } = useNavigation();
 
   const [selectedDomain, setSelectedDomain] =
@@ -407,10 +405,10 @@ const AdminShortLinkManagementPage: React.FC = () => {
 
   return (
     <div className='px-4 sm:px-6 lg:px-8 py-6'>
-      <div className='flex items-center justify-between mb-6'>
+      <div className='mb-6 flex flex-wrap items-center justify-between gap-3'>
         <h1 className='text-xl font-semibold'>{t('adminShortLinks.title')}</h1>
         <button
-          className='bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-2 rounded'
+          className='min-h-11 rounded bg-gray-200 px-3 py-2 text-gray-800 hover:bg-gray-300 sm:min-h-0'
           onClick={() => navigate(ROUTES.ADMIN_SARDIS.path)}
         >
           {t('adminCommon.backToSardis')}
@@ -428,7 +426,7 @@ const AdminShortLinkManagementPage: React.FC = () => {
             id='domain'
             value={selectedDomain}
             onChange={e => setSelectedDomain(e.target.value)}
-            className='w-full border border-gray-300 rounded px-3 py-2 bg-white'
+            className='min-h-11 w-full min-w-0 max-w-full rounded border border-gray-300 bg-white px-3 py-2 text-base sm:min-h-0 sm:text-sm'
           >
             <option value='https://jo1n.ir'>
               {t('adminShortLinks.domain.jo1n')}
@@ -453,7 +451,7 @@ const AdminShortLinkManagementPage: React.FC = () => {
             onChange={e => setScenarioName(e.target.value)}
             placeholder={t('adminShortLinks.form.scenarioNamePlaceholder')}
             required
-            className='w-full border border-gray-300 rounded px-3 py-2 bg-white'
+            className='min-h-11 w-full min-w-0 max-w-full rounded border border-gray-300 bg-white px-3 py-2 text-base sm:min-h-0 sm:text-sm'
           />
         </div>
 
@@ -470,17 +468,15 @@ const AdminShortLinkManagementPage: React.FC = () => {
                 e.target.files && e.target.files[0] ? e.target.files[0] : null
               )
             }
-            className='w-full border border-gray-300 rounded px-3 py-2 bg-white'
+            className='min-h-11 w-full min-w-0 max-w-full rounded border border-gray-300 bg-white px-3 py-2 text-base sm:min-h-0 sm:text-sm'
           />
         </div>
 
-        <div
-          className={`flex ${isRTL ? 'space-x-reverse space-x-3' : 'space-x-3'} items-center`}
-        >
+        <div className='flex min-w-0 flex-col items-stretch gap-3 sm:flex-row sm:items-center'>
           <button
             type='submit'
             disabled={submitting}
-            className={`px-4 py-2 rounded text-white ${submitting ? 'bg-gray-400' : 'bg-blue-600 hover:bg-blue-700'}`}
+            className={`min-h-11 rounded px-4 py-2 text-white sm:min-h-0 ${submitting ? 'bg-gray-400' : 'bg-blue-600 hover:bg-blue-700'}`}
           >
             {submitting
               ? t('adminShortLinks.form.uploading')
@@ -489,7 +485,7 @@ const AdminShortLinkManagementPage: React.FC = () => {
 
           {statusMessage && (
             <span
-              className={`${statusType === 'error' ? 'text-red-600' : statusType === 'success' ? 'text-green-600' : 'text-gray-600'} text-sm`}
+              className={`${statusType === 'error' ? 'text-red-600' : statusType === 'success' ? 'text-green-600' : 'text-gray-600'} min-w-0 break-words text-sm`}
             >
               {statusMessage}
             </span>
@@ -503,7 +499,7 @@ const AdminShortLinkManagementPage: React.FC = () => {
         )}
 
         {uploadJob && (
-          <div className='rounded border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700 space-y-1'>
+          <div className='min-w-0 space-y-1 break-words rounded border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700'>
             <div className='font-medium'>
               {t('adminShortLinks.result.jobStatus', {
                 status: uploadJob.status,
@@ -553,18 +549,16 @@ const AdminShortLinkManagementPage: React.FC = () => {
               value={scenarioId}
               onChange={e => setScenarioId(e.target.value)}
               placeholder={t('adminShortLinks.download.scenarioIdPlaceholder')}
-              className='w-full border border-gray-300 rounded px-3 py-2 bg-white'
+              className='min-h-11 w-full min-w-0 max-w-full rounded border border-gray-300 bg-white px-3 py-2 text-base sm:min-h-0 sm:text-sm'
             />
           </div>
 
-          <div
-            className={`flex ${isRTL ? 'space-x-reverse space-x-3' : 'space-x-3'} items-center`}
-          >
+          <div className='flex min-w-0 flex-col items-stretch gap-3 sm:flex-row sm:items-center'>
             <button
               type='button'
               onClick={onDownload}
               disabled={downloading}
-              className={`px-4 py-2 rounded text-white ${downloading ? 'bg-gray-400' : 'bg-blue-600 hover:bg-blue-700'}`}
+              className={`min-h-11 rounded px-4 py-2 text-white sm:min-h-0 ${downloading ? 'bg-gray-400' : 'bg-blue-600 hover:bg-blue-700'}`}
             >
               {downloading
                 ? t('adminShortLinks.download.downloading')
@@ -573,7 +567,7 @@ const AdminShortLinkManagementPage: React.FC = () => {
 
             {downloadMessage && (
               <span
-                className={`${downloadType === 'error' ? 'text-red-600' : downloadType === 'success' ? 'text-green-600' : 'text-gray-600'} text-sm`}
+                className={`${downloadType === 'error' ? 'text-red-600' : downloadType === 'success' ? 'text-green-600' : 'text-gray-600'} min-w-0 break-words text-sm`}
               >
                 {downloadMessage}
               </span>
@@ -604,18 +598,16 @@ const AdminShortLinkManagementPage: React.FC = () => {
               placeholder={t(
                 'adminShortLinks.downloadWithClicks.scenarioIdPlaceholder'
               )}
-              className='w-full border border-gray-300 rounded px-3 py-2 bg-white'
+              className='min-h-11 w-full min-w-0 max-w-full rounded border border-gray-300 bg-white px-3 py-2 text-base sm:min-h-0 sm:text-sm'
             />
           </div>
 
-          <div
-            className={`flex ${isRTL ? 'space-x-reverse space-x-3' : 'space-x-3'} items-center`}
-          >
+          <div className='flex min-w-0 flex-col items-stretch gap-3 sm:flex-row sm:items-center'>
             <button
               type='button'
               onClick={onDownloadWithClicks}
               disabled={downloadingClicks}
-              className={`px-4 py-2 rounded text-white ${downloadingClicks ? 'bg-gray-400' : 'bg-blue-600 hover:bg-blue-700'}`}
+              className={`min-h-11 rounded px-4 py-2 text-white sm:min-h-0 ${downloadingClicks ? 'bg-gray-400' : 'bg-blue-600 hover:bg-blue-700'}`}
             >
               {downloadingClicks
                 ? t('adminShortLinks.downloadWithClicks.downloading')
@@ -624,7 +616,7 @@ const AdminShortLinkManagementPage: React.FC = () => {
 
             {downloadMessageClicks && (
               <span
-                className={`${downloadTypeClicks === 'error' ? 'text-red-600' : downloadTypeClicks === 'success' ? 'text-green-600' : 'text-gray-600'} text-sm`}
+                className={`${downloadTypeClicks === 'error' ? 'text-red-600' : downloadTypeClicks === 'success' ? 'text-green-600' : 'text-gray-600'} min-w-0 break-words text-sm`}
               >
                 {downloadMessageClicks}
               </span>
@@ -639,7 +631,7 @@ const AdminShortLinkManagementPage: React.FC = () => {
           {t('adminShortLinks.downloadWithClicksRange.title')}
         </h2>
         <div className='space-y-4'>
-          <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
+          <div className='grid grid-cols-1 gap-4 md:grid-cols-2 [&>*]:min-w-0'>
             <div>
               <label
                 className='block text-sm font-medium mb-1'
@@ -656,7 +648,7 @@ const AdminShortLinkManagementPage: React.FC = () => {
                 placeholder={t(
                   'adminShortLinks.downloadWithClicksRange.scenarioFromPlaceholder'
                 )}
-                className='w-full border border-gray-300 rounded px-3 py-2 bg-white'
+                className='min-h-11 w-full min-w-0 max-w-full rounded border border-gray-300 bg-white px-3 py-2 text-base sm:min-h-0 sm:text-sm'
               />
             </div>
             <div>
@@ -675,19 +667,17 @@ const AdminShortLinkManagementPage: React.FC = () => {
                 placeholder={t(
                   'adminShortLinks.downloadWithClicksRange.scenarioToPlaceholder'
                 )}
-                className='w-full border border-gray-300 rounded px-3 py-2 bg-white'
+                className='min-h-11 w-full min-w-0 max-w-full rounded border border-gray-300 bg-white px-3 py-2 text-base sm:min-h-0 sm:text-sm'
               />
             </div>
           </div>
 
-          <div
-            className={`flex ${isRTL ? 'space-x-reverse space-x-3' : 'space-x-3'} items-center`}
-          >
+          <div className='flex min-w-0 flex-col items-stretch gap-3 sm:flex-row sm:items-center'>
             <button
               type='button'
               onClick={onDownloadWithClicksRange}
               disabled={downloadingRange}
-              className={`px-4 py-2 rounded text-white ${downloadingRange ? 'bg-gray-400' : 'bg-blue-600 hover:bg-blue-700'}`}
+              className={`min-h-11 rounded px-4 py-2 text-white sm:min-h-0 ${downloadingRange ? 'bg-gray-400' : 'bg-blue-600 hover:bg-blue-700'}`}
             >
               {downloadingRange
                 ? t('adminShortLinks.downloadWithClicksRange.downloading')
@@ -696,7 +686,7 @@ const AdminShortLinkManagementPage: React.FC = () => {
 
             {downloadMessageRange && (
               <span
-                className={`${downloadTypeRange === 'error' ? 'text-red-600' : downloadTypeRange === 'success' ? 'text-green-600' : 'text-gray-600'} text-sm`}
+                className={`${downloadTypeRange === 'error' ? 'text-red-600' : downloadTypeRange === 'success' ? 'text-green-600' : 'text-gray-600'} min-w-0 break-words text-sm`}
               >
                 {downloadMessageRange}
               </span>
@@ -726,18 +716,16 @@ const AdminShortLinkManagementPage: React.FC = () => {
               placeholder={t(
                 'adminShortLinks.downloadByName.scenarioNameRegexPlaceholder'
               )}
-              className='w-full border border-gray-300 rounded px-3 py-2 bg-white'
+              className='min-h-11 w-full min-w-0 max-w-full rounded border border-gray-300 bg-white px-3 py-2 text-base sm:min-h-0 sm:text-sm'
             />
           </div>
 
-          <div
-            className={`flex ${isRTL ? 'space-x-reverse space-x-3' : 'space-x-3'} items-center`}
-          >
+          <div className='flex min-w-0 flex-col items-stretch gap-3 sm:flex-row sm:items-center'>
             <button
               type='button'
               onClick={onDownloadWithClicksByScenarioName}
               disabled={downloadingByName}
-              className={`px-4 py-2 rounded text-white ${downloadingByName ? 'bg-gray-400' : 'bg-blue-600 hover:bg-blue-700'}`}
+              className={`min-h-11 rounded px-4 py-2 text-white sm:min-h-0 ${downloadingByName ? 'bg-gray-400' : 'bg-blue-600 hover:bg-blue-700'}`}
             >
               {downloadingByName
                 ? t('adminShortLinks.downloadByName.downloading')
@@ -746,7 +734,7 @@ const AdminShortLinkManagementPage: React.FC = () => {
 
             {downloadByNameMessage && (
               <span
-                className={`${downloadByNameType === 'error' ? 'text-red-600' : downloadByNameType === 'success' ? 'text-green-600' : 'text-gray-600'} text-sm`}
+                className={`${downloadByNameType === 'error' ? 'text-red-600' : downloadByNameType === 'success' ? 'text-green-600' : 'text-gray-600'} min-w-0 break-words text-sm`}
               >
                 {downloadByNameMessage}
               </span>

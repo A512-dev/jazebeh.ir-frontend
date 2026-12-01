@@ -76,13 +76,13 @@ const AdminSegmentPriceFactorsPage: React.FC = () => {
 
   return (
     <div className='mx-auto max-w-7xl p-4'>
-      <div className='mb-4 flex items-center justify-between'>
+      <div className='mb-4 flex flex-wrap items-center justify-between gap-3'>
         <div>
           <h1 className='text-2xl font-semibold'>{copy.title}</h1>
           <p className='mt-1 text-sm text-gray-600'>{copy.subtitle}</p>
         </div>
         <button
-          className='rounded bg-gray-200 px-3 py-2 text-gray-800 hover:bg-gray-300'
+          className='min-h-11 sm:min-h-0 rounded bg-gray-200 px-3 py-2 text-gray-800 hover:bg-gray-300'
           onClick={() => navigate(ROUTES.ADMIN_SARDIS.path)}
         >
           {copy.backToSardis}
@@ -113,6 +113,7 @@ const AdminSegmentPriceFactorsPage: React.FC = () => {
         />
 
         <SegmentPriceFactorsTable
+          key={segmentFactors.platform}
           items={segmentFactors.factors}
           loading={segmentFactors.loadingFactors}
           error={segmentFactors.factorsError}

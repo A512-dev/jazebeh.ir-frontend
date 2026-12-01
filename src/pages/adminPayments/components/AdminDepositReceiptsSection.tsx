@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import MobileExpandableFields from '../../../components/admin/MobileExpandableFields';
 import { Download } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import { useToast } from '../../../hooks/useToast';
@@ -29,6 +30,8 @@ const AdminDepositReceiptsSection: React.FC<
     [language]
   );
   const { showError, showSuccess } = useToast();
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const appliedFilters = useRef(JSON.stringify(['', '', '']));
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [langFilter, setLangFilter] = useState<string>('');
   const [customerName, setCustomerName] = useState<string>('');
@@ -49,12 +52,22 @@ const AdminDepositReceiptsSection: React.FC<
     return fullName || <span className='text-gray-400'>-</span>;
   };
 
-  const handleRefresh = () =>
-    refresh({
+  const handleRefresh = () => {
+    const filters = JSON.stringify([
+      statusFilter,
+      langFilter,
+      customerName.trim(),
+    ]);
+    if (filters !== appliedFilters.current) {
+      setExpanded(new Set());
+      appliedFilters.current = filters;
+    }
+    return refresh({
       status: statusFilter || undefined,
       lang: langFilter || undefined,
       customer_name: customerName.trim() || undefined,
     });
+  };
 
   const handleDownload = async (receipt: DepositReceiptItem) => {
     try {
@@ -125,7 +138,7 @@ const AdminDepositReceiptsSection: React.FC<
           <select
             value={statusFilter}
             onChange={e => setStatusFilter(e.target.value)}
-            className='rounded border border-gray-300 px-2 py-1'
+            className='min-h-11 min-w-0 rounded border border-gray-300 px-2 py-1 text-base md:min-h-0 md:text-sm'
           >
             <option value=''>{copy.receipts.statusFilter}</option>
             <option value='pending'>pending</option>
@@ -135,7 +148,7 @@ const AdminDepositReceiptsSection: React.FC<
           <select
             value={langFilter}
             onChange={e => setLangFilter(e.target.value)}
-            className='rounded border border-gray-300 px-2 py-1'
+            className='min-h-11 min-w-0 rounded border border-gray-300 px-2 py-1 text-base md:min-h-0 md:text-sm'
           >
             <option value=''>{copy.receipts.langFilter}</option>
             <option value='FA'>FA</option>
@@ -146,7 +159,7 @@ const AdminDepositReceiptsSection: React.FC<
             value={customerName}
             placeholder={copy.receipts.customerFilter}
             onChange={e => setCustomerName(e.target.value)}
-            className='w-40 rounded border border-gray-300 px-2 py-1'
+            className='min-h-11 min-w-0 w-full rounded border border-gray-300 px-2 py-1 text-base sm:w-40 md:min-h-0 md:text-sm'
           />
           <Button
             size='sm'
@@ -161,7 +174,114 @@ const AdminDepositReceiptsSection: React.FC<
 
       {error && <p className='text-sm text-red-600'>{error}</p>}
 
-      <div className='overflow-auto'>
+      <div className='space-y-3 lg:hidden'>
+        {items.map(item => (
+          <article
+            key={item.uuid}
+            className='min-w-0 rounded-lg border border-gray-200 p-3 text-sm'
+          >
+            <dl className='space-y-2 break-words'>
+              <div>
+                <dt className='font-medium'>
+                  {copy.receipts.table.customerFullName}
+                </dt>
+                <dd>{renderCustomerFullName(item)}</dd>
+              </div>
+              <div>
+                <dt className='font-medium'>{copy.receipts.table.amount}</dt>
+                <dd>
+                  {item.amount.toLocaleString()} {item.currency}
+                </dd>
+              </div>
+              <div>
+                <dt className='font-medium'>{copy.receipts.table.status}</dt>
+                <dd className='capitalize'>{item.status}</dd>
+              </div>
+              <div>
+                <dt className='font-medium'>{copy.receipts.table.created}</dt>
+                <dd>
+                  {formatAdminPaymentsDateTime(item.created_at, language)}
+                </dd>
+              </div>
+            </dl>
+            <MobileExpandableFields
+              id={`receipt-fields-${item.uuid}`}
+              expanded={expanded.has(item.uuid)}
+              onToggle={() =>
+                setExpanded(previous => {
+                  const next = new Set(previous);
+                  if (next.has(item.uuid)) next.delete(item.uuid);
+                  else next.add(item.uuid);
+                  return next;
+                })
+              }
+              showMoreLabel={language === 'fa' ? 'نمایش بیشتر' : 'Show more'}
+              showLessLabel={language === 'fa' ? 'نمایش کمتر' : 'Show less'}
+            >
+              <dl className='space-y-2 break-words'>
+                <div>
+                  <dt className='font-medium'>{copy.receipts.table.preview}</dt>
+                  <dd>
+                    {item.preview_base64 ? (
+                      item.preview_type?.startsWith('image/') ? (
+                        <img
+                          src={`data:${item.preview_type};base64,${item.preview_base64}`}
+                          alt={copy.receipts.table.preview}
+                          className='max-h-32 max-w-full rounded object-contain'
+                        />
+                      ) : (
+                        item.preview_type
+                      )
+                    ) : (
+                      '-'
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt className='font-medium'>{copy.receipts.table.reason}</dt>
+                  <dd>{item.rejection_note || item.status_reason || '-'}</dd>
+                </div>
+              </dl>
+            </MobileExpandableFields>
+            <div className='mt-3 flex flex-wrap gap-2'>
+              <Button
+                size='sm'
+                variant='outline'
+                onClick={() => handleDownload(item)}
+                aria-label={copy.receipts.table.download}
+                className='min-h-11'
+              >
+                <Download className='h-4 w-4' />
+              </Button>
+              <Button
+                size='sm'
+                variant='primary'
+                onClick={() => handleStatus(item, 'approve')}
+                disabled={item.status !== 'pending'}
+                className='min-h-11'
+              >
+                {copy.receipts.table.approve}
+              </Button>
+              <Button
+                size='sm'
+                variant='danger'
+                onClick={() => handleStatus(item, 'reject')}
+                disabled={item.status !== 'pending'}
+                className='min-h-11'
+              >
+                {copy.receipts.table.reject}
+              </Button>
+            </div>
+          </article>
+        ))}
+        {items.length === 0 && !loading && (
+          <p className='py-4 text-center text-gray-500'>
+            {copy.receipts.noData}
+          </p>
+        )}
+      </div>
+
+      <div className='hidden overflow-auto lg:block'>
         <table className='min-w-full divide-y divide-gray-200 text-sm text-center'>
           <thead className='bg-gray-50 text-gray-700'>
             <tr>
@@ -289,7 +409,7 @@ const AdminDepositReceiptsSection: React.FC<
                 {copy.receipts.table.reason}
               </label>
               <textarea
-                className='w-full rounded border border-gray-300 px-2 py-1 text-sm'
+                className='w-full rounded border border-gray-300 px-2 py-1 text-base sm:text-sm'
                 rows={3}
                 value={pendingReason}
                 onChange={e => setPendingReason(e.target.value)}

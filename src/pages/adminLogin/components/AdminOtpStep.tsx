@@ -40,7 +40,7 @@ export const AdminOtpStep: React.FC<AdminOtpStepProps> = ({
         inputMode='numeric'
         autoComplete='one-time-code'
         maxLength={6}
-        className='w-full border rounded px-3 py-2 text-center tracking-[0.35em]'
+        className='min-h-11 w-full rounded border px-3 py-2 text-center text-base tracking-[0.35em]'
         value={otpCode}
         onChange={event => onOtpCodeChange(event.target.value)}
         placeholder={strings.fields.otpPlaceholder}
@@ -51,17 +51,17 @@ export const AdminOtpStep: React.FC<AdminOtpStepProps> = ({
     <button
       type='submit'
       disabled={verifying}
-      className='w-full bg-blue-600 hover:bg-blue-700 text-white rounded py-2 disabled:opacity-60'
+      className='min-h-11 w-full rounded bg-blue-600 py-2 text-white hover:bg-blue-700 disabled:opacity-60'
     >
       {verifying ? strings.actions.verifyingOtp : strings.actions.verifyOtp}
     </button>
 
-    <div className='flex gap-3'>
+    <div className='flex flex-wrap gap-3'>
       <button
         type='button'
         onClick={onBack}
         disabled={verifying}
-        className='flex-1 border border-gray-300 rounded py-2 text-sm disabled:opacity-60'
+        className='min-h-11 min-w-28 flex-1 rounded border border-gray-300 py-2 text-sm disabled:opacity-60'
       >
         {strings.actions.back}
       </button>
@@ -69,7 +69,7 @@ export const AdminOtpStep: React.FC<AdminOtpStepProps> = ({
         type='button'
         onClick={onRestart}
         disabled={verifying}
-        className='flex-1 border border-gray-300 rounded py-2 text-sm disabled:opacity-60'
+        className='min-h-11 min-w-28 flex-1 rounded border border-gray-300 py-2 text-sm disabled:opacity-60'
       >
         {strings.actions.restart}
       </button>

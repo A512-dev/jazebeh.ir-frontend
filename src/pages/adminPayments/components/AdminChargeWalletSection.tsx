@@ -296,7 +296,7 @@ const AdminChargeWalletSection: React.FC = () => {
         </div>
         <button
           type='button'
-          className='rounded border border-gray-200 bg-white px-4 py-2 text-sm text-gray-700 hover:bg-gray-50'
+          className='min-h-11 rounded border border-gray-200 bg-white px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 md:min-h-0'
           onClick={() => navigate(ROUTES.ADMIN_SARDIS.path)}
         >
           {copy.backToSardis}
@@ -308,7 +308,7 @@ const AdminChargeWalletSection: React.FC = () => {
         className='rounded-lg border border-gray-200 bg-white p-4 shadow-sm space-y-4'
       >
         <div>
-          <label className='block text-sm font-medium text-gray-700 mb-1'>
+          <label className='mb-1 block text-sm font-medium text-gray-700'>
             {copy.form.customerSearchLabel}
           </label>
           <input
@@ -316,19 +316,19 @@ const AdminChargeWalletSection: React.FC = () => {
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder={copy.form.customerSearchPlaceholder}
-            className='w-full rounded border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500'
+            className='min-h-11 w-full rounded border border-gray-300 px-3 text-base focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 sm:min-h-0 sm:py-2 sm:text-sm'
           />
         </div>
 
         <div>
-          <label className='block text-sm font-medium text-gray-700 mb-1'>
+          <label className='mb-1 block text-sm font-medium text-gray-700'>
             {copy.form.customerLabel}
           </label>
           <select
             value={selectedCustomerId}
             onChange={e => setSelectedCustomerId(e.target.value)}
             disabled={loadingCustomers}
-            className='w-full rounded border border-gray-300 px-3 py-2 text-sm bg-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-gray-100'
+            className='min-h-11 w-full rounded border border-gray-300 bg-white px-3 text-base focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-gray-100 sm:min-h-0 sm:py-2 sm:text-sm'
           >
             <option value=''>{copy.form.customerPlaceholder}</option>
             {filteredCustomers.map(customer => (
@@ -345,7 +345,7 @@ const AdminChargeWalletSection: React.FC = () => {
         </div>
 
         <div>
-          <label className='block text-sm font-medium text-gray-700 mb-1'>
+          <label className='mb-1 block text-sm font-medium text-gray-700'>
             {copy.form.amountLabel}
           </label>
           <input
@@ -361,7 +361,7 @@ const AdminChargeWalletSection: React.FC = () => {
               )
             }
             placeholder={copy.form.amountPlaceholder}
-            className='w-full rounded border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500'
+            className='min-h-11 w-full rounded border border-gray-300 px-3 text-base focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 sm:min-h-0 sm:py-2 sm:text-sm'
           />
           {amountWithTax !== null && taxAmount !== null && (
             <p className='mt-1 text-xs text-gray-500'>
@@ -373,7 +373,7 @@ const AdminChargeWalletSection: React.FC = () => {
         </div>
 
         <div>
-          <label className='block text-sm font-medium text-gray-700 mb-1'>
+          <label className='mb-1 block text-sm font-medium text-gray-700'>
             {copy.form.adminNoteLabel}
           </label>
           <textarea
@@ -382,29 +382,29 @@ const AdminChargeWalletSection: React.FC = () => {
             placeholder={copy.form.adminNotePlaceholder}
             maxLength={MAX_ADMIN_NOTE_LENGTH}
             rows={4}
-            className='w-full rounded border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500'
+            className='min-h-28 w-full rounded border border-gray-300 px-3 py-2 text-base focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 sm:min-h-0 sm:text-sm'
           />
         </div>
 
-        <div className='flex items-center justify-between'>
+        <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
           <p className='text-xs text-gray-500'>
             {loadingCustomers ? 'Loading...' : copy.info.listLoaded}
           </p>
-          <div className='flex items-center gap-2'>
+          <div className='flex flex-col gap-2 sm:flex-row sm:items-center'>
             <button
               type='button'
               onClick={() => {
                 void handlePreview();
               }}
               disabled={previewLoading || submitting || loadingCustomers}
-              className='rounded border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:bg-blue-50 disabled:text-blue-300'
+              className='min-h-11 w-full rounded border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:bg-blue-50 disabled:text-blue-300 sm:w-auto sm:min-h-0'
             >
               {previewLoading ? copy.preview.loading : copy.preview.action}
             </button>
             <button
               type='submit'
               disabled={submitting || loadingCustomers}
-              className='rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300'
+              className='min-h-11 w-full rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300 sm:w-auto sm:min-h-0'
             >
               {submitting ? copy.form.submitting : copy.form.submit}
             </button>
@@ -430,7 +430,7 @@ const AdminChargeWalletSection: React.FC = () => {
               <div className='text-xs text-gray-500'>
                 {copy.preview.customerId}
               </div>
-              <div className='mt-1 text-sm font-medium text-gray-900'>
+              <div className='mt-1 min-w-0 break-words text-sm font-medium text-gray-900'>
                 {previewData.customer_id}
               </div>
             </div>
@@ -438,7 +438,7 @@ const AdminChargeWalletSection: React.FC = () => {
               <div className='text-xs text-gray-500'>
                 {copy.preview.agencyId}
               </div>
-              <div className='mt-1 text-sm font-medium text-gray-900'>
+              <div className='mt-1 min-w-0 break-words text-sm font-medium text-gray-900'>
                 {previewData.agency_id}
               </div>
             </div>
@@ -446,7 +446,7 @@ const AdminChargeWalletSection: React.FC = () => {
               <div className='text-xs text-gray-500'>
                 {copy.preview.agencyDiscountId}
               </div>
-              <div className='mt-1 text-sm font-medium text-gray-900'>
+              <div className='mt-1 min-w-0 break-words text-sm font-medium text-gray-900'>
                 {previewData.agency_discount_id}
               </div>
             </div>
@@ -454,19 +454,19 @@ const AdminChargeWalletSection: React.FC = () => {
               <div className='text-xs text-gray-500'>
                 {copy.preview.discountRate}
               </div>
-              <div className='mt-1 text-sm font-medium text-gray-900'>
+              <div className='mt-1 min-w-0 break-words text-sm font-medium text-gray-900'>
                 {previewData.discount_rate}
               </div>
             </div>
             <div className='rounded border border-gray-200 bg-white p-3'>
               <div className='text-xs text-gray-500'>{copy.preview.amount}</div>
-              <div className='mt-1 text-sm font-medium text-gray-900'>
+              <div className='mt-1 min-w-0 break-words text-sm font-medium text-gray-900'>
                 {formatAmountWithCurrency(previewData.amount)}
               </div>
             </div>
             <div className='rounded border border-gray-200 bg-white p-3'>
               <div className='text-xs text-gray-500'>{copy.preview.tax}</div>
-              <div className='mt-1 text-sm font-medium text-gray-900'>
+              <div className='mt-1 min-w-0 break-words text-sm font-medium text-gray-900'>
                 {formatAmountWithCurrency(previewData.tax)}
               </div>
             </div>
@@ -474,7 +474,7 @@ const AdminChargeWalletSection: React.FC = () => {
               <div className='text-xs text-green-700'>
                 {copy.preview.freeIncrease}
               </div>
-              <div className='mt-1 text-sm font-medium text-green-900'>
+              <div className='mt-1 min-w-0 break-words text-sm font-medium text-green-900'>
                 {formatAmountWithCurrency(previewData.free_increase)}
               </div>
             </div>
@@ -482,7 +482,7 @@ const AdminChargeWalletSection: React.FC = () => {
               <div className='text-xs text-blue-700'>
                 {copy.preview.creditIncrease}
               </div>
-              <div className='mt-1 text-sm font-medium text-blue-900'>
+              <div className='mt-1 min-w-0 break-words text-sm font-medium text-blue-900'>
                 {formatAmountWithCurrency(previewData.credit_increase)}
               </div>
             </div>
@@ -490,7 +490,7 @@ const AdminChargeWalletSection: React.FC = () => {
               <div className='text-xs text-amber-700'>
                 {copy.preview.agencyShareWithTax}
               </div>
-              <div className='mt-1 text-sm font-medium text-amber-900'>
+              <div className='mt-1 min-w-0 break-words text-sm font-medium text-amber-900'>
                 {formatAmountWithCurrency(previewData.agency_share_with_tax)}
               </div>
             </div>
@@ -498,7 +498,7 @@ const AdminChargeWalletSection: React.FC = () => {
               <div className='text-xs text-purple-700'>
                 {copy.preview.systemShareWithTax}
               </div>
-              <div className='mt-1 text-sm font-medium text-purple-900'>
+              <div className='mt-1 min-w-0 break-words text-sm font-medium text-purple-900'>
                 {formatAmountWithCurrency(previewData.system_share_with_tax)}
               </div>
             </div>
@@ -506,7 +506,7 @@ const AdminChargeWalletSection: React.FC = () => {
               <div className='text-xs text-gray-500'>
                 {copy.preview.amountWithTax}
               </div>
-              <div className='mt-1 text-sm font-semibold text-gray-900'>
+              <div className='mt-1 min-w-0 break-words text-sm font-semibold text-gray-900'>
                 {formatAmountWithCurrency(previewData.amount_with_tax)}
               </div>
             </div>
@@ -516,6 +516,7 @@ const AdminChargeWalletSection: React.FC = () => {
 
       <ConfirmationModal
         isOpen={showConfirmation}
+        mobileTouchTargets
         onConfirm={handleConfirmCharge}
         onCancel={() => {
           if (submitting) return;
@@ -531,37 +532,37 @@ const AdminChargeWalletSection: React.FC = () => {
         <div className='space-y-3 text-sm text-gray-700'>
           <p>{copy.confirmation.message}</p>
           <div className='space-y-2 rounded-md bg-gray-50 p-3'>
-            <div className='flex items-center justify-between gap-3'>
-              <span className='text-gray-500'>
+            <div className='grid min-w-0 grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-2'>
+              <span className='min-w-0 break-words text-gray-500'>
                 {copy.confirmation.customer}
               </span>
-              <span className='text-right text-gray-900'>
+              <span className='min-w-0 break-words text-right text-gray-900'>
                 {selectedCustomer ? customerLabel(selectedCustomer) : '-'}
               </span>
             </div>
-            <div className='flex items-center justify-between gap-3'>
-              <span className='text-gray-500'>
+            <div className='grid min-w-0 grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-2'>
+              <span className='min-w-0 break-words text-gray-500'>
                 {copy.confirmation.baseAmount}
               </span>
-              <span className='text-gray-900'>
+              <span className='min-w-0 break-words text-gray-900'>
                 {amountIsValid
                   ? formatAmountWithCurrency(parsedBaseAmount)
                   : '-'}
               </span>
             </div>
-            <div className='flex items-center justify-between gap-3'>
-              <span className='text-gray-500'>
+            <div className='grid min-w-0 grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-2'>
+              <span className='min-w-0 break-words text-gray-500'>
                 {copy.confirmation.taxAmount}
               </span>
-              <span className='text-gray-900'>
+              <span className='min-w-0 break-words text-gray-900'>
                 {taxAmount !== null ? formatAmountWithCurrency(taxAmount) : '-'}
               </span>
             </div>
-            <div className='flex items-center justify-between gap-3 border-t border-gray-200 pt-2 font-medium'>
-              <span className='text-gray-700'>
+            <div className='grid min-w-0 grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-2 border-t border-gray-200 pt-2 font-medium'>
+              <span className='min-w-0 break-words text-gray-700'>
                 {copy.confirmation.totalAmount}
               </span>
-              <span className='text-gray-900'>
+              <span className='min-w-0 break-words text-gray-900'>
                 {amountWithTax !== null
                   ? formatAmountWithCurrency(amountWithTax)
                   : '-'}
@@ -576,23 +577,23 @@ const AdminChargeWalletSection: React.FC = () => {
           <h2 className='text-sm font-semibold text-green-900 mb-3'>
             {copy.result.title}
           </h2>
-          <div className='grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-green-900'>
-            <div>
+          <div className='grid min-w-0 grid-cols-1 gap-2 text-sm text-green-900 sm:grid-cols-2'>
+            <div className='min-w-0 break-words'>
               {copy.result.paymentRequestId}: {chargeResult.payment_request_id}
             </div>
-            <div>
+            <div className='min-w-0 break-words'>
               {copy.result.invoiceNumber}: {chargeResult.invoice_number}
             </div>
-            <div>
+            <div className='min-w-0 break-words'>
               {copy.result.referenceNumber}: {chargeResult.reference_number}
             </div>
-            <div>
+            <div className='min-w-0 break-words'>
               {copy.result.customerId}: {chargeResult.customer_id}
             </div>
-            <div>
+            <div className='min-w-0 break-words'>
               {copy.result.adminId}: {chargeResult.admin_id}
             </div>
-            <div>
+            <div className='min-w-0 break-words'>
               {copy.result.amountWithTax}:{' '}
               {chargeResult.amount_with_tax.toLocaleString()}
             </div>

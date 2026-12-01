@@ -1293,7 +1293,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
                     </td>
                     <td className='max-w-sm px-4 py-4 align-top'>
                       <p className='font-medium text-gray-900'>
-                        {row.tag_display_title?.trim() || copy.unavailable || UNAVAILABLE}
+                        {row.tag_display_title?.trim() || unavailable}
                       </p>
                     </td>
                     <td className='px-4 py-4 align-top text-sm text-gray-700'>

@@ -82,6 +82,7 @@ const AdminCampaignsPage: React.FC = () => {
   const observerRef = useRef<IntersectionObserver | null>(null);
   const [detailsCampaign, setDetailsCampaign] =
     useState<AdminGetCampaignResponse | null>(null);
+  const [expansionResetKey, setExpansionResetKey] = useState(0);
 
   const runReplaceCampaigns = useCallback(
     async (filters: AdminListCampaignsFilter) => {
@@ -102,8 +103,9 @@ const AdminCampaignsPage: React.FC = () => {
     [updateCampaign]
   );
 
-  const handleRetryLoadMore = useCallback(() => {
+  const handleLoadMore = useCallback(() => {
     if (loading || loadingMore || !hasMore) return;
+    setExpansionResetKey(current => current + 1);
     void loadNextPage();
   }, [hasMore, loadNextPage, loading, loadingMore]);
 
@@ -120,7 +122,7 @@ const AdminCampaignsPage: React.FC = () => {
           const [entry] = entries;
           if (!entry?.isIntersecting) return;
           if (loading || loadingMore || !hasMore) return;
-          void loadNextPage();
+          handleLoadMore();
         },
         {
           rootMargin: '300px 0px',
@@ -129,7 +131,7 @@ const AdminCampaignsPage: React.FC = () => {
 
       observerRef.current.observe(node);
     },
-    [hasMore, loadNextPage, loading, loadingMore]
+    [handleLoadMore, hasMore, loading, loadingMore]
   );
 
   useEffect(() => {
@@ -155,6 +157,7 @@ const AdminCampaignsPage: React.FC = () => {
     actionError,
     actionSubmitting,
     setActionComment,
+    approveCampaign,
     openActionModal,
     closeActionModal,
     submitAction,
@@ -166,6 +169,20 @@ const AdminCampaignsPage: React.FC = () => {
       handleActionSuccess(campaign.uuid, nextAction, comment);
     },
   });
+
+  const handleSelectAction = useCallback(
+    (campaign: AdminGetCampaignResponse, action: CampaignActionType) => {
+      if (
+        action === 'approve' &&
+        window.matchMedia('(min-width: 1024px)').matches
+      ) {
+        void approveCampaign(campaign);
+      } else {
+        openActionModal(campaign, action);
+      }
+    },
+    [approveCampaign, openActionModal]
+  );
 
   const {
     campaign: rescheduleCampaign,
@@ -206,6 +223,7 @@ const AdminCampaignsPage: React.FC = () => {
     const params = getAppliedParams();
     if (!params) return;
 
+    setExpansionResetKey(current => current + 1);
     await runReplaceCampaigns(params);
   }, [getAppliedParams, runReplaceCampaigns]);
 
@@ -251,6 +269,7 @@ const AdminCampaignsPage: React.FC = () => {
 
       <CampaignsTable
         items={items}
+        expansionResetKey={expansionResetKey}
         loading={loading}
         loadingMore={loadingMore}
         error={error}
@@ -261,8 +280,8 @@ const AdminCampaignsPage: React.FC = () => {
         isActionSubmitting={actionSubmitting}
         columnAlignClass={columnAlignClass}
         loadMoreRef={loadMoreRef}
-        onRetryLoadMore={handleRetryLoadMore}
-        onSelectAction={openActionModal}
+        onRetryLoadMore={handleLoadMore}
+        onSelectAction={handleSelectAction}
         onOpenDetails={setDetailsCampaign}
         onOpenReschedule={openRescheduleModal}
       />

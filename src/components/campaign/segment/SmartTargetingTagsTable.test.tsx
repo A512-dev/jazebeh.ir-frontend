@@ -183,6 +183,7 @@ describe('SmartTargetingTagsTable', () => {
     expect(headers.map(header => header.textContent)).toEqual([
       copy.columns.selection,
       copy.columns.usedInBundle,
+      copy.columns.tagId,
       copy.columns.tagDisplayTitle,
       copy.columns.tagCapacity,
       copy.columns.bundlePersonaFitScore,
@@ -658,7 +659,7 @@ describe('SmartTargetingTagsTable', () => {
     };
 
     render(<WizardHarness />);
-    await screen.findByRole('checkbox', { name: 'Persisted tag' });
+    await screen.findByRole('checkbox', { name: 'Persisted tag #1' });
     await change(
       screen.getByRole('spinbutton', { name: copy.autoSelectLabel }),
       '1'
@@ -672,7 +673,7 @@ describe('SmartTargetingTagsTable', () => {
     expect(signal.aborted).toBe(true);
     expect(screen.getByTestId('auto-selecting').textContent).toBe('false');
     await click(screen.getByRole('button', { name: 'Back to segment' }));
-    await screen.findByRole('checkbox', { name: 'Persisted tag' });
+    await screen.findByRole('checkbox', { name: 'Persisted tag #1' });
     expect(screen.getByTestId('auto-selecting').textContent).toBe('false');
 
     // Aborting the client request does not prove the server stopped processing.
