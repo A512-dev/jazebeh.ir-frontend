@@ -33,20 +33,18 @@ const isWordCharacter = (character: string | undefined): boolean =>
 const isWholeWord = (term: string): boolean =>
   Array.from(term).every(character => WORD_CHARACTER_PATTERN.test(character));
 
-const forbiddenEntries: ForbiddenEntry[] = ForbiddenEntries
-  .map(rawEntry => {
-    const [term = '', ...exceptions] = rawEntry
-      .replace(/^!/, '')
-      .split(',')
-      .map(normalizeForbiddenContent);
+const forbiddenEntries: ForbiddenEntry[] = ForbiddenEntries.map(rawEntry => {
+  const [term = '', ...exceptions] = rawEntry
+    .replace(/^!/, '')
+    .split(',')
+    .map(normalizeForbiddenContent);
 
-    return {
-      term,
-      exceptions: exceptions.filter(Boolean),
-      isWholeWord: isWholeWord(term),
-    };
-  })
-  .filter(entry => Boolean(entry.term));
+  return {
+    term,
+    exceptions: exceptions.filter(Boolean),
+    isWholeWord: isWholeWord(term),
+  };
+}).filter(entry => Boolean(entry.term));
 
 const matchIsExcluded = (
   content: string,

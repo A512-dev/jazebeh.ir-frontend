@@ -19,6 +19,13 @@ export function useCampaignBundlePages(
 ) {
   const [options, setOptions] = useState<BundleOption[]>([]);
   const [saved, setSaved] = useState<BundleOption | null>(null);
+  const [selectedError, setSelectedError] = useState<string | null>(null);
+  const [selectedLoading, setSelectedLoading] = useState(false);
+  const [selectedRetryVersion, setSelectedRetryVersion] = useState(0);
+  const retrySelected = useCallback(
+    () => setSelectedRetryVersion(version => version + 1),
+    []
+  );
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [hasMore, setHasMore] = useState(true);
@@ -87,30 +94,55 @@ export function useCampaignBundlePages(
   const firstPageLoaded = nextPage.current !== 1;
   useEffect(() => {
     setSaved(null);
+    setSelectedError(null);
+    setSelectedLoading(false);
   }, [token, bundleId]);
   useEffect(() => {
-    if (!token || !bundleId || selected || !firstPageLoaded) return;
+    if (selected) setSaved(selected);
+  }, [selected]);
+  useEffect(() => {
+    if (!token || !bundleId || selected || !firstPageLoaded) {
+      setSelectedLoading(false);
+      if (selected) setSelectedError(null);
+      return;
+    }
     const controller = new AbortController();
+    setSelectedLoading(true);
+    setSelectedError(null);
     apiService.setAccessToken(token);
     void apiService
       .getBundle(bundleId, controller.signal)
       .then(response => {
+        if (controller.signal.aborted) return;
         if (
-          !controller.signal.aborted &&
-          response.success &&
-          response.data?.item
-        )
-          setSaved(toOption(response.data.item));
+          !response.success ||
+          !response.data?.item ||
+          response.data.item.id !== bundleId
+        ) {
+          throw new Error(response.error?.code || 'FETCH_FAILED');
+        }
+        setSaved(toOption(response.data.item));
       })
-      .catch(() => {});
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted)
+          setSelectedError(
+            error instanceof Error ? error.message : 'FETCH_FAILED'
+          );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSelectedLoading(false);
+      });
     return () => controller.abort();
-  }, [token, bundleId, selected, firstPageLoaded]);
+  }, [token, bundleId, selected, firstPageLoaded, selectedRetryVersion]);
 
   return {
     options,
     selected: selected || (saved?.value === String(bundleId) ? saved : null),
     loading,
     failed,
+    selectedFailed: Boolean(selectedError),
+    selectedLoading,
+    retrySelected,
     hasMore,
     load,
   };

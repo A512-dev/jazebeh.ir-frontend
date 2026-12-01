@@ -91,6 +91,10 @@ type SelectionChangeSource = 'local' | 'server';
 
 interface SmartTargetingTagsTableProps {
   onAutoSelecting?: (pending: boolean) => void;
+  onAutoSelectionStateChange?: (
+    state: 'pending' | 'uncertain' | null,
+    campaignUuid: string
+  ) => void;
   bundleId?: number | null;
   campaignUuid?: string;
   useCampaignEndpoints: boolean;
@@ -252,6 +256,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
   selectionIsDirty,
   preserveSelectionOrder = false,
   onAutoSelecting,
+  onAutoSelectionStateChange,
   initialSortBy = '',
   initialSortDirection = 'desc',
   onSortChange,
@@ -299,10 +304,17 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
   const requestSeqRef = useRef(0);
   const autoSeqRef = useRef(0);
   const autoAbortRef = useRef<AbortController | null>(null);
+  const mutationOwnerRef = useRef<string | null>(null);
+  const mutationStateCallbackRef = useRef(onAutoSelectionStateChange);
+  mutationStateCallbackRef.current = onAutoSelectionStateChange;
   const autoInFlightRef = useRef(false);
   const pageRequestInFlightRef = useRef(false);
   const orderSequenceRef = useRef(0);
   const orderAbortRef = useRef<AbortController | null>(null);
+  const rowsRef = useRef<SmartTargetingTagItem[]>([]);
+  const lastFetchedFiltersKeyRef = useRef('');
+  const debouncedSearchRef = useRef(debouncedSearch);
+  const debouncedCapacityRef = useRef(debouncedCapacity);
   const tableContextKey = `${campaignUuid || 'new'}:${bundleId || 'none'}:${
     useCampaignEndpoints ? 'campaign' : 'bundle'
   }`;
@@ -325,16 +337,33 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
   }, [selectionIsDirty]);
 
   useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
+
+  useEffect(() => {
+    debouncedSearchRef.current = debouncedSearch;
+  }, [debouncedSearch]);
+
+  useEffect(() => {
+    debouncedCapacityRef.current = debouncedCapacity;
+  }, [debouncedCapacity]);
+
+  useEffect(() => {
     if (tableContextKeyRef.current === tableContextKey) return;
 
     tableContextKeyRef.current = tableContextKey;
     requestSeqRef.current += 1;
     autoSeqRef.current += 1;
+    if (mutationOwnerRef.current) {
+      mutationStateCallbackRef.current?.('uncertain', mutationOwnerRef.current);
+      mutationOwnerRef.current = null;
+    }
     autoAbortRef.current?.abort();
     autoAbortRef.current = null;
     autoInFlightRef.current = false;
     pageRequestInFlightRef.current = false;
     hasUserEditedRef.current = false;
+    lastFetchedFiltersKeyRef.current = '';
     setRows([]);
     setPagination(createDefaultPagination());
     setPage(1);
@@ -371,6 +400,12 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
     () => () => {
       requestSeqRef.current += 1;
       autoSeqRef.current += 1;
+      if (mutationOwnerRef.current) {
+        mutationStateCallbackRef.current?.(
+          'uncertain',
+          mutationOwnerRef.current
+        );
+      }
       autoAbortRef.current?.abort();
       orderSequenceRef.current += 1;
       orderAbortRef.current?.abort();
@@ -538,6 +573,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
       setEvaluationAvailable(response.data.evaluation_available === true);
       setEffectiveSortBy(response.data.effective_sort_by || '');
       setEffectiveSortDirection(response.data.effective_sort_direction || '');
+      lastFetchedFiltersKeyRef.current = `${sortBy}|${sortDirection}|${debouncedSearch}|${debouncedCapacity}`;
       applyServerSelectionIfNeeded(response.data);
     },
     [
@@ -570,6 +606,9 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
   }, [fetchTags, refreshKey, actionDataRefresh]);
 
   useEffect(() => {
+    orderAbortRef.current?.abort();
+    orderAbortRef.current = null;
+
     if (
       !preserveSelectionOrder ||
       !bundleId ||
@@ -580,14 +619,47 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
       return;
     }
 
+    if (autoInFlightRef.current) {
+      onSelectionOrderSyncChange?.(false);
+      return;
+    }
+
+    const requestedIds = [...selectedTagIdsRef.current];
+    const requestedSet = new Set(requestedIds);
+    const loadedRows = rowsRef.current;
+    const filtersKey = `${sortBy}|${sortDirection}|${debouncedSearchRef.current}|${debouncedCapacityRef.current}`;
+
+    // When every selected tag is already visible in the loaded table rows and
+    // those rows were fetched with the current sort/filters, derive the order
+    // locally instead of walking every page on the backend.
+    if (
+      !pageRequestInFlightRef.current &&
+      lastFetchedFiltersKeyRef.current === filtersKey &&
+      requestedIds.every(id => loadedRows.some(row => row.tag_id === id))
+    ) {
+      const orderedIds = loadedRows
+        .map(row => row.tag_id)
+        .filter(tagId => requestedSet.has(tagId));
+      if (
+        orderedIds.length === requestedIds.length &&
+        !requestedIds.every((tagId, index) => orderedIds[index] === tagId)
+      ) {
+        hasUserEditedRef.current = true;
+        onSelectionChangeRef.current(
+          orderedIds,
+          selectedRawCapacityRef.current,
+          'local'
+        );
+      }
+      onSelectionOrderSyncChange?.(false);
+      return;
+    }
+
     onSelectionOrderSyncChange?.(true);
     const timer = window.setTimeout(() => {
-      const requestedIds = [...selectedTagIdsRef.current];
-      const requestedSet = new Set(requestedIds);
       const sequence = orderSequenceRef.current + 1;
       orderSequenceRef.current = sequence;
       const controller = new AbortController();
-      orderAbortRef.current?.abort();
       orderAbortRef.current = controller;
 
       const loadPage = async (nextPage: number) => {
@@ -984,6 +1056,8 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
     const controller = new AbortController();
     autoAbortRef.current?.abort();
     autoAbortRef.current = controller;
+    orderAbortRef.current?.abort();
+    orderAbortRef.current = null;
     autoInFlightRef.current = true;
     const activeSortBy = sortBy || effectiveSortBy || undefined;
     const activeSortDirection =
@@ -994,6 +1068,8 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
 
     try {
       if (useCampaignEndpoints && campaignUuid) {
+        mutationOwnerRef.current = campaignUuid;
+        mutationStateCallbackRef.current?.('pending', campaignUuid);
         const response = await apiService.autoSelectCampaignSmartTargetingTags(
           campaignUuid,
           {
@@ -1006,7 +1082,27 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
           controller.signal
         );
         if (autoSeqRef.current !== seq) return;
-        if (!response.success || !response.data) {
+        if (
+          !response.success ||
+          !response.data ||
+          !Array.isArray(response.data.selected_tag_ids)
+        ) {
+          const code = response.error?.code || '';
+          const rejected = [
+            'INVALID_REQUEST',
+            'UNAUTHORIZED',
+            'FORBIDDEN',
+            'CAMPAIGN_NOT_FOUND',
+            'CAMPAIGN_ACCESS_DENIED',
+            'BUNDLE_NOT_FOUND',
+            'INVALID_CAMPAIGN_UUID',
+            'INVALID_BUNDLE_ID',
+            'INVALID_AUTO_SELECT_COUNT',
+          ].includes(code);
+          mutationStateCallbackRef.current?.(
+            rejected ? null : 'uncertain',
+            campaignUuid
+          );
           setAutoError(
             getApiErrorMessage(response, language, copy.autoSelectError)
           );
@@ -1029,6 +1125,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
         selectedTagIdsRef.current = nextIds;
         selectedRawCapacityRef.current = nextRawCapacity;
         onSelectionChange(nextIds, nextRawCapacity, 'server');
+        mutationStateCallbackRef.current?.(null, campaignUuid);
         setRefreshKey(value => value + 1);
         return;
       }
@@ -1046,8 +1143,18 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
 
       hasUserEditedRef.current = true;
       onSelectionChange(result.ids, result.rawCapacity, 'local');
+    } catch {
+      if (autoSeqRef.current === seq) {
+        if (mutationOwnerRef.current)
+          mutationStateCallbackRef.current?.(
+            'uncertain',
+            mutationOwnerRef.current
+          );
+        setAutoError(copy.autoSelectError);
+      }
     } finally {
       if (autoSeqRef.current === seq) {
+        mutationOwnerRef.current = null;
         setIsAutoSelecting(false);
         autoInFlightRef.current = false;
       }

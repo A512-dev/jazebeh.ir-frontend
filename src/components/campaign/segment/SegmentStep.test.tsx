@@ -1,10 +1,11 @@
 import React from 'react';
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, jest as jestGlobals } from '@jest/globals';
 import type { MockedFunction } from 'jest-mock';
 import SegmentStep from './SegmentStep';
 import { useCampaign } from '../../../hooks/useCampaign';
+import * as monitor from './useRestoredCapacityMonitor';
 
 jestGlobals.mock('../../../hooks/useCampaign');
 jestGlobals.mock('../../../hooks/useAuth', () => ({
@@ -26,16 +27,24 @@ jestGlobals.mock('./useAudienceSpec', () => ({
   useAudienceSpec: () => ({ spec: null, loading: false, error: null }),
 }));
 jestGlobals.mock('../content/useLineNumbers', () => ({
-  useLineNumbers: () => ({ lineNumberOptions: [], isLoading: false, error: null }),
+  useLineNumbers: () => ({
+    lineNumberOptions: [],
+    isLoading: false,
+    error: null,
+  }),
 }));
 jestGlobals.mock('./useSmartTargetingTestSamplingSync', () => ({
   useSmartTargetingTestSamplingSync: () => undefined,
 }));
 jestGlobals.mock('../content/BundleInfoCard', () => () => (
-  <select aria-label='Bundle'><option>Bundle</option></select>
+  <select aria-label='Bundle'>
+    <option>Bundle</option>
+  </select>
 ));
 jestGlobals.mock('../content/LineNumberCard', () => () => (
-  <select aria-label='Line number'><option>Line</option></select>
+  <select aria-label='Line number'>
+    <option>Line</option>
+  </select>
 ));
 jestGlobals.mock('./SmartTargetingTagsTable', () => () => (
   <input aria-label='Tag search' />
@@ -76,6 +85,70 @@ const setCampaignStatus = (status: string | null) => {
 };
 
 describe('SegmentStep capacity lock', () => {
+  it('offers recovery controls outside the locked form after a permanent monitor failure', () => {
+    const retry = jestGlobals.fn();
+    const recovery = jestGlobals
+      .spyOn(monitor, 'useRestoredCapacityMonitor')
+      .mockReturnValue({ errorCode: 'FORBIDDEN', isChecking: false, retry });
+    try {
+      setCampaignStatus('calculating');
+      const campaign = mockUseCampaign();
+      campaign.campaignData.uuid = 'uuid';
+      campaign.campaignData.segment.audienceTargetingMethod = 'standard';
+      render(<SegmentStep />);
+      expect(screen.getByLabelText('Bundle').matches(':disabled')).toBe(true);
+      expect(screen.getByRole('alert')).toBeTruthy();
+      const retryButton = screen.getByRole('button', { name: 'Retry' });
+      expect(retryButton.matches(':disabled')).toBe(false);
+      fireEvent.click(retryButton);
+      expect(retry).toHaveBeenCalledTimes(1);
+      const resetButton = screen
+        .getAllByRole('button', { name: 'Reset' })
+        .find(button => !button.matches(':disabled'))!;
+      fireEvent.click(resetButton);
+      expect(campaign.resetCampaign).toHaveBeenCalledTimes(1);
+    } finally {
+      recovery.mockRestore();
+    }
+  });
+
+  it('keeps an uncertain automatic selection locked while allowing the draft to be reset', () => {
+    setCampaignStatus(null);
+    const campaign = mockUseCampaign();
+    campaign.campaignData.uuid = 'uuid';
+    campaign.campaignData.segment.smartTargetingAutoSelectionState =
+      'uncertain';
+    render(<SegmentStep />);
+    expect(screen.getByLabelText('Bundle').matches(':disabled')).toBe(true);
+    expect(screen.getByRole('alert')).toBeTruthy();
+    const reset = screen
+      .getAllByRole('button', { name: 'Reset' })
+      .find(button => !button.matches(':disabled'))!;
+    fireEvent.click(reset);
+    expect(campaign.resetCampaign).toHaveBeenCalledTimes(1);
+  });
+  it.each(['standard', 'excel'] as const)(
+    'keeps %s inputs locked until its restored calculation terminates',
+    mode => {
+      setCampaignStatus('calculating');
+      const campaign = mockUseCampaign();
+      campaign.campaignData.uuid = 'uuid';
+      campaign.campaignData.segment.audienceTargetingMethod = mode;
+      const { rerender } = render(<SegmentStep />);
+      expect(screen.getByLabelText('Bundle').matches(':disabled')).toBe(true);
+      expect(
+        screen.getByPlaceholderText(/campaign/i).matches(':disabled')
+      ).toBe(true);
+      campaign.campaignData.segment.smartTargetingCapacityCalculation = {
+        status: 'expired',
+      } as any;
+      rerender(<SegmentStep />);
+      expect(screen.getByLabelText('Bundle').matches(':disabled')).toBe(false);
+      expect(
+        screen.getByPlaceholderText(/campaign/i).matches(':disabled')
+      ).toBe(false);
+    }
+  );
   it('locks all segment fields during a start or active calculation and unlocks on expiry', () => {
     setCampaignStatus(null);
     const { rerender } = render(<SegmentStep capacityStartPending />);

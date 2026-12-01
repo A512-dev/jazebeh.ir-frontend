@@ -7,6 +7,7 @@ import {
   validateCampaignContent,
 } from '../utils/campaignUtils';
 import { isCurrentUsableSmartTargetingCapacity } from '../utils/smartTargetingCapacity';
+import { getSmartTargetingExactCapacityInputKey } from '../utils/smartTargetingExecutionCalculation';
 import {
   hasUsableSmartTargetingTestPreview,
   isCurrentSmartTargetingTestPreview,
@@ -113,6 +114,32 @@ export const useCampaignValidation = (
       (segment.phase === 'test' || segment.phase === 'execution')
     );
   }, [campaignData, isAgency]);
+
+  // Freshness can change while editing later steps. It is enforced when the
+  // user continues, independently of basic segment completeness/accessibility.
+  const requiresExactCapacityRecalculation = useMemo(() => {
+    const segment = campaignData.segment;
+    if (
+      segment.audienceTargetingMethod !== 'smart_targeting' ||
+      segment.phase !== 'execution'
+    )
+      return false;
+    const required =
+      segment.smartTargetingExactCapacityRequired === true ||
+      segment.smartTargetingExactCapacityForceFreshCalculation === true;
+    if (!required) return false;
+    return (
+      segment.smartTargetingSelectionDirty === true ||
+      segment.smartTargetingScoreClassesDirty === true ||
+      segment.smartTargetingExactCapacityInputKey !==
+        getSmartTargetingExactCapacityInputKey(campaignData) ||
+      !isCurrentUsableSmartTargetingCapacity(
+        segment.smartTargetingCapacityCalculation,
+        segment.selectedTagIds,
+        segment.smartTargetingScoreClasses
+      )
+    );
+  }, [campaignData]);
 
   const step2Valid = useMemo(() => {
     const { content, segment: level } = campaignData;
@@ -310,20 +337,6 @@ export const useCampaignValidation = (
             errors.push('Audience capacity is too low');
           }
           if (
-            isSmartTargetingMode &&
-            !isSmartTargetingTest &&
-            campaignData.segment.smartTargetingExactCapacityRequired === true &&
-            !isCurrentUsableSmartTargetingCapacity(
-              campaignData.segment.smartTargetingCapacityCalculation,
-              campaignData.segment.selectedTagIds,
-              campaignData.segment.smartTargetingScoreClasses
-            )
-          ) {
-            errors.push(
-              'Calculate the current exact Smart Targeting capacity before continuing'
-            );
-          }
-          if (
             isSmartTargetingTest &&
             (!Number.isSafeInteger(campaignData.segment.sampleSizePerTag) ||
               (campaignData.segment.sampleSizePerTag ?? 0) <= 0 ||
@@ -484,6 +497,7 @@ export const useCampaignValidation = (
 
   return {
     stepValidation,
+    requiresExactCapacityRecalculation,
     isStepCompleted,
     isStepAccessible,
     canProceedToNextStep,

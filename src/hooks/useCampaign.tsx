@@ -21,24 +21,19 @@ import {
 import type { ApiResponse } from '../services/api';
 import { registerCampaignClearFunction } from './useAuth';
 import { clearLevelSelection } from '../types/segment';
+import { normalizeLinkPlaceholder } from '../utils/campaignUtils';
+import { useCampaignValidation } from './useCampaignValidation';
 import {
-  isUuidV4,
-  isValidCampaignStringArray,
-  MAX_CAMPAIGN_STRING_LENGTH,
-  normalizeLinkPlaceholder,
-  validateCampaignContent,
-} from '../utils/campaignUtils';
-import {
-  isCurrentUsableSmartTargetingCapacity,
   normalizeSmartTargetingCapacityCalculation,
+  isSmartTargetingCapacityActive,
 } from '../utils/smartTargetingCapacity';
 import {
   DEFAULT_SMART_TARGETING_TEST_SAMPLE_SIZE,
   getSmartTargetingTestPreviewInputKey,
-  hasUsableSmartTargetingTestPreview,
 } from '../utils/smartTargetingTestPreview';
 import {
   getSmartTargetingExactCapacityInputKey,
+  getSmartTargetingCapacityContextKey,
   getSmartTargetingExecutionCalculationInputKey,
   normalizeSmartTargetingExecutionCalculation,
 } from '../utils/smartTargetingExecutionCalculation';
@@ -54,7 +49,10 @@ interface CampaignContextType {
   goToStep: (step: number) => void;
 
   // Data management
-  updateLevel: (data: Partial<CampaignSegment>) => void;
+  updateLevel: (
+    data: Partial<CampaignSegment>,
+    expectedCampaignUuid?: string
+  ) => void;
   updateContent: (data: Partial<CampaignContent>) => void;
   updateBudget: (data: Partial<CampaignBudget>) => void;
   updatePayment: (data: Partial<CampaignPayment>) => void;
@@ -182,6 +180,8 @@ const createDefaultCampaignData = (): CampaignData => ({
     smartTargetingTestSamplingInputsDirty: false,
     smartTargetingCapacityCalculation: null,
     smartTargetingExactCapacityInputKey: null,
+    smartTargetingCapacitySavedInputs: null,
+    smartTargetingAutoSelectionState: null,
     smartTargetingExactCapacityForceFreshCalculation: false,
     smartTargetingExactCapacityInvalidatedCalculationId: null,
     smartTargetingExactCapacityFreshCalculationId: null,
@@ -315,6 +315,24 @@ const normalizeStoredCampaignData = (value: unknown): CampaignData => {
       smartTargetingExactCapacityInputKey:
         typeof storedSegment.smartTargetingExactCapacityInputKey === 'string'
           ? storedSegment.smartTargetingExactCapacityInputKey
+          : null,
+      smartTargetingCapacitySavedInputs:
+        storedSegment.smartTargetingCapacitySavedInputs &&
+        typeof storedSegment.smartTargetingCapacitySavedInputs.campaignUuid ===
+          'string' &&
+        typeof storedSegment.smartTargetingCapacitySavedInputs.contextKey ===
+          'string'
+          ? {
+              campaignUuid:
+                storedSegment.smartTargetingCapacitySavedInputs.campaignUuid,
+              contextKey:
+                storedSegment.smartTargetingCapacitySavedInputs.contextKey,
+            }
+          : null,
+      smartTargetingAutoSelectionState:
+        storedSegment.smartTargetingAutoSelectionState === 'pending' ||
+        storedSegment.smartTargetingAutoSelectionState === 'uncertain'
+          ? 'uncertain'
           : null,
       smartTargetingExactCapacityForceFreshCalculation:
         storedSegment.smartTargetingExactCapacityForceFreshCalculation === true,
@@ -579,7 +597,14 @@ const invalidateExecutionReservationIfInputsChanged = (
     exactInputKey &&
     exactInputKey !== getSmartTargetingExactCapacityInputKey(next)
   );
-  if (!executionChanged && !exactChanged) return next;
+  const savedInputs = next.segment.smartTargetingCapacitySavedInputs;
+  const savedInputsChanged = Boolean(
+    savedInputs &&
+    (savedInputs.campaignUuid !== next.uuid ||
+      savedInputs.contextKey !== getSmartTargetingCapacityContextKey(next))
+  );
+  const capacityInputsChanged = exactChanged || savedInputsChanged;
+  if (!executionChanged && !capacityInputsChanged) return next;
 
   return {
     ...next,
@@ -588,18 +613,25 @@ const invalidateExecutionReservationIfInputsChanged = (
       smartTargetingExecutionReservation: executionChanged
         ? null
         : next.segment.smartTargetingExecutionReservation,
-      smartTargetingCapacityCalculation: exactChanged
+      smartTargetingCapacitySavedInputs: savedInputsChanged
         ? null
-        : next.segment.smartTargetingCapacityCalculation,
-      smartTargetingExactCapacityInputKey: exactChanged
+        : savedInputs,
+      smartTargetingCapacityCalculation:
+        capacityInputsChanged &&
+        !isSmartTargetingCapacityActive(
+          next.segment.smartTargetingCapacityCalculation
+        )
+          ? null
+          : next.segment.smartTargetingCapacityCalculation,
+      smartTargetingExactCapacityInputKey: capacityInputsChanged
         ? null
         : next.segment.smartTargetingExactCapacityInputKey,
-      smartTargetingExactCapacityForceFreshCalculation: exactChanged,
-      smartTargetingExactCapacityInvalidatedCalculationId: exactChanged
+      smartTargetingExactCapacityForceFreshCalculation: capacityInputsChanged,
+      smartTargetingExactCapacityInvalidatedCalculationId: capacityInputsChanged
         ? (previous.segment.smartTargetingCapacityCalculation?.calculation_id ??
           null)
         : next.segment.smartTargetingExactCapacityInvalidatedCalculationId,
-      smartTargetingExactCapacityFreshCalculationId: exactChanged
+      smartTargetingExactCapacityFreshCalculationId: capacityInputsChanged
         ? null
         : next.segment.smartTargetingExactCapacityFreshCalculationId,
       smartTargetingExactCapacityRequired: true,
@@ -684,50 +716,58 @@ export const CampaignProvider: React.FC<CampaignProviderProps> = ({
     }
   }, []);
 
-  const updateLevel = useCallback((data: Partial<CampaignSegment>) => {
-    setCampaignData(prev => {
-      const derivedState = invalidateDerivedCampaignState(prev);
-      const nextSegment: CampaignSegment = {
-        ...prev.segment,
-        ...data,
-      };
-      const explicitlySettingPreview = Object.prototype.hasOwnProperty.call(
-        data,
-        'smartTargetingTestPreview'
-      );
-      const isEnteringSmartTargetingTest =
-        nextSegment.audienceTargetingMethod === 'smart_targeting' &&
-        nextSegment.phase === 'test' &&
-        (prev.segment.audienceTargetingMethod !== 'smart_targeting' ||
-          prev.segment.phase !== 'test');
-      const previewInputsChanged =
-        getSmartTargetingTestPreviewInputKey(prev.uuid, prev.segment) !==
-        getSmartTargetingTestPreviewInputKey(prev.uuid, nextSegment);
-      const shouldInvalidateTestPreview =
-        !explicitlySettingPreview &&
-        previewInputsChanged &&
-        (prev.segment.smartTargetingTestPreview !== null ||
-          prev.segment.smartTargetingTestPreviewInputKey !== null);
+  const updateLevel = useCallback(
+    (data: Partial<CampaignSegment>, expectedCampaignUuid?: string) => {
+      setCampaignData(prev => {
+        if (
+          expectedCampaignUuid !== undefined &&
+          prev.uuid !== expectedCampaignUuid
+        )
+          return prev;
+        const derivedState = invalidateDerivedCampaignState(prev);
+        const nextSegment: CampaignSegment = {
+          ...prev.segment,
+          ...data,
+        };
+        const explicitlySettingPreview = Object.prototype.hasOwnProperty.call(
+          data,
+          'smartTargetingTestPreview'
+        );
+        const isEnteringSmartTargetingTest =
+          nextSegment.audienceTargetingMethod === 'smart_targeting' &&
+          nextSegment.phase === 'test' &&
+          (prev.segment.audienceTargetingMethod !== 'smart_targeting' ||
+            prev.segment.phase !== 'test');
+        const previewInputsChanged =
+          getSmartTargetingTestPreviewInputKey(prev.uuid, prev.segment) !==
+          getSmartTargetingTestPreviewInputKey(prev.uuid, nextSegment);
+        const shouldInvalidateTestPreview =
+          !explicitlySettingPreview &&
+          previewInputsChanged &&
+          (prev.segment.smartTargetingTestPreview !== null ||
+            prev.segment.smartTargetingTestPreviewInputKey !== null);
 
-      if (shouldInvalidateTestPreview) {
-        nextSegment.smartTargetingTestPreview = null;
-        nextSegment.smartTargetingTestPreviewInputKey = null;
-        nextSegment.smartTargetingTestPreviewStale = true;
-        derivedState.budget.totalBudget = 0;
-      }
-      if (isEnteringSmartTargetingTest && !explicitlySettingPreview) {
-        nextSegment.smartTargetingTestPreview = null;
-        nextSegment.smartTargetingTestPreviewInputKey = null;
-        derivedState.budget.totalBudget = 0;
-      }
-      const updatedData = {
-        ...prev,
-        segment: nextSegment,
-        ...derivedState,
-      };
-      return invalidateExecutionReservationIfInputsChanged(prev, updatedData);
-    });
-  }, []);
+        if (shouldInvalidateTestPreview) {
+          nextSegment.smartTargetingTestPreview = null;
+          nextSegment.smartTargetingTestPreviewInputKey = null;
+          nextSegment.smartTargetingTestPreviewStale = true;
+          derivedState.budget.totalBudget = 0;
+        }
+        if (isEnteringSmartTargetingTest && !explicitlySettingPreview) {
+          nextSegment.smartTargetingTestPreview = null;
+          nextSegment.smartTargetingTestPreviewInputKey = null;
+          derivedState.budget.totalBudget = 0;
+        }
+        const updatedData = {
+          ...prev,
+          segment: nextSegment,
+          ...derivedState,
+        };
+        return invalidateExecutionReservationIfInputsChanged(prev, updatedData);
+      });
+    },
+    []
+  );
 
   const updateContent = useCallback((data: Partial<CampaignContent>) => {
     setCampaignData(prev => {
@@ -998,158 +1038,18 @@ export const CampaignProvider: React.FC<CampaignProviderProps> = ({
   // Check if there's an existing campaign
   const hasExistingCampaign = campaignData.uuid !== '';
 
-  // Get campaign progress information
+  // Use the same completion rules as wizard navigation, including which
+  // step owns the SMS sender and server-required exact capacity.
+  const { isStepCompleted } = useCampaignValidation(campaignData, currentStep);
   const getCampaignProgress = useCallback(() => {
     const totalSteps = 4;
-    let completedSteps = 0;
-
-    // Check each step for completion
-    // Step 1: Campaign title, level1, and level3s required
-    const isAgency =
-      typeof window !== 'undefined'
-        ? localStorage.getItem('account_type') === 'marketing_agency'
-        : false;
-    const targetAudienceExcelFileUuid =
-      campaignData.segment.targetAudienceExcelFileUuid;
-    const audienceTargetingMethod =
-      campaignData.segment.audienceTargetingMethod ??
-      (targetAudienceExcelFileUuid != null ? 'excel' : 'standard');
-    const isTargetAudienceExcelFileMode = audienceTargetingMethod === 'excel';
-    const isSmartTargetingMode = audienceTargetingMethod === 'smart_targeting';
-    const isSmartTargetingTest =
-      isSmartTargetingMode && campaignData.segment.phase === 'test';
-    const excelFileUploaded = isUuidV4(targetAudienceExcelFileUuid);
-    const audienceGradesValid =
-      (campaignData.segment.audienceGrades?.length ?? 0) <= 3 &&
-      (campaignData.segment.audienceGrades ?? []).every(
-        grade => grade === 'A' || grade === 'B' || grade === 'C'
-      ) &&
-      new Set(campaignData.segment.audienceGrades ?? []).size ===
-        (campaignData.segment.audienceGrades?.length ?? 0);
-    const hasSmartTargetingSelection =
-      (campaignData.segment.selectedTagIds?.length ?? 0) > 0 &&
-      (campaignData.segment.selectedTagIds?.length ?? 0) <= 10000 &&
-      campaignData.segment.selectedTagIds?.every(
-        tagId => Number.isInteger(tagId) && tagId > 0
-      ) &&
-      new Set(campaignData.segment.selectedTagIds ?? []).size ===
-        (campaignData.segment.selectedTagIds?.length ?? 0) &&
-      (isSmartTargetingTest ||
-        (campaignData.segment.smartTargetingSelectedRawCapacity ?? 0) >= 500);
-    const exactCapacityRequirementSatisfied =
-      isSmartTargetingTest ||
-      (campaignData.segment.smartTargetingExactCapacityRequired !== true &&
-        campaignData.segment.smartTargetingSelectionDirty !== true &&
-        campaignData.segment.smartTargetingScoreClassesDirty !== true &&
-        campaignData.segment.smartTargetingExactCapacityInputKey ===
-          getSmartTargetingExactCapacityInputKey(campaignData) &&
-        isCurrentUsableSmartTargetingCapacity(
-          campaignData.segment.smartTargetingCapacityCalculation,
-          campaignData.segment.selectedTagIds,
-          campaignData.segment.smartTargetingScoreClasses
-        ));
-    if (
-      campaignData.segment.campaignTitle.trim() &&
-      campaignData.segment.campaignTitle.length <= MAX_CAMPAIGN_STRING_LENGTH &&
-      campaignData.segment.platform &&
-      (!isTargetAudienceExcelFileMode && !isSmartTargetingMode
-        ? campaignData.segment.level1.trim() &&
-          campaignData.segment.level1.length <= MAX_CAMPAIGN_STRING_LENGTH &&
-          isValidCampaignStringArray(campaignData.segment.level2s, {
-            required: true,
-          }) &&
-          isValidCampaignStringArray(campaignData.segment.level3s, {
-            required: true,
-          }) &&
-          isValidCampaignStringArray(campaignData.segment.tags, {
-            required: true,
-          }) &&
-          (campaignData.segment.audienceGrades?.length ?? 0) > 0 &&
-          (campaignData.segment.capacity ?? 0) >= 500 &&
-          campaignData.segment.capacityTooLow !== true
-        : isSmartTargetingMode
-          ? hasSmartTargetingSelection && exactCapacityRequirementSatisfied
-          : excelFileUploaded) &&
-      audienceGradesValid &&
-      (!campaignData.segment.sex ||
-        (campaignData.segment.sex.trim().length > 0 &&
-          campaignData.segment.sex.length <= MAX_CAMPAIGN_STRING_LENGTH)) &&
-      (campaignData.segment.city === undefined ||
-        isValidCampaignStringArray(campaignData.segment.city)) &&
-      (!isAgency ||
-        (campaignData.segment.jobCategory?.trim() &&
-          campaignData.segment.jobCategory.length <=
-            MAX_CAMPAIGN_STRING_LENGTH &&
-          campaignData.segment.job?.trim() &&
-          campaignData.segment.job.length <= MAX_CAMPAIGN_STRING_LENGTH)) &&
-      campaignData.segment.bundleId &&
-      (campaignData.segment.phase === 'test' ||
-        campaignData.segment.phase === 'execution') &&
-      (!isSmartTargetingTest ||
-        (Number.isSafeInteger(campaignData.segment.sampleSizePerTag) &&
-          (campaignData.segment.sampleSizePerTag ?? 0) > 0 &&
-          campaignData.segment.smartTargetingSelectionOrderPending !== true))
-    ) {
-      completedSteps++;
-    }
-    if (
-      validateCampaignContent(
-        campaignData.content,
-        campaignData.segment.platform
-      ).isValid &&
-      (campaignData.segment.platform === 'sms'
-        ? Boolean(campaignData.content.lineNumber)
-        : Boolean(campaignData.content.platformSettingsId))
-    ) {
-      completedSteps++;
-    }
-    const hasSmartTargetingTestBudget =
-      isSmartTargetingTest &&
-      hasUsableSmartTargetingTestPreview(campaignData) &&
-      campaignData.budget.totalBudget ===
-        campaignData.segment.smartTargetingTestPreview?.campaign_cost;
-    const hasSmartTargetingExecutionAudience =
-      !isSmartTargetingMode ||
-      isSmartTargetingTest ||
-      !isCurrentUsableSmartTargetingCapacity(
-        campaignData.segment.smartTargetingCapacityCalculation,
-        campaignData.segment.selectedTagIds,
-        campaignData.segment.smartTargetingScoreClasses
-      ) ||
-      (Number.isSafeInteger(campaignData.budget.estimatedMessages) &&
-        (campaignData.budget.estimatedMessages ?? 0) <=
-          (campaignData.segment.smartTargetingCapacityCalculation
-            ?.usable_unique_audience_count ?? 0));
-    if (
-      (campaignData.segment.platform === 'sms'
-        ? campaignData.content.lineNumber
-        : campaignData.content.platformSettingsId) &&
-      (isSmartTargetingTest
-        ? hasSmartTargetingTestBudget
-        : Number.isInteger(campaignData.budget.totalBudget) &&
-          campaignData.budget.totalBudget >= 100000 &&
-          campaignData.budget.totalBudget <= 160000000 &&
-          hasSmartTargetingExecutionAudience)
-    ) {
-      completedSteps++;
-    }
-    if (
-      campaignData.payment.hasEnoughBalance === true &&
-      typeof campaignData.payment.finalCost === 'number' &&
-      Number.isFinite(campaignData.payment.finalCost) &&
-      campaignData.payment.finalCost >= 0
-    ) {
-      completedSteps++;
-    }
-
-    const progress = (completedSteps / totalSteps) * 100;
-
+    const completedSteps = [1, 2, 3, 4].filter(isStepCompleted).length;
     return {
       completedSteps,
       totalSteps,
-      progress: Math.round(progress),
+      progress: Math.round((completedSteps / totalSteps) * 100),
     };
-  }, [campaignData]);
+  }, [isStepCompleted]);
 
   const value: CampaignContextType = {
     currentStep,

@@ -75,8 +75,7 @@ export interface AdminLoginVerifyOTPResponse {
 }
 
 export type AdminLoginResponse =
-  | AdminLoginInitResponse
-  | AdminLoginVerifyOTPResponse;
+  AdminLoginInitResponse | AdminLoginVerifyOTPResponse;
 
 // Line Numbers
 export interface AdminCreateLineNumberRequest {
@@ -484,11 +483,7 @@ export interface AdminSetCustomerActiveStatusResponse {
 // Admin Platform Settings
 export type AdminPlatformKey = 'rubika' | 'bale' | 'splus' | 'sms' | string;
 export type AdminPlatformSettingsStatus =
-  | 'initialized'
-  | 'in-progress'
-  | 'active'
-  | 'inactive'
-  | string;
+  'initialized' | 'in-progress' | 'active' | 'inactive' | string;
 
 export interface AdminPlatformSettingsItem {
   id: number;

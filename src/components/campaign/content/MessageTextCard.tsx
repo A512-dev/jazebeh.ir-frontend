@@ -14,7 +14,7 @@ interface MessageTextCardProps {
   insertLink: boolean;
   adLink?: string | null;
   shortLinkDomain?: string | null;
-  textAreaRef: React.RefObject<HTMLTextAreaElement>;
+  textAreaRef: React.RefObject<HTMLTextAreaElement | null>;
   linkCharacterInserted: boolean;
   onTextChange: (value: string) => void;
   onInsertLinkCharacter: () => void;

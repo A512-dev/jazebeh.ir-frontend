@@ -1,9 +1,6 @@
 export type PlatformKey = 'rubika' | 'bale' | 'splus' | 'sms';
 export type PlatformStatus =
-  | 'initialized'
-  | 'in-progress'
-  | 'active'
-  | 'inactive';
+  'initialized' | 'in-progress' | 'active' | 'inactive';
 
 export interface CreatePlatformSettingsRequest {
   name?: string;

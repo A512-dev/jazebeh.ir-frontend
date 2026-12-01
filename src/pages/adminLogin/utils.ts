@@ -39,10 +39,7 @@ export const getAdminAuthMessage = (
   response: ApiResponse<unknown> | null | undefined,
   locale: AdminLoginLocale,
   fallbackKey:
-    | 'captchaInitFailed'
-    | 'loginInitFailed'
-    | 'otpVerifyFailed'
-    | 'unknown'
+    'captchaInitFailed' | 'loginInitFailed' | 'otpVerifyFailed' | 'unknown'
 ): string => {
   const strings = adminLoginTranslations[locale];
   const details = response?.error?.details;

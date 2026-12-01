@@ -19,6 +19,8 @@ interface BundleInfoCardProps {
   bundlePlaceholder: string;
   bundleSearchPlaceholder: string;
   bundleSearchEmpty: string;
+  selectedErrorLabel: string;
+  selectedRetryLabel: string;
   phaseLabel: string;
   phasePlaceholder: string;
   phaseTestLabel: string;
@@ -42,6 +44,8 @@ const BundleInfoCard: React.FC<BundleInfoCardProps> = ({
   bundlePlaceholder,
   bundleSearchPlaceholder,
   bundleSearchEmpty,
+  selectedErrorLabel,
+  selectedRetryLabel,
   phaseLabel,
   phasePlaceholder,
   phaseTestLabel,
@@ -52,8 +56,17 @@ const BundleInfoCard: React.FC<BundleInfoCardProps> = ({
   createLabel,
 }) => {
   const { navigate } = useNavigation();
-  const { options, selected, loading, failed, hasMore, load } =
-    useCampaignBundlePages(accessToken, bundleId, searchTerm);
+  const {
+    options,
+    selected,
+    loading,
+    failed,
+    hasMore,
+    load,
+    selectedFailed,
+    selectedLoading,
+    retrySelected,
+  } = useCampaignBundlePages(accessToken, bundleId, searchTerm);
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const hasNoBundles =
@@ -171,6 +184,24 @@ const BundleInfoCard: React.FC<BundleInfoCardProps> = ({
               )}
             </div>
 
+            {selectedLoading && (
+              <p role='status' className='mt-2 text-sm'>
+                {loadingLabel}
+              </p>
+            )}
+            {selectedFailed && (
+              <div role='alert' className='mt-2 text-sm text-red-700'>
+                <p>{selectedErrorLabel}</p>
+                <button
+                  type='button'
+                  onClick={retrySelected}
+                  disabled={selectedLoading}
+                  className='underline'
+                >
+                  {selectedRetryLabel}
+                </button>
+              </div>
+            )}
             {hasNoBundles && (
               <div className='mt-3 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2'>
                 <p className='text-sm text-primary-700'>{emptyLabel}</p>

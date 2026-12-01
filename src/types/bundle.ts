@@ -86,11 +86,7 @@ export interface GetBundlePayload {
 }
 
 export type BundleTagEvaluationStatus =
-  | 'not_evaluated'
-  | 'evaluating'
-  | 'evaluated'
-  | 'update_required'
-  | 'error';
+  'not_evaluated' | 'evaluating' | 'evaluated' | 'update_required' | 'error';
 
 export interface RequestBundleTagEvaluationResponse {
   message: string;

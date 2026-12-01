@@ -89,7 +89,7 @@ const MIN_IMAGE_WIDTH = 512;
 const MIN_IMAGE_HEIGHT = 512;
 
 interface FileUploadRowProps {
-  inputRef: React.RefObject<HTMLInputElement>;
+  inputRef: React.RefObject<HTMLInputElement | null>;
   accept: string;
   fileName: string | null;
   isUploading: boolean;

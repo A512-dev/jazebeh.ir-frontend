@@ -61,11 +61,9 @@ describe('ActionModal', () => {
         within(scrollArea).queryByRole('button', { name: actionLabel })
       ).toBeNull();
 
-      if (actionType === 'approve') {
-        expect(screen.queryByRole('textbox')).toBeNull();
-      } else {
-        expect(screen.getByRole('textbox')).not.toBeNull();
-      }
+      expect(screen.queryByRole('textbox') !== null).toBe(
+        actionType !== 'approve'
+      );
 
       fireEvent.click(actionButton);
       expect(onSubmit).toHaveBeenCalledTimes(1);

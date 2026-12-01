@@ -28,7 +28,6 @@ import {
   formatNumberValue,
   formatPercentValue,
   getBundleCategoryValue,
-  getBundleJobValue,
   getCampaignCostValue,
   getPhaseLabel,
   getPlatformChannelLabel,

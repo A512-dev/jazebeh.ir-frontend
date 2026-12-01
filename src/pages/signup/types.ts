@@ -1,8 +1,5 @@
 export type AccountType =
-  | 'individual'
-  | 'independent_company'
-  | 'marketing_agency'
-  | '';
+  'individual' | 'independent_company' | 'marketing_agency' | '';
 
 export interface SignupFormData {
   accountType: AccountType;

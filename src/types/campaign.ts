@@ -37,6 +37,13 @@ export interface CampaignSegment {
   smartTargetingTestSamplingInputsDirty?: boolean;
   smartTargetingCapacityCalculation?: SmartTargetingCapacityCalculationResponse | null;
   smartTargetingExactCapacityInputKey?: string | null;
+  /** Saved request provenance survives step unmounts independently of results. */
+  smartTargetingCapacitySavedInputs?: {
+    campaignUuid: string;
+    contextKey: string;
+  } | null;
+  /** Pending mutations restored from storage must be treated as uncertain. */
+  smartTargetingAutoSelectionState?: 'pending' | 'uncertain' | null;
   /** A current result is insufficient until a user starts a new calculation. */
   smartTargetingExactCapacityForceFreshCalculation?: boolean;
   smartTargetingExactCapacityInvalidatedCalculationId?: number | null;
@@ -360,8 +367,7 @@ export interface GetCampaignResponse {
   selected_score_classes?: AudienceGrade[];
   raw_audience_count?: number | null;
   eligible_unique_audience_count_before_approved_campaign_deduction?:
-    | number
-    | null;
+    number | null;
   approved_campaign_audience_deduction?: number | null;
   usable_unique_audience_count?: number | null;
   recalculation_required?: boolean;
@@ -476,8 +482,7 @@ export interface SmartTargetingCapacityCalculationResponse {
   selected_tag_count: number;
   raw_audience_count?: number | null;
   eligible_unique_audience_count_before_approved_campaign_deduction?:
-    | number
-    | null;
+    number | null;
   approved_campaign_audience_deduction?: number | null;
   usable_unique_audience_count?: number | null;
   created_at: string;

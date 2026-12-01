@@ -263,8 +263,7 @@ const fa: AdminLineNumbersCopy = {
     nameTooLong: 'نام باید حداکثر ۲۵۵ کاراکتر باشد.',
   },
   errors: {
-    missingAccessToken:
-      'اطلاعات احراز هویت موجود نیست. لطفاً دوباره وارد شوید.',
+    missingAccessToken: 'اطلاعات احراز هویت موجود نیست. لطفاً دوباره وارد شوید.',
     unauthorized: 'نشست شما منقضی شده است. لطفاً دوباره وارد شوید.',
     network: 'خطای شبکه رخ داد. دوباره تلاش کنید.',
     invalidRequest: 'درخواست نامعتبر است.',

@@ -62,6 +62,138 @@ const defaultProps = () => ({
   copy,
 });
 
+describe('capacity input provenance', () => {
+  afterEach(() => {
+    jestGlobals.useRealTimers();
+  });
+
+  it('clears externally invalidated capacity and keeps old server results stale for unsaved inputs', async () => {
+    jestGlobals.useFakeTimers();
+    mockedApiService.getCurrentSmartTargetingCapacityCalculation
+      .mockReset()
+      .mockResolvedValue({ success: true, data: calculation() } as any);
+    const props = defaultProps();
+    const { rerender } = render(
+      <SmartTargetingExactCapacity
+        {...props}
+        initialCalculation={calculation() as any}
+        inputKey='sender-one'
+        inputsArePersisted
+      />
+    );
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole('button', {
+            name: copy.calculate,
+          }) as HTMLButtonElement
+        ).disabled
+      ).toBe(false)
+    );
+    props.onCalculationChange.mockClear();
+    props.onScoreClassesChange.mockClear();
+    rerender(
+      <SmartTargetingExactCapacity
+        {...props}
+        initialCalculation={null}
+        inputKey='sender-two'
+        inputsArePersisted={false}
+        calculationRequiredByServer
+      />
+    );
+    expect(screen.queryAllByText(copy.calculated)).toHaveLength(0);
+    await act(async () => {
+      jestGlobals.advanceTimersByTime(10_000);
+    });
+    expect(props.onCalculationChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'recalculation_required',
+        is_current: false,
+      }),
+      'lookup',
+      'sender-two'
+    );
+    expect(props.onScoreClassesChange).not.toHaveBeenCalled();
+    expect(screen.queryAllByText(copy.calculated)).toHaveLength(0);
+  });
+
+  it('ignores an earlier lookup after the input context changes without a UUID change', async () => {
+    let resolve!: (value: any) => void;
+    mockedApiService.getCurrentSmartTargetingCapacityCalculation
+      .mockReset()
+      .mockImplementation(
+        () =>
+          new Promise(done => {
+            resolve = done;
+          })
+      );
+    const props = defaultProps();
+    const { rerender } = render(
+      <SmartTargetingExactCapacity
+        {...props}
+        inputKey='old-budget'
+        inputsArePersisted
+      />
+    );
+    rerender(
+      <SmartTargetingExactCapacity
+        {...props}
+        inputKey='new-budget'
+        inputsArePersisted={false}
+      />
+    );
+    await act(async () => {
+      resolve({ success: true, data: calculation() });
+    });
+    expect(props.onCalculationChange).not.toHaveBeenCalled();
+    expect(screen.queryAllByText(copy.calculated)).toHaveLength(0);
+  });
+
+  it('accepts the start response after saving its captured inputs even before the parent rerenders', async () => {
+    mockedApiService.getCurrentSmartTargetingCapacityCalculation
+      .mockReset()
+      .mockResolvedValue({
+        success: false,
+        error: { code: 'NOT_FOUND' },
+      } as any);
+    mockedApiService.startSmartTargetingCapacityCalculation
+      .mockReset()
+      .mockResolvedValue({ success: true, data: calculation() } as any);
+    const props = defaultProps();
+    const save = jestGlobals.fn(async () => ({
+      success: true,
+      uuid: 'campaign-uuid',
+      selectionPersisted: true,
+    }));
+    render(
+      <SmartTargetingExactCapacity
+        {...props}
+        inputKey='saved-start'
+        inputsArePersisted={false}
+        ensureCampaignCreated={save}
+      />
+    );
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole('button', {
+            name: copy.calculate,
+          }) as HTMLButtonElement
+        ).disabled
+      ).toBe(false)
+    );
+    await act(async () => {
+      screen.getByRole('button', { name: copy.calculate }).click();
+    });
+    expect(props.onCalculationChange).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'calculated' }),
+      'start',
+      'saved-start'
+    );
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('SmartTargetingExactCapacity', () => {
   beforeEach(() => {
     jestGlobals.clearAllMocks();

@@ -180,8 +180,7 @@ export const isSmartTargetingCapacityActive = (
   calculation: SmartTargetingCapacityCalculationResponse | null | undefined
 ): boolean =>
   Boolean(
-    calculation &&
-    ACTIVE_STATUSES.has(normalizeStatus(calculation.status))
+    calculation && ACTIVE_STATUSES.has(normalizeStatus(calculation.status))
   );
 
 export const isSmartTargetingCapacityFailed = (
