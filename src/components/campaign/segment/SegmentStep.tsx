@@ -1083,7 +1083,7 @@ const LevelStep: React.FC<{
           current.uuid,
           serializeCampaignPayload(current, {
             includeContent: false,
-            includeBudget: true,
+            includeBudget: current.budget.totalBudget > 0,
             finalize: false,
           }),
           signal
@@ -1134,7 +1134,7 @@ const LevelStep: React.FC<{
 
       apiService.setAccessToken(accessToken || null);
       const payload = serializeCampaignPayload(current, {
-        includeBudget: true,
+        includeBudget: current.budget.totalBudget > 0,
       });
       const response = await ensureCampaignCreated(() =>
         apiService.createCampaign(payload)
