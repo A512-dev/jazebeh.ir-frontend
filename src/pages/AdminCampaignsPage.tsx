@@ -155,7 +155,6 @@ const AdminCampaignsPage: React.FC = () => {
     actionError,
     actionSubmitting,
     setActionComment,
-    approveCampaign,
     openActionModal,
     closeActionModal,
     submitAction,
@@ -167,18 +166,6 @@ const AdminCampaignsPage: React.FC = () => {
       handleActionSuccess(campaign.uuid, nextAction, comment);
     },
   });
-
-  const handleSelectAction = useCallback(
-    (campaign: AdminGetCampaignResponse, action: CampaignActionType) => {
-      if (action === 'approve') {
-        void approveCampaign(campaign);
-        return;
-      }
-
-      openActionModal(campaign, action);
-    },
-    [approveCampaign, openActionModal]
-  );
 
   const {
     campaign: rescheduleCampaign,
@@ -275,7 +262,7 @@ const AdminCampaignsPage: React.FC = () => {
         columnAlignClass={columnAlignClass}
         loadMoreRef={loadMoreRef}
         onRetryLoadMore={handleRetryLoadMore}
-        onSelectAction={handleSelectAction}
+        onSelectAction={openActionModal}
         onOpenDetails={setDetailsCampaign}
         onOpenReschedule={openRescheduleModal}
       />
