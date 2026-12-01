@@ -117,6 +117,38 @@ function setup() {
   return { context, ...view };
 }
 
+it('omits an unset budget when creating or saving a campaign for capacity', async () => {
+  save.mockResolvedValue({ success: true } as any);
+  const { context, rerender } = setup();
+  context.campaignData = {
+    ...context.campaignData,
+    budget: { totalBudget: 0 },
+  };
+  rerender(<SegmentStep />);
+  await act(async () => {
+    await mockCapacityProps.ensureCampaignCreated!();
+  });
+  expect(save.mock.calls[0][1]).not.toHaveProperty('budget');
+
+  context.campaignData = { ...context.campaignData, uuid: '' };
+  context.ensureCampaignCreated.mockImplementation(async create =>
+    (create as () => Promise<unknown>)()
+  );
+  const createCampaign = apiService.createCampaign as MockedFunction<
+    typeof apiService.createCampaign
+  >;
+  createCampaign.mockResolvedValue({
+    success: true,
+    data: { uuid: 'new', id: 1 },
+  } as any);
+  rerender(<SegmentStep />);
+  await act(async () => {
+    await mockCapacityProps.ensureCampaignCreated!();
+  });
+  expect(createCampaign).toHaveBeenCalled();
+  expect(createCampaign.mock.calls[0][0]).not.toHaveProperty('budget');
+});
+
 it('saves the current sender and budget before every recalculation and rejects responses for earlier inputs', async () => {
   save.mockResolvedValue({ success: true } as any);
   const { context, rerender } = setup();
