@@ -21,18 +21,18 @@ Follow the supplied Luna implementation handoff. The user also explicitly asked 
 - [x] Segment pricing: factors and history (implemented; TypeScript and focused interaction test verified; visual check pending)
 - [x] Segment pricing: editable price sections (implemented; TypeScript and focused save interaction test verified; visual check pending)
 - [x] Platform settings: rows and metadata editing (implemented; TypeScript and editor focus/no-mutation test verified; visual check pending)
-- [ ] Platform settings: dialogs and downloads
+- [x] Platform settings: dialogs and downloads (implemented; TypeScript and shared dialog tests verified; visual check pending)
 - [ ] Final cross-page verification
 
 ## Current checkpoint
 
-- Completed: Foundation, login, Sardis home, campaigns, customers, line-number rows/editing and dialogs, tickets, wallet charging, payment receipts and transactions, short links, segment pricing, and platform settings records are implemented. Desktop campaign and customer-dialog presentation was restored in earlier commits.
+- Completed: Foundation, login, Sardis home, campaigns, customers, line-number rows/editing and dialogs, tickets, wallet charging, payment receipts and transactions, short links, segment pricing, and platform settings are implemented. Desktop campaign and customer-dialog presentation was restored in earlier commits.
 - In progress: Line-number touch ordering remains blocked by the existing npm peer conflict.
-- Files changed: Platform settings table, focused editor test, and this checkpoint.
-- Checks run and results: TypeScript, editor focus/no-mutation interaction test, targeted lint, and diff checks passed. Visual verification remains pending.
+- Files changed: Platform settings metadata and status dialogs, and this checkpoint.
+- Checks run and results: TypeScript, shared dialog and metadata interaction tests (3 tests), targeted lint, and diff checks passed. Visual verification remains pending.
 - Known issues: Installing `@dnd-kit/react@0.5.3` failed with ERESOLVE: existing `react-scripts@5.0.1` declares optional TypeScript `^3.2.1 || ^4`, while the repository uses TypeScript 5.9.3. No peer bypass or compiler downgrade was used. Browser and physical-device checks remain pending.
-- Next exact action: Implement platform settings dialogs and downloads.
+- Next exact action: Resolve touch-ordering dependency if possible, then perform final cross-page verification.
 
 ## Remaining steps
 
-Line-number touch ordering; platform settings dialogs/downloads; final cross-page verification.
+Line-number touch ordering; final cross-page verification.
