@@ -18,7 +18,7 @@ A modern web application to create and manage targeted SMS marketing campaigns. 
 
 ## 🚀 Tech Stack
 
-- **Frontend**: React 18 with TypeScript
+- **Frontend**: React 19 with TypeScript
 - **Styling**: Tailwind CSS
 - **Icons**: Lucide React
 - **Phone Input**: react-phone-number-input
@@ -27,9 +27,22 @@ A modern web application to create and manage targeted SMS marketing campaigns. 
 
 ## 📋 Prerequisites
 
-- Node.js (version 16 or higher)
-- npm or yarn
+- Node.js (version 26 or higher)
+- npm (version 10 or higher)
 - Docker (for containerized deployment)
+
+### Dependency compatibility
+
+The current Create React App 5 build uses Tailwind CSS 3 and ESLint 8.
+Upgrading those major versions requires a build/configuration migration.
+TypeScript 6 is selected within typescript-eslint's supported range; the scoped
+`react-scripts` override replaces CRA's outdated TypeScript peer range. Validate
+compiler updates with both `npm run type-check` and `npm run build:production`.
+`react-multi-date-picker` stays pinned to 4.5.2 because
+`scripts/prepare-csp-dependencies.mjs` verifies and patches that exact version.
+
+`package-lock.json` is the installation lockfile. `review.json` is a matching
+review snapshot; refresh it from the lockfile when updating dependencies.
 
 ## 🛠️ Installation & Development
 
@@ -41,9 +54,16 @@ git clone <repository-url>
 cd Kiyohime
 ```
 
+If you use nvm, install and select the Node version in `.nvmrc`:
+
+```bash
+nvm install
+nvm use
+```
+
 2. Install dependencies:
 ```bash
-npm install
+npm ci
 ```
 
 3. Start the frontend:
@@ -184,7 +204,7 @@ sudo tail -f /var/log/nginx/error.log
 ### Troubleshooting
 
 **Common Issues**:
-1. **Build fails**: Check Node.js version (>=16.0.0)
+1. **Build fails**: Check Node.js version (>=26.0.0)
 2. **404 errors**: Ensure nginx handles React Router correctly
 3. **API errors**: Verify CORS configuration
 4. **Performance issues**: Enable gzip compression
@@ -212,7 +232,7 @@ jobs:
       - uses: actions/checkout@v2
       - uses: actions/setup-node@v2
         with:
-          node-version: '16'
+          node-version: '26'
       - run: npm ci
       - run: npm run build:production
       - run: npm run type-check
