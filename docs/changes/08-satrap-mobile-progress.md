@@ -22,16 +22,16 @@ Follow the supplied Luna implementation handoff. The user also explicitly asked 
 - [x] Segment pricing: editable price sections (implemented; TypeScript and focused save interaction test verified; visual check pending)
 - [x] Platform settings: rows and metadata editing (implemented; TypeScript and editor focus/no-mutation test verified; visual check pending)
 - [x] Platform settings: dialogs and downloads (implemented; TypeScript and shared dialog tests verified; visual check pending)
-- [ ] Final cross-page verification
+- [ ] Final cross-page verification (production build, CSP, TypeScript, and focused tests run; full suite has 3 unrelated failures; visual/device checks unavailable)
 
 ## Current checkpoint
 
 - Completed: Foundation, login, Sardis home, campaigns, customers, line-number rows/editing and dialogs, tickets, wallet charging, payment receipts and transactions, short links, segment pricing, and platform settings are implemented. Desktop campaign and customer-dialog presentation was restored in earlier commits.
-- In progress: Line-number touch ordering remains blocked by the existing npm peer conflict.
-- Files changed: Platform settings metadata and status dialogs, and this checkpoint.
-- Checks run and results: TypeScript, shared dialog and metadata interaction tests (3 tests), targeted lint, and diff checks passed. Visual verification remains pending.
+- In progress: Line-number touch ordering remains blocked by the existing npm peer conflict; cross-page visual and device verification remains outstanding.
+- Files changed: This checkpoint; implementation units were committed individually.
+- Checks run and results: Production build, CSP, TypeScript, changed-file lint/format checks, and six focused suites (7 tests) passed. Full suite: 32 suites passed, 3 failed (195 tests passed, 3 failed): `useCampaignValidation.test.ts` exact-capacity expectation, and `campaignUtils.test.ts` / `campaignCreationDraft.test.ts` short-link placeholder expectations. These paths were not changed in this session. Build warns about an unused variable in `ReportDetailsModal.tsx` and old Browserslist data. Browser host was unavailable; visual verification remains pending.
 - Known issues: Installing `@dnd-kit/react@0.5.3` failed with ERESOLVE: existing `react-scripts@5.0.1` declares optional TypeScript `^3.2.1 || ^4`, while the repository uses TypeScript 5.9.3. No peer bypass or compiler downgrade was used. Browser and physical-device checks remain pending.
-- Next exact action: Resolve touch-ordering dependency if possible, then perform final cross-page verification.
+- Next exact action: Resolve the existing npm peer conflict without bypassing peer checks, implement touch ordering, then perform the specified viewport, interaction, RTL/LTR, theme, and device checks in an available browser.
 
 ## Remaining steps
 
