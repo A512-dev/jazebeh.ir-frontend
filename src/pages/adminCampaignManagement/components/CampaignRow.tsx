@@ -57,7 +57,46 @@ const CampaignRow: React.FC<CampaignRowProps> = ({
   );
 
   return (
-    <tr className='odd:bg-white even:bg-gray-50'>
+    <tr className='block rounded border p-3 odd:bg-white even:bg-gray-50 md:table-row md:rounded-none [&>td]:hidden md:[&>td]:table-cell'>
+      <td className='!block space-y-2 break-words md:!hidden'>
+        <h2 className='font-semibold'>
+          {campaign.title} <bdi>#{campaign.id}</bdi>
+        </h2>
+        <CampaignStatusBadge label={resolveStatusLabel(campaign.status)} />
+        <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1'>
+          <dt>{copy.table.headers.customerFullName}</dt>
+          <dd>{campaign.customer_full_name || copy.common.notAvailable}</dd>
+          <dt>{copy.table.headers.platform}</dt>
+          <dd>{campaign.platform || copy.common.notAvailable}</dd>
+          <dt>{copy.table.headers.scheduleAt}</dt>
+          <dd>
+            {formatDateTime(campaign.scheduleat) || copy.common.notAvailable}
+          </dd>
+        </dl>
+        <CampaignActionButtons
+          campaign={campaign}
+          submitting={isActionSubmitting}
+          copy={copy}
+          onSelectAction={onSelectAction}
+        />
+        <div className='flex flex-wrap gap-2'>
+          <button
+            type='button'
+            className='rounded border px-3 py-2'
+            onClick={() => onOpenDetails(campaign)}
+          >
+            {detailsLabel}
+          </button>
+          <button
+            type='button'
+            className='rounded border px-3 py-2 disabled:opacity-50'
+            disabled={!reschedulable}
+            onClick={() => onOpenReschedule(campaign)}
+          >
+            {rescheduleLabel}
+          </button>
+        </div>
+      </td>
       <td className={`border px-2 py-2 align-top ${columnAlignClass}`}>
         {rowNumber}
       </td>
