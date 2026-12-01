@@ -15,7 +15,7 @@ interface MessageMediaCardProps {
   removeLabel: string;
   text: string;
   insertLink: boolean;
-  textAreaRef: React.RefObject<HTMLTextAreaElement>;
+  textAreaRef: React.RefObject<HTMLTextAreaElement | null>;
   linkCharacterInserted: boolean;
   onInsertLinkCharacter: () => void;
   insertLinkCharacterLabel: string;
