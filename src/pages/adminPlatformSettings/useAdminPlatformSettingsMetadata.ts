@@ -3,10 +3,7 @@ import { adminPlatformSettingsApi } from './api';
 import { AdminPlatformKey } from '../../types/admin';
 
 export type PlatformMetadataKey =
-  | 'bale_bot_id'
-  | 'rubika_bot_id'
-  | 'splus_bot_id'
-  | 'test_key';
+  'bale_bot_id' | 'rubika_bot_id' | 'splus_bot_id' | 'test_key';
 
 type MetadataFormState = {
   key: PlatformMetadataKey;
