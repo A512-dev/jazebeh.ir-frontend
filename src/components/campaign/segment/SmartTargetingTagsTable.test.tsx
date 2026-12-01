@@ -701,4 +701,42 @@ describe('SmartTargetingTagsTable', () => {
       { timeout: 2000 }
     );
   });
+
+  it('reorders selected tags locally without re-fetching pages', async () => {
+    mockedApiService.listBundleSmartTargetingTags.mockImplementation(async () =>
+      Promise.resolve(
+        response(
+          [tag(2, 'Second tag', 20), tag(1, 'First tag', 10)],
+          1,
+          2,
+          1,
+          [1, 2],
+          30
+        ) as any
+      )
+    );
+
+    render(<SelectionHarness initialTagIds={[1, 2]} preserveSelectionOrder />);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('selection').textContent).toBe('2,1')
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('order-pending').textContent).toBe('false')
+    );
+
+    mockedApiService.listBundleSmartTargetingTags.mockClear();
+
+    await click(screen.getByRole('checkbox', { name: 'Second tag' }));
+    await click(screen.getByRole('checkbox', { name: 'Second tag' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('selection').textContent).toBe('2,1')
+    );
+    expect(
+      mockedApiService.listBundleSmartTargetingTags.mock.calls.some(
+        ([, params]) => params.page_size === 100
+      )
+    ).toBe(false);
+  });
 });
