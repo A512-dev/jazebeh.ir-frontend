@@ -13,15 +13,17 @@ import { adminPaymentsTranslations } from '../translations';
 import { AdminCustomerDetailDTO } from '../../../types/admin';
 import AdminChargeWalletSection from './AdminChargeWalletSection';
 
+let mockLanguage = 'en';
+const mockShowError = jest.fn();
 jest.mock('../../../hooks/useLanguage', () => ({
-  useLanguage: () => ({ language: 'en', isRTL: false }),
+  useLanguage: () => ({ language: mockLanguage, isRTL: mockLanguage === 'fa' }),
 }));
 jest.mock('../../../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: () => undefined }),
 }));
 jest.mock('../../../hooks/useToast', () => ({
   useToast: () => ({
-    showError: () => undefined,
+    showError: mockShowError,
     showSuccess: () => undefined,
   }),
 }));
@@ -43,6 +45,8 @@ const copy = adminPaymentsTranslations.en;
 
 describe('AdminChargeWalletSection mobile controls', () => {
   beforeEach(() => {
+    mockLanguage = 'en';
+    mockShowError.mockClear();
     jest.spyOn(adminPaymentsApi, 'listCustomers').mockResolvedValue({
       success: true,
       message: 'OK',
@@ -118,6 +122,37 @@ describe('AdminChargeWalletSection mobile controls', () => {
     expect(preview).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['preview', 'charge'])(
+    'requires a 10,000 Toman increment before tax for %s',
+    async action => {
+      const preview = jest.spyOn(adminPaymentsApi, 'previewWalletChargeImpact');
+      const charge = jest.spyOn(adminPaymentsApi, 'chargeWallet');
+      render(<AdminChargeWalletSection />);
+      await screen.findByRole('option', { name: /Avery Longname/ });
+      fireEvent.change(screen.getByRole('combobox'), {
+        target: { value: '17' },
+      });
+      fireEvent.change(
+        screen.getByPlaceholderText(copy.form.amountPlaceholder),
+        { target: { value: '15000' } }
+      );
+      fireEvent.change(
+        screen.getByPlaceholderText(copy.form.adminNotePlaceholder),
+        { target: { value: 'Approved' } }
+      );
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: action === 'preview' ? copy.preview.action : copy.form.submit,
+        })
+      );
+      expect(mockShowError).toHaveBeenCalledWith(
+        'Amount before tax must be a multiple of 10,000 Toman.'
+      );
+      expect(preview).not.toHaveBeenCalled();
+      expect(charge).not.toHaveBeenCalled();
+    }
+  );
+
   it('requires the existing explicit confirmation before charging', async () => {
     const charge = jest
       .spyOn(adminPaymentsApi, 'chargeWallet')
@@ -161,5 +196,92 @@ describe('AdminChargeWalletSection mobile controls', () => {
       amount_with_tax: 11000,
       admin_note: 'Approved by finance',
     });
+  });
+
+  it.each(['preview', 'charge'])(
+    'localizes the increment error for %s',
+    async action => {
+      mockLanguage = 'fa';
+      const fa = adminPaymentsTranslations.fa;
+      const failure = {
+        success: false,
+        message: 'Amount must be a multiple of the required increment',
+        error: { code: 'AMOUNT_NOT_MULTIPLE' },
+      };
+      jest
+        .spyOn(adminPaymentsApi, 'previewWalletChargeImpact')
+        .mockResolvedValue(failure);
+      jest.spyOn(adminPaymentsApi, 'chargeWallet').mockResolvedValue(failure);
+
+      render(<AdminChargeWalletSection />);
+      await screen.findByRole('option', { name: /Avery Longname/ });
+      fireEvent.change(screen.getByRole('combobox'), {
+        target: { value: '17' },
+      });
+      fireEvent.change(screen.getByPlaceholderText(fa.form.amountPlaceholder), {
+        target: { value: '10000' },
+      });
+      if (action === 'preview') {
+        fireEvent.click(
+          screen.getByRole('button', { name: fa.preview.action })
+        );
+        await screen.findByText(fa.errors.amountNotMultiple);
+      } else {
+        fireEvent.change(
+          screen.getByPlaceholderText(fa.form.adminNotePlaceholder),
+          {
+            target: { value: 'Approved' },
+          }
+        );
+        fireEvent.click(screen.getByRole('button', { name: fa.form.submit }));
+        fireEvent.click(
+          screen.getByRole('button', { name: fa.confirmation.confirm })
+        );
+      }
+      await waitFor(() =>
+        expect(mockShowError).toHaveBeenCalledWith(fa.errors.amountNotMultiple)
+      );
+    }
+  );
+
+  it('translates other server errors and updates a visible preview error when the language changes', async () => {
+    jest
+      .spyOn(adminPaymentsApi, 'previewWalletChargeImpact')
+      .mockResolvedValue({
+        success: false,
+        message: 'Customer account is inactive',
+        error: { code: 'ACCOUNT_INACTIVE' },
+      });
+    const { rerender } = render(<AdminChargeWalletSection />);
+    await screen.findByRole('option', { name: /Avery Longname/ });
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '17' } });
+    fireEvent.change(screen.getByPlaceholderText(copy.form.amountPlaceholder), {
+      target: { value: '10000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: copy.preview.action }));
+    await screen.findByText('Customer account is inactive.');
+    mockLanguage = 'fa';
+    rerender(<AdminChargeWalletSection />);
+    expect(screen.getByText('حساب مشتری غیرفعال است.')).not.toBeNull();
+  });
+
+  it('uses a localized fallback for unknown preview errors', async () => {
+    mockLanguage = 'fa';
+    const fa = adminPaymentsTranslations.fa;
+    jest
+      .spyOn(adminPaymentsApi, 'previewWalletChargeImpact')
+      .mockResolvedValue({
+        success: false,
+        message: 'Untranslated server error',
+        error: { code: 'NEW_ERROR' },
+      });
+    render(<AdminChargeWalletSection />);
+    await screen.findByRole('option', { name: /Avery Longname/ });
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '17' } });
+    fireEvent.change(screen.getByPlaceholderText(fa.form.amountPlaceholder), {
+      target: { value: '10000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: fa.preview.action }));
+    await screen.findByText(fa.errors.previewFailed);
   });
 });

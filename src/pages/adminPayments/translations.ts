@@ -1,4 +1,8 @@
-import { ADMIN_CHARGE_MIN_AMOUNT, ADMIN_CHARGE_MAX_AMOUNT } from './constants';
+import {
+  ADMIN_CHARGE_MIN_AMOUNT,
+  ADMIN_CHARGE_MAX_AMOUNT,
+  ADMIN_CHARGE_INCREMENT,
+} from './constants';
 
 export interface AdminPaymentsCopy {
   title: string;
@@ -35,6 +39,7 @@ export interface AdminPaymentsCopy {
     listCustomersFailed: string;
     chargeFailed: string;
     previewFailed: string;
+    amountNotMultiple: string;
   };
   success: {
     chargeSuccess: string;
@@ -220,6 +225,7 @@ const en: AdminPaymentsCopy = {
     listCustomersFailed: 'Failed to retrieve customers list.',
     chargeFailed: 'Wallet charging by admin failed.',
     previewFailed: 'Wallet charge impact preview failed.',
+    amountNotMultiple: `Amount before tax must be a multiple of ${ADMIN_CHARGE_INCREMENT.toLocaleString('en-US')} Toman.`,
   },
   success: {
     chargeSuccess: 'Wallet charged successfully by admin.',
@@ -407,6 +413,7 @@ const fa: AdminPaymentsCopy = {
     listCustomersFailed: 'دریافت لیست مشتریان ناموفق بود.',
     chargeFailed: 'شارژ کیف پول توسط ادمین ناموفق بود.',
     previewFailed: 'پیش‌نمایش اثر شارژ کیف پول ناموفق بود.',
+    amountNotMultiple: `مبلغ قبل از مالیات باید مضربی از ${ADMIN_CHARGE_INCREMENT.toLocaleString('fa-IR')} تومان باشد.`,
   },
   success: {
     chargeSuccess: 'کیف پول با موفقیت توسط ادمین شارژ شد.',
