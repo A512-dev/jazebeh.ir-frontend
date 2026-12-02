@@ -62,6 +62,7 @@ const SMART_TARGETING_CAPACITY_PENDING_MAX_RETRIES = 12;
 
 const CampaignCreationPage: React.FC = () => {
   const [capacityStartPending, setCapacityStartPending] = React.useState(false);
+  const [autoSelectionRunning, setAutoSelectionPending] = React.useState(false);
   const { t } = useTranslation();
   const { isRTL, language } = useLanguage();
   const { accessToken, user } = useAuth();
@@ -98,6 +99,11 @@ const CampaignCreationPage: React.FC = () => {
       ['saving', 'requesting', 'polling', 'ready', 'committing'].includes(
         campaignData.segment.smartTargetingExecutionReservation?.phase || 'idle'
       ));
+  const autoSelectionPending =
+    autoSelectionRunning ||
+    campaignData.segment.smartTargetingAutoSelectionState != null;
+  const isNavigationLocked =
+    isExecutionReservationLocked || autoSelectionPending;
   const persistedReservation =
     campaignData.segment.smartTargetingExecutionReservation;
   const displayedReservationState: ExecutionReservationState =
@@ -119,6 +125,18 @@ const CampaignCreationPage: React.FC = () => {
     user?.account_type === 'marketing_agency'
   );
 
+  useEffect(() => {
+    if (
+      campaignData.segment.smartTargetingAutoSelectionState === 'uncertain' &&
+      currentStep !== 1
+    )
+      goToStep(1);
+  }, [
+    campaignData.segment.smartTargetingAutoSelectionState,
+    currentStep,
+    goToStep,
+  ]);
+
   // Campaign data is now retained when navigating away and returning
   // Only reset when campaign is actually finished (see handleFinish function)
 
@@ -128,7 +146,7 @@ const CampaignCreationPage: React.FC = () => {
   }, [currentStep]);
 
   useEffect(() => {
-    if (isExecutionReservationLocked) return;
+    if (isNavigationLocked) return;
     if (validation.isStepAccessible(currentStep)) return;
     for (let step = 1; step < currentStep; step += 1) {
       if (!validation.isStepCompleted(step)) {
@@ -136,7 +154,7 @@ const CampaignCreationPage: React.FC = () => {
         return;
       }
     }
-  }, [currentStep, goToStep, isExecutionReservationLocked, validation]);
+  }, [currentStep, goToStep, isNavigationLocked, validation]);
 
   // Campaign UUID will be created when user clicks "next" on the segment page (step 1)
 
@@ -267,7 +285,7 @@ const CampaignCreationPage: React.FC = () => {
   );
 
   const handleNextStep = async () => {
-    if (isExecutionReservationLocked) return;
+    if (isNavigationLocked) return;
     if (advancingRef.current) return;
     const liveContentValidation =
       currentStep >= 2
@@ -393,6 +411,16 @@ const CampaignCreationPage: React.FC = () => {
           handleCampaignUpdateError(response, 'Failed to save campaign budget');
           return;
         }
+        if (validation.requiresExactCapacityRecalculation) {
+          returnToExactCapacity(
+            getErrorMessage(
+              'SMART_TARGETING_EXACT_CAPACITY_REQUIRED',
+              language,
+              'Calculate the current exact Smart Targeting capacity before continuing.'
+            )
+          );
+          return;
+        }
         nextStep();
         return;
       }
@@ -407,7 +435,7 @@ const CampaignCreationPage: React.FC = () => {
   };
 
   const handlePreviousStep = () => {
-    if (isExecutionReservationLocked) return;
+    if (isNavigationLocked) return;
     try {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch {}
@@ -415,7 +443,7 @@ const CampaignCreationPage: React.FC = () => {
   };
 
   const handleStepClick = async (step: number) => {
-    if (isExecutionReservationLocked) return;
+    if (isNavigationLocked) return;
     if (step !== currentStep) {
       try {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -452,7 +480,11 @@ const CampaignCreationPage: React.FC = () => {
       const current = campaignDataRef.current;
       updateLevel({
         smartTargetingExecutionReservation: null,
-        smartTargetingCapacityCalculation: null,
+        smartTargetingCapacityCalculation: isSmartTargetingCapacityActive(
+          current.segment.smartTargetingCapacityCalculation
+        )
+          ? current.segment.smartTargetingCapacityCalculation
+          : null,
         smartTargetingExactCapacityInputKey: null,
         smartTargetingExactCapacityRequired: true,
         smartTargetingExactCapacityForceFreshCalculation: true,
@@ -1233,7 +1265,7 @@ const CampaignCreationPage: React.FC = () => {
   );
 
   const handleFinish = async () => {
-    if (finishingRef.current) return;
+    if (finishingRef.current || isNavigationLocked) return;
     const liveContentValidation = validateCampaignContent(
       campaignData.content,
       campaignData.segment.platform
@@ -1342,22 +1374,19 @@ const CampaignCreationPage: React.FC = () => {
       id: 1,
       title: t('campaign.steps.segment.title'),
       isCompleted: validation.isStepCompleted(1),
-      isAccessible:
-        !isExecutionReservationLocked && validation.isStepAccessible(1),
+      isAccessible: !isNavigationLocked && validation.isStepAccessible(1),
     },
     {
       id: 2,
       title: contentCopy.title,
       isCompleted: validation.isStepCompleted(2),
-      isAccessible:
-        !isExecutionReservationLocked && validation.isStepAccessible(2),
+      isAccessible: !isNavigationLocked && validation.isStepAccessible(2),
     },
     {
       id: 3,
       title: budgetCopy.title,
       isCompleted: validation.isStepCompleted(3),
-      isAccessible:
-        !isExecutionReservationLocked && validation.isStepAccessible(3),
+      isAccessible: !isNavigationLocked && validation.isStepAccessible(3),
     },
   ];
 
@@ -1371,7 +1400,7 @@ const CampaignCreationPage: React.FC = () => {
               <Button
                 variant='ghost'
                 onClick={() => (window.location.href = '/dashboard')}
-                disabled={isExecutionReservationLocked}
+                disabled={isNavigationLocked}
                 className={`flex items-center text-gray-600 hover:text-gray-900 transition-colors ${
                   isRTL ? 'space-x-reverse space-x-2' : 'space-x-2'
                 }`}
@@ -1412,11 +1441,14 @@ const CampaignCreationPage: React.FC = () => {
 
         {/* Step Content */}
         <div className='mb-8'>
-          {(currentStep === 1 || capacityStartPending) && (
+          {(currentStep === 1 ||
+            capacityStartPending ||
+            autoSelectionPending) && (
             <div hidden={currentStep !== 1}>
               <CampaignSegmentStep
                 capacityStartPending={capacityStartPending}
                 onCapacityStartPending={setCapacityStartPending}
+                onAutoSelectingChange={setAutoSelectionPending}
               />
             </div>
           )}
@@ -1430,7 +1462,7 @@ const CampaignCreationPage: React.FC = () => {
               <Button
                 variant='outline'
                 onClick={handlePreviousStep}
-                disabled={isExecutionReservationLocked}
+                disabled={isNavigationLocked}
                 className={`flex items-center ${
                   isRTL ? 'space-x-reverse space-x-2' : 'space-x-2'
                 }`}
@@ -1446,7 +1478,9 @@ const CampaignCreationPage: React.FC = () => {
               <Button
                 onClick={handleNextStep}
                 disabled={
-                  isAdvancing || !validation.canProceedToNextStep(currentStep)
+                  isNavigationLocked ||
+                  isAdvancing ||
+                  !validation.canProceedToNextStep(currentStep)
                 }
                 className={`flex items-center ${
                   isRTL ? 'space-x-reverse space-x-2' : 'space-x-2'
@@ -1461,7 +1495,7 @@ const CampaignCreationPage: React.FC = () => {
                 disabled={
                   !validation.canFinishCampaign() ||
                   isFinishing ||
-                  isExecutionReservationLocked
+                  isNavigationLocked
                 }
                 className={`flex items-center ${
                   isRTL ? 'space-x-reverse space-x-2' : 'space-x-2'
