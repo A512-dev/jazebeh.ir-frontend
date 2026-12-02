@@ -12,6 +12,11 @@ export interface ReportsTranslations {
   phaseTest: string;
   phaseExecution: string;
   bundleLoading: string;
+  bundleLoadError: string;
+  bundleRetry: string;
+  bundleSelectionLoadError: string;
+  bundleSelectionRetry: string;
+  bundleSearchEmpty: string;
   bundleSearchPlaceholder: string;
   platformAll: string;
   orderBy: string;
@@ -268,6 +273,11 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
     phaseTest: 'Test',
     phaseExecution: 'Execution',
     bundleLoading: 'Loading bundles...',
+    bundleLoadError: 'Failed to load bundles.',
+    bundleRetry: 'Retry loading bundles',
+    bundleSelectionLoadError: 'Failed to load the selected bundle.',
+    bundleSelectionRetry: 'Retry selected bundle',
+    bundleSearchEmpty: 'No matching bundles.',
     bundleSearchPlaceholder: 'Search bundle title',
     platformAll: 'All platforms',
     orderBy: 'Order By',
@@ -548,6 +558,11 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
     phaseTest: 'تست',
     phaseExecution: 'اجرا',
     bundleLoading: 'در حال بارگذاری کمپین‌ها...',
+    bundleLoadError: 'بارگذاری کمپین‌ها ناموفق بود.',
+    bundleRetry: 'تلاش مجدد برای بارگذاری کمپین‌ها',
+    bundleSelectionLoadError: 'بارگذاری کمپین انتخاب‌شده ناموفق بود.',
+    bundleSelectionRetry: 'تلاش دوباره برای کمپین انتخاب‌شده',
+    bundleSearchEmpty: 'کمپینی یافت نشد.',
     bundleSearchPlaceholder: 'جستجو بر اساس عنوان کمپین',
     platformAll: 'همه کانال‌ها',
     orderBy: 'مرتب‌سازی',
