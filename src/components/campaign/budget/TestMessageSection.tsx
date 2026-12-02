@@ -22,7 +22,6 @@ const TestMessageSection: React.FC<TestMessageSectionProps> = ({
   const { language } = useLanguage();
   const normalizedLanguage: 'en' | 'fa' = language === 'fa' ? 'fa' : 'en';
   const t = budgetI18n[normalizedLanguage];
-  const platform = campaignData.segment.platform || 'sms';
 
   const { isSending, checks, sendTestMessage } = useCampaignTestMessage({
     campaignData,
@@ -50,20 +49,10 @@ const TestMessageSection: React.FC<TestMessageSectionProps> = ({
       label: t.testMessageRequirementAdlink,
     },
     {
-      key: 'platform-settings',
-      passed: checks.hasActivePlatformSettingsForNonSms,
-      label:
-        platform === 'sms'
-          ? t.testMessageRequirementPlatformSettingsNotNeeded
-          : t.testMessageRequirementPlatformSettings,
-    },
-    {
-      key: 'line-number',
-      passed: checks.hasLineNumberForSms,
-      label:
-        platform === 'sms'
-          ? t.testMessageRequirementLineNumber
-          : t.testMessageRequirementLineNumberNotNeeded,
+      key: 'platform-or-line-number',
+      passed:
+        checks.hasActivePlatformSettingsForNonSms && checks.hasLineNumberForSms,
+      label: t.testMessageRequirementPlatformOrLineNumber,
     },
   ];
 
@@ -75,7 +64,6 @@ const TestMessageSection: React.FC<TestMessageSectionProps> = ({
             <Send className='h-5 w-5 text-primary-600' />
             {t.testMessageTitle}
           </h3>
-          <p className='text-sm text-gray-600'>{t.testMessageDescription}</p>
         </div>
 
         <div className='rounded-lg border border-gray-200 bg-gray-50 p-4 space-y-2'>
