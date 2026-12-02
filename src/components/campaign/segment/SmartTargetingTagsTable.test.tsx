@@ -126,6 +126,10 @@ const SelectionHarness: React.FC<{
   selectionIsDirty?: boolean;
   preserveSelectionOrder?: boolean;
   onAutoSelecting?: (pending: boolean) => void;
+  onAutoSelectionStateChange?: (
+    state: 'pending' | 'uncertain' | null,
+    campaignUuid: string
+  ) => void;
 }> = ({
   campaignUuid,
   useCampaignEndpoints = false,
@@ -133,6 +137,7 @@ const SelectionHarness: React.FC<{
   selectionIsDirty = false,
   preserveSelectionOrder = false,
   onAutoSelecting,
+  onAutoSelectionStateChange,
 }) => {
   const [selectedTagIds, setSelectedTagIds] = useState(initialTagIds);
   const [selectedRawCapacity, setSelectedRawCapacity] = useState(0);
@@ -149,6 +154,7 @@ const SelectionHarness: React.FC<{
         selectionIsDirty={selectionIsDirty}
         preserveSelectionOrder={preserveSelectionOrder}
         onAutoSelecting={onAutoSelecting}
+        onAutoSelectionStateChange={onAutoSelectionStateChange}
         onSelectionOrderSyncChange={setOrderPending}
         onSelectionChange={(ids, capacity) => {
           setSelectedTagIds(ids);
@@ -183,6 +189,7 @@ describe('SmartTargetingTagsTable', () => {
     expect(headers.map(header => header.textContent)).toEqual([
       copy.columns.selection,
       copy.columns.usedInBundle,
+      copy.columns.tagId,
       copy.columns.tagDisplayTitle,
       copy.columns.tagCapacity,
       copy.columns.bundlePersonaFitScore,
@@ -624,7 +631,7 @@ describe('SmartTargetingTagsTable', () => {
     });
   });
 
-  it('loses the auto-selection guard after leaving and returning while the request is unresolved', async () => {
+  it('keeps navigation blocked until automatic selection has settled', async () => {
     mockedApiService.listCampaignSmartTargetingTags.mockResolvedValue(
       response([tag(1, 'Persisted tag', 10)]) as any
     );
@@ -636,20 +643,23 @@ describe('SmartTargetingTagsTable', () => {
         })
     );
 
-    // Model the page's conditional mounting when no capacity start is pending.
+    // Mirror the page's navigation guard and retained mutation owner.
     const WizardHarness = () => {
       const [onSegment, setOnSegment] = useState(true);
       const [autoSelecting, setAutoSelecting] = useState(false);
       return (
         <>
-          {onSegment && (
+          {(onSegment || autoSelecting) && (
             <SelectionHarness
               campaignUuid='campaign-uuid'
               useCampaignEndpoints
               onAutoSelecting={setAutoSelecting}
             />
           )}
-          <button onClick={() => setOnSegment(!onSegment)}>
+          <button
+            disabled={autoSelecting}
+            onClick={() => setOnSegment(!onSegment)}
+          >
             {onSegment ? 'Next step' : 'Back to segment'}
           </button>
           <output data-testid='auto-selecting'>{String(autoSelecting)}</output>
@@ -658,7 +668,7 @@ describe('SmartTargetingTagsTable', () => {
     };
 
     render(<WizardHarness />);
-    await screen.findByRole('checkbox', { name: 'Persisted tag' });
+    await screen.findByRole('checkbox', { name: 'Persisted tag #1' });
     await change(
       screen.getByRole('spinbutton', { name: copy.autoSelectLabel }),
       '1'
@@ -668,14 +678,14 @@ describe('SmartTargetingTagsTable', () => {
     const signal = mockedApiService.autoSelectCampaignSmartTargetingTags.mock
       .calls[0][2] as AbortSignal;
 
+    expect(
+      (screen.getByRole('button', { name: 'Next step' }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
     await click(screen.getByRole('button', { name: 'Next step' }));
-    expect(signal.aborted).toBe(true);
-    expect(screen.getByTestId('auto-selecting').textContent).toBe('false');
-    await click(screen.getByRole('button', { name: 'Back to segment' }));
-    await screen.findByRole('checkbox', { name: 'Persisted tag' });
-    expect(screen.getByTestId('auto-selecting').textContent).toBe('false');
+    expect(signal.aborted).toBe(false);
+    expect(screen.getByTestId('auto-selecting').textContent).toBe('true');
 
-    // Aborting the client request does not prove the server stopped processing.
     await act(async () => {
       finishRequest({
         success: true,
@@ -686,6 +696,108 @@ describe('SmartTargetingTagsTable', () => {
         },
       });
     });
+    expect(screen.getByTestId('auto-selecting').textContent).toBe('false');
+    await click(screen.getByRole('button', { name: 'Next step' }));
+    await click(screen.getByRole('button', { name: 'Back to segment' }));
+    expect(
+      await screen.findByRole('checkbox', { name: 'Persisted tag #1' })
+    ).toBeTruthy();
+  });
+
+  it.each(['TIMEOUT_ERROR', 'NETWORK_ERROR', 'INTERNAL_SERVER_ERROR'])(
+    'retains an uncertain mutation after %s instead of reporting a clean completion',
+    async code => {
+      mockedApiService.listCampaignSmartTargetingTags.mockResolvedValue(
+        response([tag(1, 'Available tag', 10)]) as any
+      );
+      mockedApiService.autoSelectCampaignSmartTargetingTags.mockResolvedValue({
+        success: false,
+        error: { code },
+      } as any);
+      const state = jestGlobals.fn();
+      render(
+        <SelectionHarness
+          campaignUuid='campaign-uuid'
+          useCampaignEndpoints
+          onAutoSelectionStateChange={state}
+        />
+      );
+      await screen.findByRole('checkbox', { name: 'Available tag #1' });
+      await change(
+        screen.getByRole('spinbutton', { name: copy.autoSelectLabel }),
+        '1'
+      );
+      await click(screen.getByRole('button', { name: copy.autoSelectButton }));
+      expect(state.mock.calls).toEqual([
+        ['pending', 'campaign-uuid'],
+        ['uncertain', 'campaign-uuid'],
+      ]);
+    }
+  );
+
+  it('marks an interrupted server mutation uncertain and ignores its late acknowledgement', async () => {
+    mockedApiService.listCampaignSmartTargetingTags.mockResolvedValue(
+      response([tag(1, 'Available tag', 10)]) as any
+    );
+    let finish!: (value: any) => void;
+    mockedApiService.autoSelectCampaignSmartTargetingTags.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          finish = resolve;
+        })
+    );
+    const state = jestGlobals.fn();
+    const { unmount } = render(
+      <SelectionHarness
+        campaignUuid='campaign-uuid'
+        useCampaignEndpoints
+        onAutoSelectionStateChange={state}
+      />
+    );
+    await screen.findByRole('checkbox', { name: 'Available tag #1' });
+    await change(
+      screen.getByRole('spinbutton', { name: copy.autoSelectLabel }),
+      '1'
+    );
+    await click(screen.getByRole('button', { name: copy.autoSelectButton }));
+    expect(state).toHaveBeenLastCalledWith('pending', 'campaign-uuid');
+    unmount();
+    expect(state).toHaveBeenLastCalledWith('uncertain', 'campaign-uuid');
+    await act(async () => {
+      finish({
+        success: true,
+        data: {
+          selected_tag_ids: [1],
+          summary: { selected_raw_capacity: 10, selected_tag_count: 1 },
+        },
+      });
+    });
+    expect(state).toHaveBeenLastCalledWith('uncertain', 'campaign-uuid');
+  });
+
+  it('clears the mutation guard after an authoritative rejection', async () => {
+    mockedApiService.listCampaignSmartTargetingTags.mockResolvedValue(
+      response([tag(1, 'Available tag', 10)]) as any
+    );
+    mockedApiService.autoSelectCampaignSmartTargetingTags.mockResolvedValue({
+      success: false,
+      error: { code: 'FORBIDDEN' },
+    } as any);
+    const state = jestGlobals.fn();
+    render(
+      <SelectionHarness
+        campaignUuid='campaign-uuid'
+        useCampaignEndpoints
+        onAutoSelectionStateChange={state}
+      />
+    );
+    await screen.findByRole('checkbox', { name: 'Available tag #1' });
+    await change(
+      screen.getByRole('spinbutton', { name: copy.autoSelectLabel }),
+      '1'
+    );
+    await click(screen.getByRole('button', { name: copy.autoSelectButton }));
+    expect(state).toHaveBeenLastCalledWith(null, 'campaign-uuid');
   });
 
   it('keeps the campaign auto-selection when the following tag list is stale', async () => {
@@ -704,8 +816,9 @@ describe('SmartTargetingTagsTable', () => {
       },
     } as any);
 
+    const mutationState=jestGlobals.fn();
     render(
-      <SelectionHarness campaignUuid='campaign-uuid' useCampaignEndpoints />
+      <SelectionHarness campaignUuid='campaign-uuid' useCampaignEndpoints onAutoSelectionStateChange={mutationState}/>
     );
     await screen.findByRole('checkbox', { name: 'Persisted tag #1' });
 
@@ -731,6 +844,7 @@ describe('SmartTargetingTagsTable', () => {
       ).toBeGreaterThan(1)
     );
     expect(screen.getByTestId('selection').textContent).toBe('1');
+    expect(mutationState.mock.calls).toEqual([['pending','campaign-uuid'],[null,'campaign-uuid']]);
   });
 
   it('reorders selected Test tags to the active table sort order', async () => {
@@ -796,8 +910,8 @@ describe('SmartTargetingTagsTable', () => {
 
     mockedApiService.listBundleSmartTargetingTags.mockClear();
 
-    await click(screen.getByRole('checkbox', { name: 'Second tag' }));
-    await click(screen.getByRole('checkbox', { name: 'Second tag' }));
+    await click(screen.getByRole('checkbox', { name: 'Second tag #2' }));
+    await click(screen.getByRole('checkbox', { name: 'Second tag #2' }));
 
     await waitFor(() =>
       expect(screen.getByTestId('selection').textContent).toBe('2,1')
