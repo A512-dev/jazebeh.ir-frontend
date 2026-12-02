@@ -10,6 +10,7 @@ import {
 import { CampaignData } from '../types/campaign';
 import { useCampaignValidation } from './useCampaignValidation';
 import { getSmartTargetingTestPreviewInputKey } from '../utils/smartTargetingTestPreview';
+import { getSmartTargetingExactCapacityInputKey } from '../utils/smartTargetingExecutionCalculation';
 
 const createValidCampaign = (): CampaignData => ({
   id: 10,
@@ -126,7 +127,7 @@ describe('useCampaignValidation transitions', () => {
     expect(result.current.canFinishCampaign()).toBe(true);
   });
 
-  it('keeps exact capacity optional until a Smart Targeting update requires it', () => {
+  it('keeps earlier steps accessible and exposes exact-capacity requirements at explicit progression', () => {
     const campaign = createValidCampaign();
     campaign.segment.audienceTargetingMethod = 'smart_targeting';
     campaign.segment.selectedTagIds = [10];
@@ -144,7 +145,9 @@ describe('useCampaignValidation transitions', () => {
     const { result: blockedResult, unmount: unmountBlocked } = renderHook(() =>
       useCampaignValidation(campaign, 1)
     );
-    expect(blockedResult.current.isStepCompleted(1)).toBe(false);
+    expect(blockedResult.current.isStepCompleted(1)).toBe(true);
+    expect(blockedResult.current.isStepAccessible(3)).toBe(true);
+    expect(blockedResult.current.requiresExactCapacityRecalculation).toBe(true);
     unmountBlocked();
 
     campaign.segment.smartTargetingCapacityCalculation = {
@@ -159,17 +162,25 @@ describe('useCampaignValidation transitions', () => {
       usable_unique_audience_count: 800,
       created_at: '2026-07-27T06:00:00.000Z',
     };
+    campaign.segment.smartTargetingExactCapacityInputKey =
+      getSmartTargetingExactCapacityInputKey(campaign);
     const { result: recalculatedResult } = renderHook(() =>
       useCampaignValidation(campaign, 1)
     );
     expect(recalculatedResult.current.isStepCompleted(1)).toBe(true);
+    expect(recalculatedResult.current.requiresExactCapacityRecalculation).toBe(
+      false
+    );
 
     campaign.segment.smartTargetingSelectionDirty = true;
     campaign.segment.selectedTagIds = [11];
     const { result: changedSelectionResult } = renderHook(() =>
       useCampaignValidation(campaign, 1)
     );
-    expect(changedSelectionResult.current.isStepCompleted(1)).toBe(false);
+    expect(changedSelectionResult.current.isStepCompleted(1)).toBe(true);
+    expect(
+      changedSelectionResult.current.requiresExactCapacityRecalculation
+    ).toBe(true);
   });
 
   it('uses a current all-or-nothing preview for Smart Targeting Test Step 3', () => {
