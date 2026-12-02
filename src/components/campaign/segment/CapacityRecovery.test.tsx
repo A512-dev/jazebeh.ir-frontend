@@ -54,7 +54,7 @@ it.each(['CAMPAIGN_NOT_FOUND', 'UNAUTHORIZED', 'FORBIDDEN'])(
           selectedTagIds={[1]}
           selectedRawCapacity={1000}
           selectionIsDirty={false}
-          selectedScoreClasses={[]}
+          selectedScoreClasses={['A', 'B', 'C']}
           scoreClassesAreDirty={false}
           initialCalculation={null}
           onSelectionPersisted={jest.fn()}
