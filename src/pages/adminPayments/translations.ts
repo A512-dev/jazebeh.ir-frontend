@@ -1,3 +1,5 @@
+import { ADMIN_CHARGE_MIN_AMOUNT, ADMIN_CHARGE_MAX_AMOUNT } from './constants';
+
 export interface AdminPaymentsCopy {
   title: string;
   subtitle: string;
@@ -193,7 +195,7 @@ const en: AdminPaymentsCopy = {
     customerLabel: 'Customer',
     customerPlaceholder: 'Select a customer',
     amountLabel: 'Amount Before Tax',
-    amountPlaceholder: 'Enter amount (1000 - 1000000000)',
+    amountPlaceholder: `Enter amount (${ADMIN_CHARGE_MIN_AMOUNT} - ${ADMIN_CHARGE_MAX_AMOUNT})`,
     adminNoteLabel: 'Admin Note',
     adminNotePlaceholder:
       'Enter the admin note (required, up to 1000 characters)',
@@ -210,7 +212,7 @@ const en: AdminPaymentsCopy = {
     customerRequired: 'Please select a customer.',
     amountRequired: 'Amount is required.',
     amountMustBeNumber: 'Amount must be a number.',
-    amountRange: 'Amount must be between 1000 and 1000000000.',
+    amountRange: `Amount must be between ${ADMIN_CHARGE_MIN_AMOUNT} and ${ADMIN_CHARGE_MAX_AMOUNT}.`,
     adminNoteRequired: 'Admin note is required.',
     adminNoteLength: 'Admin note must be at most 1000 characters.',
   },
@@ -379,7 +381,7 @@ const fa: AdminPaymentsCopy = {
     customerLabel: 'مشتری',
     customerPlaceholder: 'یک مشتری انتخاب کنید',
     amountLabel: 'مبلغ قبل از مالیات (تومان)',
-    amountPlaceholder: 'مبلغ را وارد کنید (1000 تا 1000000000)',
+    amountPlaceholder: `مبلغ را وارد کنید (${ADMIN_CHARGE_MIN_AMOUNT} تا ${ADMIN_CHARGE_MAX_AMOUNT})`,
     adminNoteLabel: 'یادداشت ادمین',
     adminNotePlaceholder:
       'یادداشت ادمین را وارد کنید (الزامی، حداکثر ۱۰۰۰ کاراکتر)',
@@ -397,7 +399,7 @@ const fa: AdminPaymentsCopy = {
     customerRequired: 'لطفا یک مشتری انتخاب کنید.',
     amountRequired: 'مبلغ الزامی است.',
     amountMustBeNumber: 'مبلغ باید عدد باشد.',
-    amountRange: 'مبلغ باید بین 1000 و 1000000000 باشد.',
+    amountRange: `مبلغ باید بین ${ADMIN_CHARGE_MIN_AMOUNT} و ${ADMIN_CHARGE_MAX_AMOUNT} باشد.`,
     adminNoteRequired: 'یادداشت ادمین الزامی است.',
     adminNoteLength: 'یادداشت ادمین باید حداکثر ۱۰۰۰ کاراکتر باشد.',
   },

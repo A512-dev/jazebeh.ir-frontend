@@ -1,0 +1,2 @@
+export const ADMIN_CHARGE_MIN_AMOUNT = 10_000;
+export const ADMIN_CHARGE_MAX_AMOUNT = 2_000_000_000;

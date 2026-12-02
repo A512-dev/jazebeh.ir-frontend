@@ -97,6 +97,27 @@ describe('AdminChargeWalletSection mobile controls', () => {
     ).toContain('min-h-11');
   });
 
+  it('accepts 2 billion before tax and rejects an amount above the limit', async () => {
+    const preview = jest
+      .spyOn(adminPaymentsApi, 'previewWalletChargeImpact')
+      .mockResolvedValue({ success: false, message: 'test error' });
+    render(<AdminChargeWalletSection />);
+    await screen.findByRole('option', { name: /Avery Longname/ });
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '17' } });
+    const input = screen.getByPlaceholderText(copy.form.amountPlaceholder);
+    fireEvent.change(input, { target: { value: '2000000000' } });
+    fireEvent.click(screen.getByRole('button', { name: copy.preview.action }));
+    await waitFor(() =>
+      expect(preview).toHaveBeenCalledWith({
+        customer_id: 17,
+        amount_with_tax: 2_200_000_000,
+      })
+    );
+    fireEvent.change(input, { target: { value: '2000000001' } });
+    fireEvent.click(screen.getByRole('button', { name: copy.preview.action }));
+    expect(preview).toHaveBeenCalledTimes(1);
+  });
+
   it('requires the existing explicit confirmation before charging', async () => {
     const charge = jest
       .spyOn(adminPaymentsApi, 'chargeWallet')

@@ -10,6 +10,7 @@ import { useNavigation } from '../../../contexts/NavigationContext';
 import { ROUTES } from '../../../config/routes';
 import { adminPaymentsApi } from '../api';
 import { adminPaymentsTranslations } from '../translations';
+import { ADMIN_CHARGE_MIN_AMOUNT, ADMIN_CHARGE_MAX_AMOUNT } from '../constants';
 import { useLanguage } from '../../../hooks/useLanguage';
 import {
   AdminChargeWalletResponse,
@@ -22,10 +23,8 @@ import {
   sanitizeAdminPaymentsAmountInput,
 } from '../utils';
 
-const MIN_AMOUNT = 1000;
-const MAX_AMOUNT = 1000000000;
 const TAX_RATE = 0.1;
-const MAX_AMOUNT_DIGITS = String(MAX_AMOUNT).length;
+const MAX_AMOUNT_DIGITS = String(ADMIN_CHARGE_MAX_AMOUNT).length;
 const MAX_ADMIN_NOTE_LENGTH = 1000;
 
 const createIdempotencyKey = (): string => {
@@ -129,8 +128,8 @@ const AdminChargeWalletSection: React.FC = () => {
   const amountIsValid =
     amountIsNumeric &&
     Number.isInteger(parsedBaseAmount) &&
-    parsedBaseAmount >= MIN_AMOUNT &&
-    parsedBaseAmount <= MAX_AMOUNT;
+    parsedBaseAmount >= ADMIN_CHARGE_MIN_AMOUNT &&
+    parsedBaseAmount <= ADMIN_CHARGE_MAX_AMOUNT;
   const taxAmount = amountIsValid
     ? Math.round(parsedBaseAmount * TAX_RATE)
     : null;
