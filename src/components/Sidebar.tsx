@@ -220,14 +220,26 @@ const Sidebar: React.FC = () => {
                   currentPath === item.href ||
                   (!item.exactMatch && currentPath.startsWith(`${item.href}/`));
                 return (
-                  <button
+                  <a
                     key={item.id}
-                    onClick={item.onClick}
+                    href={item.href}
+                    onClick={event => {
+                      if (
+                        event.button !== 0 ||
+                        event.metaKey ||
+                        event.ctrlKey ||
+                        event.shiftKey ||
+                        event.altKey
+                      )
+                        return;
+                      event.preventDefault();
+                      item.onClick?.();
+                    }}
                     className={`flex items-center w-full px-4 py-3 text-sm font-medium rounded-lg transition-colors ${isRTL ? 'space-x-reverse space-x-3' : 'space-x-3'} ${isActive ? 'bg-primary-100 text-primary-700' : 'text-gray-700 hover:bg-gray-100'}`}
                   >
                     {item.icon}
                     <span>{t(item.translationKey)}</span>
-                  </button>
+                  </a>
                 );
               })}
             </nav>
