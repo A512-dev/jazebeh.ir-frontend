@@ -91,6 +91,10 @@ type SelectionChangeSource = 'local' | 'server';
 
 interface SmartTargetingTagsTableProps {
   onAutoSelecting?: (pending: boolean) => void;
+  onAutoSelectionStateChange?: (
+    state: 'pending' | 'uncertain' | null,
+    campaignUuid: string
+  ) => void;
   bundleId?: number | null;
   campaignUuid?: string;
   useCampaignEndpoints: boolean;
@@ -252,6 +256,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
   selectionIsDirty,
   preserveSelectionOrder = false,
   onAutoSelecting,
+  onAutoSelectionStateChange,
   initialSortBy = '',
   initialSortDirection = 'desc',
   onSortChange,
@@ -299,6 +304,9 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
   const requestSeqRef = useRef(0);
   const autoSeqRef = useRef(0);
   const autoAbortRef = useRef<AbortController | null>(null);
+  const mutationOwnerRef = useRef<string | null>(null);
+  const mutationStateCallbackRef = useRef(onAutoSelectionStateChange);
+  mutationStateCallbackRef.current = onAutoSelectionStateChange;
   const autoInFlightRef = useRef(false);
   const pageRequestInFlightRef = useRef(false);
   const orderSequenceRef = useRef(0);
@@ -346,6 +354,10 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
     tableContextKeyRef.current = tableContextKey;
     requestSeqRef.current += 1;
     autoSeqRef.current += 1;
+    if (mutationOwnerRef.current) {
+      mutationStateCallbackRef.current?.('uncertain', mutationOwnerRef.current);
+      mutationOwnerRef.current = null;
+    }
     autoAbortRef.current?.abort();
     autoAbortRef.current = null;
     autoInFlightRef.current = false;
@@ -388,6 +400,12 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
     () => () => {
       requestSeqRef.current += 1;
       autoSeqRef.current += 1;
+      if (mutationOwnerRef.current) {
+        mutationStateCallbackRef.current?.(
+          'uncertain',
+          mutationOwnerRef.current
+        );
+      }
       autoAbortRef.current?.abort();
       orderSequenceRef.current += 1;
       orderAbortRef.current?.abort();
@@ -1050,6 +1068,8 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
 
     try {
       if (useCampaignEndpoints && campaignUuid) {
+        mutationOwnerRef.current = campaignUuid;
+        mutationStateCallbackRef.current?.('pending', campaignUuid);
         const response = await apiService.autoSelectCampaignSmartTargetingTags(
           campaignUuid,
           {
@@ -1062,7 +1082,27 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
           controller.signal
         );
         if (autoSeqRef.current !== seq) return;
-        if (!response.success || !response.data) {
+        if (
+          !response.success ||
+          !response.data ||
+          !Array.isArray(response.data.selected_tag_ids)
+        ) {
+          const code = response.error?.code || '';
+          const rejected = [
+            'INVALID_REQUEST',
+            'UNAUTHORIZED',
+            'FORBIDDEN',
+            'CAMPAIGN_NOT_FOUND',
+            'CAMPAIGN_ACCESS_DENIED',
+            'BUNDLE_NOT_FOUND',
+            'INVALID_CAMPAIGN_UUID',
+            'INVALID_BUNDLE_ID',
+            'INVALID_AUTO_SELECT_COUNT',
+          ].includes(code);
+          mutationStateCallbackRef.current?.(
+            rejected ? null : 'uncertain',
+            campaignUuid
+          );
           setAutoError(
             getApiErrorMessage(response, language, copy.autoSelectError)
           );
@@ -1085,6 +1125,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
         selectedTagIdsRef.current = nextIds;
         selectedRawCapacityRef.current = nextRawCapacity;
         onSelectionChange(nextIds, nextRawCapacity, 'server');
+        mutationStateCallbackRef.current?.(null, campaignUuid);
         setRefreshKey(value => value + 1);
         return;
       }
@@ -1102,8 +1143,18 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
 
       hasUserEditedRef.current = true;
       onSelectionChange(result.ids, result.rawCapacity, 'local');
+    } catch {
+      if (autoSeqRef.current === seq) {
+        if (mutationOwnerRef.current)
+          mutationStateCallbackRef.current?.(
+            'uncertain',
+            mutationOwnerRef.current
+          );
+        setAutoError(copy.autoSelectError);
+      }
     } finally {
       if (autoSeqRef.current === seq) {
+        mutationOwnerRef.current = null;
         setIsAutoSelecting(false);
         autoInFlightRef.current = false;
       }
