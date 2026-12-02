@@ -11,7 +11,7 @@ import {
   ListSMSCampaignsParams,
 } from '../../../types/campaign';
 import { ReportsCopy } from '../translations';
-import { useBundles } from '../../../components/campaign/content/useBundles';
+import { useCampaignBundlePages } from '../../../components/campaign/content/useCampaignBundlePages';
 
 export type ReportsOrderBy = NonNullable<ListSMSCampaignsParams['orderby']>;
 export type ReportsPhaseFilter = ListSMSCampaignsParams['phase'] | '';
@@ -74,11 +74,6 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
   const [bundleMenuOpen, setBundleMenuOpen] = useState(false);
   const bundleMenuRef = useRef<HTMLDivElement>(null);
   const [bundleTitleSearch, setBundleTitleSearch] = useState('');
-  const [debouncedBundleTitleSearch, setDebouncedBundleTitleSearch] = useState('');
-  useEffect(() => {
-    const timeout = window.setTimeout(() => setDebouncedBundleTitleSearch(bundleTitleSearch), 300);
-    return () => window.clearTimeout(timeout);
-  }, [bundleTitleSearch]);
   useEffect(() => {
     if (!bundleMenuOpen) return;
     const closeOnOutsidePointer = (event: PointerEvent) => {
@@ -87,9 +82,20 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
       }
     };
     document.addEventListener('pointerdown', closeOnOutsidePointer);
-    return () => document.removeEventListener('pointerdown', closeOnOutsidePointer);
+    return () =>
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
   }, [bundleMenuOpen]);
-  const { bundleOptions, isLoading: bundlesLoading, hasMore, loadMore } = useBundles(accessToken, debouncedBundleTitleSearch);
+  const {
+    options: bundleOptions,
+    selected: selectedBundle,
+    loading: bundlesLoading,
+    failed: bundlesFailed,
+    selectedFailed,
+    selectedLoading,
+    retrySelected,
+    hasMore,
+    load: loadMore,
+  } = useCampaignBundlePages(accessToken, bundleIdFilter, bundleTitleSearch);
   const isFa = language === 'fa';
 
   const selectCls =
@@ -148,18 +154,114 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
             {copy.filterByBundle}
           </label>
           <div className='relative' ref={bundleMenuRef}>
-            <button type='button' className={`${selectCls} text-left`} disabled={bundlesLoading && !bundleOptions.length} onClick={() => setBundleMenuOpen(open => !open)}>
-              {bundleIdFilter == null ? (bundlesLoading && !bundleOptions.length ? copy.bundleLoading : copy.bundleAll) : bundleOptions.find(option => Number(option.value) === bundleIdFilter)?.label || String(bundleIdFilter)}
+            <button
+              type='button'
+              className={`${selectCls} text-left`}
+              disabled={bundlesLoading && !bundleOptions.length}
+              onClick={() => setBundleMenuOpen(open => !open)}
+            >
+              {bundleIdFilter == null
+                ? bundlesLoading && !bundleOptions.length
+                  ? copy.bundleLoading
+                  : copy.bundleAll
+                : selectedBundle?.label || String(bundleIdFilter)}
             </button>
-            {bundleMenuOpen && <div role='listbox' className='absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-md border border-gray-200 bg-white shadow-lg' onScroll={event => {
-              const list = event.currentTarget;
-              if (hasMore && !bundlesLoading && list.scrollTop + list.clientHeight >= list.scrollHeight - 8) void loadMore();
-            }}>
-              <input type='search' value={bundleTitleSearch} onChange={event => setBundleTitleSearch(event.target.value)} placeholder={copy.bundleSearchPlaceholder} aria-label={copy.bundleSearchPlaceholder} className='sticky top-0 z-10 w-full border-b bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500' />
-              <button type='button' role='option' aria-selected={bundleIdFilter == null} className='block w-full px-3 py-2 text-left text-sm hover:bg-gray-50' onClick={() => { onBundleIdChange(null); setBundleMenuOpen(false); }}>{copy.bundleAll}</button>
-              {bundleOptions.map(option => <button key={option.value} type='button' role='option' aria-selected={Number(option.value) === bundleIdFilter} className='block w-full px-3 py-2 text-left text-sm hover:bg-gray-50' onClick={() => { onBundleIdChange(Number(option.value)); setBundleMenuOpen(false); }}>{option.label}</button>)}
-              {bundlesLoading && <div role='status' className='px-3 py-2 text-sm text-gray-500'>{copy.bundleLoading}</div>}
-            </div>}
+            {selectedLoading && (
+              <p role='status' className='mt-2 text-sm'>
+                {copy.bundleLoading}
+              </p>
+            )}
+            {selectedFailed && (
+              <div role='alert' className='mt-2 text-sm text-red-700'>
+                <p>{copy.bundleSelectionLoadError}</p>
+                <button
+                  type='button'
+                  onClick={retrySelected}
+                  disabled={selectedLoading}
+                  className='underline'
+                >
+                  {copy.bundleSelectionRetry}
+                </button>
+              </div>
+            )}
+            {bundleMenuOpen && (
+              <div
+                role='listbox'
+                className='absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-md border border-gray-200 bg-white shadow-lg'
+                onScroll={event => {
+                  const list = event.currentTarget;
+                  if (
+                    hasMore &&
+                    !bundlesLoading &&
+                    !bundlesFailed &&
+                    list.scrollTop + list.clientHeight >= list.scrollHeight - 8
+                  )
+                    void loadMore();
+                }}
+              >
+                <input
+                  type='search'
+                  value={bundleTitleSearch}
+                  onChange={event => setBundleTitleSearch(event.target.value)}
+                  placeholder={copy.bundleSearchPlaceholder}
+                  aria-label={copy.bundleSearchPlaceholder}
+                  className='sticky top-0 z-10 w-full border-b bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500'
+                />
+                <button
+                  type='button'
+                  role='option'
+                  aria-selected={bundleIdFilter == null}
+                  className='block w-full px-3 py-2 text-left text-sm hover:bg-gray-50'
+                  onClick={() => {
+                    onBundleIdChange(null);
+                    setBundleMenuOpen(false);
+                  }}
+                >
+                  {copy.bundleAll}
+                </button>
+                {bundleOptions.map(option => (
+                  <button
+                    key={option.value}
+                    type='button'
+                    role='option'
+                    aria-selected={Number(option.value) === bundleIdFilter}
+                    className='block w-full px-3 py-2 text-left text-sm hover:bg-gray-50'
+                    onClick={() => {
+                      onBundleIdChange(Number(option.value));
+                      setBundleMenuOpen(false);
+                    }}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+                {bundlesFailed && (
+                  <div role='alert' className='px-3 py-2 text-sm text-red-700'>
+                    <p>{copy.bundleLoadError}</p>
+                    <button type='button' onClick={() => void loadMore()}>
+                      {copy.bundleRetry}
+                    </button>
+                  </div>
+                )}
+                {!bundlesLoading &&
+                  !bundlesFailed &&
+                  bundleOptions.length === 0 && (
+                    <p
+                      role='status'
+                      className='px-3 py-2 text-sm text-gray-500'
+                    >
+                      {copy.bundleSearchEmpty}
+                    </p>
+                  )}
+                {bundlesLoading && (
+                  <div
+                    role='status'
+                    className='px-3 py-2 text-sm text-gray-500'
+                  >
+                    {copy.bundleLoading}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
