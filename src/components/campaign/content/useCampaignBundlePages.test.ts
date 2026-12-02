@@ -3,6 +3,109 @@ import { expect, it, jest } from '@jest/globals';
 import { apiService } from '../../../services/api';
 import { useCampaignBundlePages } from './useCampaignBundlePages';
 
+it('exposes and retries a saved-bundle detail failure without fetching another result page', async () => {
+  const list = jest
+    .spyOn(apiService, 'listBundles')
+    .mockResolvedValue({
+      success: true,
+      data: {
+        items: [{ id: 1, title: 'Other bundle' }],
+        pagination: { total_pages: 2 },
+      },
+    } as any);
+  const get = jest
+    .spyOn(apiService, 'getBundle')
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue({
+      success: true,
+      data: { item: { id: 23, title: 'Saved bundle' } },
+    } as any);
+  try {
+    const { result } = renderHook(() => useCampaignBundlePages('token', 23));
+    await waitFor(() => expect(result.current.selectedFailed).toBe(true));
+    expect(result.current.failed).toBe(false);
+    expect(result.current.selected).toBeNull();
+    act(() => result.current.retrySelected());
+    await waitFor(() =>
+      expect(result.current.selected?.label).toBe('Saved bundle')
+    );
+    expect(result.current.selectedFailed).toBe(false);
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(get.mock.calls.map(([id]) => id)).toEqual([23, 23]);
+  } finally {
+    jest.restoreAllMocks();
+  }
+});
+
+it('ignores a saved-bundle lookup failure after a different ID is selected', async () => {
+  let reject!: (reason: Error) => void;
+  jest
+    .spyOn(apiService, 'listBundles')
+    .mockResolvedValue({
+      success: true,
+      data: {
+        items: [{ id: 1, title: 'Other bundle' }],
+        pagination: { total_pages: 1 },
+      },
+    } as any);
+  const get = jest.spyOn(apiService, 'getBundle').mockImplementation(id =>
+    id === 23
+      ? new Promise((_resolve, fail) => {
+          reject = fail;
+        })
+      : Promise.resolve({
+          success: true,
+          data: { item: { id: 24, title: 'New selection' } },
+        } as any)
+  );
+  try {
+    const { result, rerender } = renderHook(
+      ({ id }) => useCampaignBundlePages('token', id),
+      { initialProps: { id: 23 } }
+    );
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    rerender({ id: 24 });
+    await act(async () => {
+      reject(new Error('old request failed'));
+    });
+    await waitFor(() =>
+      expect(result.current.selected?.label).toBe('New selection')
+    );
+    expect(result.current.selectedFailed).toBe(false);
+  } finally {
+    jest.restoreAllMocks();
+  }
+});
+
+it('retains a selection from loaded results while a different search is loading', async () => {
+  jest.spyOn(apiService, 'listBundles').mockResolvedValue({
+    success: true,
+    data: {
+      items: [{ id: 23, title: 'Selected result' }],
+      pagination: { total_pages: 1 },
+    },
+  } as Awaited<ReturnType<typeof apiService.listBundles>>);
+  const get = jest
+    .spyOn(apiService, 'getBundle')
+    .mockImplementation(() => new Promise(() => {}));
+  try {
+    const { result, rerender } = renderHook(
+      ({ term }) => useCampaignBundlePages('token', 23, term),
+      { initialProps: { term: '' } }
+    );
+    await waitFor(() =>
+      expect(result.current.selected?.label).toBe('Selected result')
+    );
+    rerender({ term: 'unrelated' });
+    expect(result.current.options).toEqual([]);
+    expect(result.current.selected?.label).toBe('Selected result');
+    expect(get).not.toHaveBeenCalled();
+  } finally {
+    jest.restoreAllMocks();
+  }
+});
+
 it('loads ten at a time, retries a failed page, and restores an older selection', async () => {
   let fail = true;
   const list = jest
