@@ -5,6 +5,8 @@ import {
 } from '../../../types/admin';
 import { SegmentPriceFactorTranslations } from '../translations';
 import { normalizePlatformKey, SEGMENT_PRICE_FACTOR_PLATFORMS } from '../utils';
+import { useLanguage } from '../../../hooks/useLanguage';
+import MobileExpandableFields from '../../../components/admin/MobileExpandableFields';
 
 type PlatformKey = (typeof SEGMENT_PRICE_FACTOR_PLATFORMS)[number];
 
@@ -68,6 +70,8 @@ const PricingCalculationSection: React.FC<PricingCalculationSectionProps> = ({
   pagePriceItems,
   copy,
 }) => {
+  const { language } = useLanguage();
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [drafts, setDrafts] = useState<Record<PlatformKey, RowDraft>>(
     buildInitialDrafts(basePriceItems, pagePriceItems)
   );
@@ -162,7 +166,72 @@ const PricingCalculationSection: React.FC<PricingCalculationSectionProps> = ({
         </p>
       </div>
 
-      <div className='overflow-auto'>
+      <div className='space-y-3 lg:hidden'>
+        {SEGMENT_PRICE_FACTOR_PLATFORMS.map(platform => (
+          <article
+            key={platform}
+            className='min-w-0 rounded border p-3 text-sm'
+          >
+            <dl className='space-y-2'>
+              <div>
+                <dt className='font-medium'>
+                  {copy.pricingCalculation.columns.platform}
+                </dt>
+                <dd>{platformLabel(platform)}</dd>
+              </div>
+              <div>
+                <dt className='font-medium'>
+                  {copy.pricingCalculation.columns.totalCost}
+                </dt>
+                <dd>{Math.round(totalsByPlatform[platform] || 0)}</dd>
+              </div>
+            </dl>
+            <MobileExpandableFields
+              id={`calculation-${platform}`}
+              expanded={expanded.has(platform)}
+              onToggle={() =>
+                setExpanded(previous => {
+                  const next = new Set(previous);
+                  if (next.has(platform)) next.delete(platform);
+                  else next.add(platform);
+                  return next;
+                })
+              }
+              showMoreLabel={language === 'fa' ? 'ویرایش' : 'Edit'}
+              showLessLabel={language === 'fa' ? 'نمایش کمتر' : 'Show less'}
+            >
+              {(
+                [
+                  'segmentPriceFactor',
+                  'numPages',
+                  'platformBasePrice',
+                  'lineNumberPriceFactor',
+                  'pagePrice',
+                ] as const
+              ).map(key => (
+                <label key={key} className='block'>
+                  {copy.pricingCalculation.columns[key]}
+                  <input
+                    type='number'
+                    min={
+                      key === 'platformBasePrice' || key === 'pagePrice'
+                        ? '0'
+                        : '1'
+                    }
+                    step='1'
+                    value={drafts[platform][key]}
+                    onChange={event =>
+                      handleChange(platform, key, event.target.value)
+                    }
+                    className='mt-1 min-h-11 w-full min-w-0 rounded border border-gray-300 px-2 py-1 text-base'
+                  />
+                </label>
+              ))}
+            </MobileExpandableFields>
+          </article>
+        ))}
+      </div>
+      <div className='hidden overflow-auto lg:block'>
         <table className='min-w-full text-sm'>
           <thead className='bg-gray-50'>
             <tr>

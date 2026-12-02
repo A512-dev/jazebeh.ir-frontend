@@ -65,7 +65,7 @@ export const AdminCaptchaStep: React.FC<AdminCaptchaStepProps> = ({
         </label>
         <input
           type='text'
-          className='w-full border rounded px-3 py-2'
+          className='min-h-11 w-full rounded border px-3 py-2 text-base'
           value={username}
           onChange={event => onUsernameChange(event.target.value)}
           autoComplete='username'
@@ -80,7 +80,7 @@ export const AdminCaptchaStep: React.FC<AdminCaptchaStepProps> = ({
         </label>
         <input
           type='password'
-          className='w-full border rounded px-3 py-2'
+          className='min-h-11 w-full rounded border px-3 py-2 text-base'
           value={password}
           onChange={event => onPasswordChange(event.target.value)}
           autoComplete='current-password'
@@ -98,7 +98,7 @@ export const AdminCaptchaStep: React.FC<AdminCaptchaStepProps> = ({
             type='button'
             onClick={onReloadCaptcha}
             disabled={isBusy}
-            className='text-sm text-blue-600 disabled:opacity-50'
+            className='min-h-11 px-2 text-sm text-blue-600 disabled:opacity-50'
           >
             {loadingCaptcha
               ? strings.actions.loadingCaptcha
@@ -106,24 +106,24 @@ export const AdminCaptchaStep: React.FC<AdminCaptchaStepProps> = ({
           </button>
         </div>
 
-        <div className='flex flex-col items-center gap-3 rounded border border-gray-200 p-4'>
+        <div className='flex min-w-0 flex-col items-center gap-3 rounded border border-gray-200 p-3 sm:p-4'>
           {masterSrc ? (
             <img
               src={masterSrc}
               alt={strings.fields.captchaMasterAlt}
-              className='rounded border border-gray-200 max-h-48'
+              className='h-auto max-h-48 w-full max-w-full rounded border border-gray-200 object-contain'
             />
           ) : (
             <div className='h-40 w-full rounded bg-gray-100 animate-pulse' />
           )}
 
-          <div className='flex items-center gap-3 w-full justify-center'>
+          <div className='flex w-full min-w-0 flex-wrap items-center justify-center gap-3 sm:flex-nowrap'>
             {thumbSrc ? (
               <svg
                 viewBox='0 0 64 64'
                 role='img'
                 aria-label={strings.fields.captchaThumbAlt}
-                className='w-16 h-16 rounded-full border border-gray-200'
+                className='h-16 w-16 shrink-0 rounded-full border border-gray-200'
               >
                 <image
                   href={thumbSrc}
@@ -134,7 +134,7 @@ export const AdminCaptchaStep: React.FC<AdminCaptchaStepProps> = ({
                 />
               </svg>
             ) : (
-              <div className='w-16 h-16 rounded-full bg-gray-100' />
+              <div className='h-16 w-16 shrink-0 rounded-full bg-gray-100' />
             )}
 
             <input
@@ -146,12 +146,12 @@ export const AdminCaptchaStep: React.FC<AdminCaptchaStepProps> = ({
               onChange={event =>
                 onAngleChange(clampCaptchaAngle(Number(event.target.value)))
               }
-              className='flex-1 max-w-xs'
+              className='min-w-[120px] max-w-xs flex-1'
               disabled={isBusy || !captcha}
               aria-label={strings.fields.captcha}
             />
 
-            <span className='w-16 text-sm text-right'>
+            <span className='w-16 shrink-0 text-end text-sm'>
               {locale === 'fa'
                 ? new Intl.NumberFormat('fa-IR').format(angle)
                 : angle}
@@ -168,7 +168,7 @@ export const AdminCaptchaStep: React.FC<AdminCaptchaStepProps> = ({
       <button
         type='submit'
         disabled={isBusy}
-        className='w-full bg-blue-600 hover:bg-blue-700 text-white rounded py-2 disabled:opacity-60'
+        className='min-h-11 w-full rounded bg-blue-600 py-2 text-white hover:bg-blue-700 disabled:opacity-60'
       >
         {submitting ? strings.actions.sendingOtp : strings.actions.sendOtp}
       </button>
@@ -177,7 +177,7 @@ export const AdminCaptchaStep: React.FC<AdminCaptchaStepProps> = ({
         <button
           type='button'
           onClick={onReloadCaptcha}
-          className='w-full border border-gray-300 rounded py-2 text-sm'
+          className='min-h-11 w-full rounded border border-gray-300 py-2 text-sm'
         >
           {strings.actions.retryCaptcha}
         </button>

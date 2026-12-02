@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useLanguage } from '../../../hooks/useLanguage';
+import MobileExpandableFields from '../../../components/admin/MobileExpandableFields';
 import {
   AdminPlatformKey,
   AdminPlatformSettingsItem,
@@ -47,9 +49,205 @@ const PlatformSettingsTable: React.FC<PlatformSettingsTableProps> = ({
   statusLabel,
   formatDateTime,
 }) => {
+  const { language } = useLanguage();
+  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  const focusEditor = useRef<number | null>(null);
+  useEffect(() => {
+    if (focusEditor.current !== null) {
+      document
+        .getElementById(`metadata-editor-${focusEditor.current}`)
+        ?.focus();
+      focusEditor.current = null;
+    }
+  }, [expanded]);
   return (
     <div className='overflow-auto rounded-lg border bg-white'>
-      <table className='min-w-full text-sm'>
+      <div className='space-y-3 p-3 lg:hidden'>
+        {loading ? (
+          <p>{copy.common.loading}</p>
+        ) : error ? (
+          <p className='text-red-600'>{error}</p>
+        ) : items.length === 0 ? (
+          <p>{copy.table.noData}</p>
+        ) : (
+          items.map((item, index) => (
+            <article
+              key={item.id}
+              className='min-w-0 rounded border p-3 text-sm'
+            >
+              <dl className='space-y-2 break-words'>
+                {[
+                  [copy.table.row, index + 1],
+                  [copy.table.name, item.name],
+                  [copy.table.customerId, item.customer_id],
+                  [copy.table.platform, item.platform],
+                  [copy.table.status, statusLabel(item.status)],
+                  [copy.table.updatedAt, formatDateTime(item.updated_at)],
+                ].map(([label, value]) => (
+                  <div key={String(label)}>
+                    <dt className='font-medium'>{label}</dt>
+                    <dd>{value || copy.common.emptyValue}</dd>
+                  </div>
+                ))}
+              </dl>
+              <MobileExpandableFields
+                id={`platform-settings-${item.id}`}
+                expanded={expanded.has(item.id)}
+                onToggle={() =>
+                  setExpanded(previous => {
+                    const next = new Set(previous);
+                    if (next.has(item.id)) next.delete(item.id);
+                    else next.add(item.id);
+                    return next;
+                  })
+                }
+                showMoreLabel={language === 'fa' ? 'نمایش بیشتر' : 'Show more'}
+                showLessLabel={language === 'fa' ? 'نمایش کمتر' : 'Show less'}
+              >
+                <dl className='space-y-2 break-words'>
+                  <div>
+                    <dt className='font-medium'>{copy.table.description}</dt>
+                    <dd>{item.description || copy.common.emptyValue}</dd>
+                  </div>
+                  <div>
+                    <dt className='font-medium'>{copy.table.website}</dt>
+                    <dd>
+                      {item.website ? (
+                        <a
+                          href={item.website}
+                          target='_blank'
+                          rel='noopener noreferrer'
+                          className='break-all text-blue-600 underline'
+                        >
+                          {item.website}
+                        </a>
+                      ) : (
+                        copy.common.emptyValue
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className='font-medium'>{copy.table.preview}</dt>
+                    <dd>
+                      {item.multimedia_uuid &&
+                      previewLoadingByUuid[item.multimedia_uuid] ? (
+                        copy.common.loading
+                      ) : item.multimedia_uuid &&
+                        previewsByUuid[item.multimedia_uuid] ? (
+                        <img
+                          src={previewsByUuid[item.multimedia_uuid] || ''}
+                          alt={copy.table.preview}
+                          className='max-h-32 max-w-full object-contain'
+                        />
+                      ) : (
+                        copy.common.emptyValue
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+                <div className='space-y-2'>
+                  <label className='block'>
+                    {copy.table.metadata}
+                    <select
+                      id={`metadata-editor-${item.id}`}
+                      value={getMetadataForm(item.id).key}
+                      onChange={e =>
+                        onMetadataKeyChange(
+                          item.id,
+                          e.target.value as PlatformMetadataKey
+                        )
+                      }
+                      className='mt-1 min-h-11 w-full min-w-0 rounded border px-2 py-1 text-base'
+                    >
+                      {getMetadataKeyOptions(item.platform).map(key => (
+                        <option key={key} value={key}>
+                          {key}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <input
+                    value={getMetadataForm(item.id).value}
+                    onChange={e =>
+                      onMetadataValueChange(item.id, e.target.value)
+                    }
+                    placeholder={copy.table.metadataValue}
+                    aria-label={copy.table.metadataValue}
+                    className='min-h-11 w-full min-w-0 rounded border px-2 py-1 text-base'
+                  />
+                  <button
+                    type='button'
+                    onClick={() => onAttachMetadata(item.id)}
+                    disabled={!!metadataLoadingById[item.id]}
+                    className='min-h-11 rounded border px-3 py-1 disabled:opacity-60'
+                  >
+                    {metadataLoadingById[item.id]
+                      ? copy.common.loading
+                      : copy.actions.attachMetadata}
+                  </button>
+                </div>
+              </MobileExpandableFields>
+              <div className='mt-3 flex flex-wrap gap-2'>
+                <button
+                  type='button'
+                  onClick={() => onDownloadMultimedia(item.multimedia_uuid)}
+                  disabled={
+                    !item.multimedia_uuid ||
+                    !!downloadLoadingByUuid[item.multimedia_uuid]
+                  }
+                  className='min-h-11 rounded border px-3 disabled:opacity-60'
+                >
+                  {item.multimedia_uuid &&
+                  downloadLoadingByUuid[item.multimedia_uuid]
+                    ? copy.common.loading
+                    : copy.actions.download}
+                </button>
+                <button
+                  type='button'
+                  onClick={() =>
+                    onDownloadMultimedia(item.business_license_uuid)
+                  }
+                  disabled={
+                    !item.business_license_uuid ||
+                    !!downloadLoadingByUuid[item.business_license_uuid]
+                  }
+                  className='min-h-11 rounded border px-3 disabled:opacity-60'
+                >
+                  {item.business_license_uuid &&
+                  downloadLoadingByUuid[item.business_license_uuid]
+                    ? copy.common.loading
+                    : copy.table.businessLicenseDownload}
+                </button>
+                <button
+                  type='button'
+                  onClick={() => onOpenMetadataModal(item)}
+                  className='min-h-11 rounded border px-3'
+                >
+                  {copy.actions.viewMetadata}
+                </button>
+                <button
+                  type='button'
+                  onClick={() => {
+                    focusEditor.current = item.id;
+                    setExpanded(previous => new Set(previous).add(item.id));
+                  }}
+                  className='min-h-11 rounded border px-3'
+                >
+                  {copy.actions.attachMetadata}
+                </button>
+                <button
+                  type='button'
+                  onClick={() => onOpenStatusModal(item)}
+                  className='min-h-11 rounded border px-3'
+                >
+                  {copy.actions.openStatusModal}
+                </button>
+              </div>
+            </article>
+          ))
+        )}
+      </div>
+      <table className='hidden min-w-full text-sm lg:table'>
         <thead className='bg-gray-50'>
           <tr>
             <th className='border px-2 py-2'>{copy.table.row}</th>

@@ -45,6 +45,7 @@ export interface AdminCustomerManagementCopy {
     next: string;
   };
   modals: {
+    closeLabel: string;
     detailsTitle: string;
     campaignTitle: string;
     discountsTitle: string;
@@ -153,6 +154,8 @@ export interface AdminCustomerManagementCopy {
     loading: string;
     yes: string;
     no: string;
+    showMore: string;
+    showLess: string;
   };
 }
 
@@ -203,6 +206,7 @@ const adminCustomerManagementEn: AdminCustomerManagementCopy = {
     next: 'Next',
   },
   modals: {
+    closeLabel: 'Close dialog',
     detailsTitle: 'Customer Details',
     campaignTitle: 'Campaign Details',
     discountsTitle: 'Discounts History',
@@ -311,6 +315,8 @@ const adminCustomerManagementEn: AdminCustomerManagementCopy = {
     loading: 'Loading...',
     yes: 'Yes',
     no: 'No',
+    showMore: 'Show more',
+    showLess: 'Show less',
   },
 };
 
@@ -361,6 +367,7 @@ const adminCustomerManagementFa: AdminCustomerManagementCopy = {
     next: 'بعدی',
   },
   modals: {
+    closeLabel: 'بستن پنجره',
     detailsTitle: 'جزئیات مشتری',
     campaignTitle: 'جزئیات کمپین',
     discountsTitle: 'تاریخچه شارژهای هدیه',
@@ -469,6 +476,8 @@ const adminCustomerManagementFa: AdminCustomerManagementCopy = {
     loading: 'در حال بارگذاری...',
     yes: 'بله',
     no: 'خیر',
+    showMore: 'نمایش بیشتر',
+    showLess: 'نمایش کمتر',
   },
 };
 

@@ -70,7 +70,7 @@ const FiltersBar: React.FC<AdminCampaignFiltersBarProps> = ({
 
   return (
     <>
-      <div className='mb-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3'>
+      <div className='mb-4 grid [&>*]:min-w-0 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3'>
         <div>
           <label className='block text-sm font-medium mb-1'>
             {copy.filters.campaignTitleLabel}
@@ -79,7 +79,7 @@ const FiltersBar: React.FC<AdminCampaignFiltersBarProps> = ({
             type='text'
             value={campaignTitle}
             onChange={e => onCampaignTitleChange(e.target.value)}
-            className='w-full border rounded px-3 py-2'
+            className='min-h-11 w-full rounded border px-3 py-2 text-base lg:min-h-0'
             placeholder={copy.filters.campaignTitlePlaceholder}
           />
         </div>
@@ -91,7 +91,7 @@ const FiltersBar: React.FC<AdminCampaignFiltersBarProps> = ({
             type='text'
             value={bundleTitle}
             onChange={e => onBundleTitleChange(e.target.value)}
-            className='w-full border rounded px-3 py-2'
+            className='min-h-11 w-full rounded border px-3 py-2 text-base lg:min-h-0'
             placeholder={copy.filters.bundleTitlePlaceholder}
           />
         </div>
@@ -103,7 +103,7 @@ const FiltersBar: React.FC<AdminCampaignFiltersBarProps> = ({
             type='text'
             value={customerName}
             onChange={e => onCustomerNameChange(e.target.value)}
-            className='w-full border rounded px-3 py-2'
+            className='min-h-11 w-full rounded border px-3 py-2 text-base lg:min-h-0'
             placeholder={copy.filters.customerNamePlaceholder}
           />
         </div>
@@ -112,7 +112,7 @@ const FiltersBar: React.FC<AdminCampaignFiltersBarProps> = ({
             {copy.filters.statusLabel}
           </label>
           <select
-            className='w-full border rounded px-3 py-2'
+            className='min-h-11 w-full rounded border px-3 py-2 text-base lg:min-h-0'
             value={status || ''}
             onChange={e =>
               onStatusChange(
@@ -148,7 +148,7 @@ const FiltersBar: React.FC<AdminCampaignFiltersBarProps> = ({
             onChange={handleDateChange(onStartChange)}
             format='YYYY/MM/DD HH:mm:ss'
             containerClassName='campaign-date-picker'
-            inputClass='w-full rounded border px-3 py-2'
+            inputClass='min-h-11 w-full rounded border px-3 py-2 text-base lg:min-h-0'
           />
         </div>
         <div>
@@ -168,7 +168,7 @@ const FiltersBar: React.FC<AdminCampaignFiltersBarProps> = ({
             onChange={handleDateChange(onEndChange)}
             format='YYYY/MM/DD HH:mm:ss'
             containerClassName='campaign-date-picker'
-            inputClass='w-full rounded border px-3 py-2'
+            inputClass='min-h-11 w-full rounded border px-3 py-2 text-base lg:min-h-0'
           />
         </div>
       </div>
@@ -177,7 +177,7 @@ const FiltersBar: React.FC<AdminCampaignFiltersBarProps> = ({
         <button
           type='button'
           onClick={onApply}
-          className='w-full rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 sm:w-auto'
+          className='min-h-11 w-full rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 sm:w-auto lg:min-h-0'
           disabled={loading}
         >
           {loading ? copy.common.loading : copy.filters.apply}

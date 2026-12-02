@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { useLanguage } from '../../../hooks/useLanguage';
+import MobileExpandableFields from '../../../components/admin/MobileExpandableFields';
 import { AdminPlatformBasePriceItem } from '../../../types/admin';
 import { SegmentPriceFactorTranslations } from '../translations';
 
@@ -30,6 +32,8 @@ const PlatformBasePricesSection: React.FC<PlatformBasePricesSectionProps> = ({
   onUpdatePrice,
   updatingByPlatform,
 }) => {
+  const { language } = useLanguage();
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const byPlatform = new Map(
     items.map(item => [String(item.platform).toLowerCase(), item.price || 0])
   );
@@ -53,67 +57,135 @@ const PlatformBasePricesSection: React.FC<PlatformBasePricesSectionProps> = ({
           {copy.common.loading}
         </div>
       ) : (
-        <div className='overflow-auto'>
-          <table className='min-w-full text-sm'>
-            <thead className='bg-gray-50'>
-              <tr>
-                <th className='border px-3 py-2 text-center'>
-                  {copy.basePrices.columns.platform}
-                </th>
-                <th className='border px-3 py-2 text-center'>
-                  {copy.basePrices.columns.currentPrice}
-                </th>
-                <th className='border px-3 py-2 text-center'>
-                  {copy.basePrices.columns.newPrice}
-                </th>
-                <th className='border px-3 py-2 text-center'>
-                  {copy.basePrices.columns.actions}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {SUPPORTED_PLATFORMS.map(platform => {
-                const currentPrice = byPlatform.get(platform) ?? 0;
-                const currentDraft = getDraftPrice(platform, currentPrice);
-                return (
-                  <tr key={platform} className='odd:bg-white even:bg-gray-50'>
-                    <td className='border px-3 py-2 text-center font-medium'>
-                      {platformLabel(platform)}
-                    </td>
-                    <td className='border px-3 py-2 text-center'>
-                      {currentPrice}
-                    </td>
-                    <td className='border px-3 py-2 text-center'>
+        <>
+          <div className='space-y-3 lg:hidden'>
+            {SUPPORTED_PLATFORMS.map(platform => {
+              const currentPrice = byPlatform.get(platform) ?? 0;
+              return (
+                <article
+                  key={platform}
+                  className='min-w-0 rounded border p-3 text-sm'
+                >
+                  <dl className='space-y-2 break-words'>
+                    <div>
+                      <dt className='font-medium'>
+                        {copy.basePrices.columns.platform}
+                      </dt>
+                      <dd>{platformLabel(platform)}</dd>
+                    </div>
+                    <div>
+                      <dt className='font-medium'>
+                        {copy.basePrices.columns.currentPrice}
+                      </dt>
+                      <dd>{currentPrice}</dd>
+                    </div>
+                  </dl>
+                  <MobileExpandableFields
+                    id={`basePrices-${platform}`}
+                    expanded={expanded.has(platform)}
+                    onToggle={() =>
+                      setExpanded(previous => {
+                        const next = new Set(previous);
+                        if (next.has(platform)) next.delete(platform);
+                        else next.add(platform);
+                        return next;
+                      })
+                    }
+                    showMoreLabel={language === 'fa' ? 'ویرایش' : 'Edit'}
+                    showLessLabel={
+                      language === 'fa' ? 'نمایش کمتر' : 'Show less'
+                    }
+                  >
+                    <label className='block'>
+                      {copy.basePrices.columns.newPrice}
                       <input
                         type='number'
                         min='1'
                         step='1'
-                        value={currentDraft}
+                        value={getDraftPrice(platform, currentPrice)}
                         onChange={event =>
                           onChangeDraftPrice(platform, event.target.value)
                         }
-                        className='w-full max-w-[220px] rounded border border-gray-300 px-2 py-1 text-center'
-                        placeholder={copy.basePrices.columns.newPrice}
+                        className='mt-1 min-h-11 w-full min-w-0 rounded border border-gray-300 px-2 py-1 text-base'
                       />
-                    </td>
-                    <td className='border px-3 py-2 text-center'>
-                      <button
-                        type='button'
-                        onClick={() => onUpdatePrice(platform)}
-                        disabled={Boolean(updatingByPlatform[platform])}
-                        className='rounded border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-60'
-                      >
-                        {updatingByPlatform[platform]
-                          ? copy.common.loading
-                          : copy.basePrices.update}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    </label>
+                    <button
+                      type='button'
+                      onClick={() => onUpdatePrice(platform)}
+                      disabled={Boolean(updatingByPlatform[platform])}
+                      className='min-h-11 rounded border border-blue-200 bg-blue-50 px-3 py-1 font-medium text-blue-700 disabled:opacity-60'
+                    >
+                      {updatingByPlatform[platform]
+                        ? copy.common.loading
+                        : copy.basePrices.update}
+                    </button>
+                  </MobileExpandableFields>
+                </article>
+              );
+            })}
+          </div>
+          <div className='hidden overflow-auto lg:block'>
+            <table className='min-w-full text-sm'>
+              <thead className='bg-gray-50'>
+                <tr>
+                  <th className='border px-3 py-2 text-center'>
+                    {copy.basePrices.columns.platform}
+                  </th>
+                  <th className='border px-3 py-2 text-center'>
+                    {copy.basePrices.columns.currentPrice}
+                  </th>
+                  <th className='border px-3 py-2 text-center'>
+                    {copy.basePrices.columns.newPrice}
+                  </th>
+                  <th className='border px-3 py-2 text-center'>
+                    {copy.basePrices.columns.actions}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {SUPPORTED_PLATFORMS.map(platform => {
+                  const currentPrice = byPlatform.get(platform) ?? 0;
+                  const currentDraft = getDraftPrice(platform, currentPrice);
+                  return (
+                    <tr key={platform} className='odd:bg-white even:bg-gray-50'>
+                      <td className='border px-3 py-2 text-center font-medium'>
+                        {platformLabel(platform)}
+                      </td>
+                      <td className='border px-3 py-2 text-center'>
+                        {currentPrice}
+                      </td>
+                      <td className='border px-3 py-2 text-center'>
+                        <input
+                          type='number'
+                          min='1'
+                          step='1'
+                          value={currentDraft}
+                          onChange={event =>
+                            onChangeDraftPrice(platform, event.target.value)
+                          }
+                          className='w-full max-w-[220px] rounded border border-gray-300 px-2 py-1 text-center'
+                          placeholder={copy.basePrices.columns.newPrice}
+                        />
+                      </td>
+                      <td className='border px-3 py-2 text-center'>
+                        <button
+                          type='button'
+                          onClick={() => onUpdatePrice(platform)}
+                          disabled={Boolean(updatingByPlatform[platform])}
+                          className='rounded border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-60'
+                        >
+                          {updatingByPlatform[platform]
+                            ? copy.common.loading
+                            : copy.basePrices.update}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {error && <div className='mt-3 text-sm text-red-600'>{error}</div>}

@@ -45,7 +45,7 @@ const SegmentPriceFactorForm: React.FC<SegmentPriceFactorFormProps> = ({
           {copy.platformLabel}
         </label>
         <select
-          className='w-full rounded border px-3 py-2'
+          className='min-h-11 w-full min-w-0 rounded border px-3 py-2 text-base sm:min-h-0 sm:text-sm'
           value={platform}
           onChange={event => onPlatformChange(event.target.value)}
         >
@@ -63,7 +63,7 @@ const SegmentPriceFactorForm: React.FC<SegmentPriceFactorFormProps> = ({
           {copy.level3Label}
         </label>
         <select
-          className='w-full rounded border px-3 py-2'
+          className='min-h-11 w-full min-w-0 rounded border px-3 py-2 text-base sm:min-h-0 sm:text-sm'
           value={level3}
           onChange={event => onLevel3Change(event.target.value)}
         >
@@ -94,18 +94,18 @@ const SegmentPriceFactorForm: React.FC<SegmentPriceFactorFormProps> = ({
           min='0'
           value={priceFactor}
           onChange={event => onPriceFactorChange(event.target.value)}
-          className='w-full rounded border px-3 py-2'
+          className='min-h-11 w-full min-w-0 rounded border px-3 py-2 text-base sm:min-h-0 sm:text-sm'
           placeholder={copy.priceFactorPlaceholder}
         />
       </div>
     </div>
 
-    <div className='mt-4 flex items-center gap-3'>
+    <div className='mt-4 flex flex-wrap items-center gap-3'>
       <button
         type='button'
         onClick={onSubmit}
         disabled={submitting}
-        className='rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-70'
+        className='min-h-11 sm:min-h-0 rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-70'
       >
         {submitting ? copy.common.loading : copy.createButton}
       </button>
@@ -113,7 +113,7 @@ const SegmentPriceFactorForm: React.FC<SegmentPriceFactorFormProps> = ({
         type='button'
         onClick={onRefresh}
         disabled={loadingOptions || loadingFactors}
-        className='rounded bg-gray-100 px-3 py-2 text-gray-800 disabled:opacity-70'
+        className='min-h-11 sm:min-h-0 rounded bg-gray-100 px-3 py-2 text-gray-800 disabled:opacity-70'
       >
         {copy.refreshButton}
       </button>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { CalendarClock, Eye } from 'lucide-react';
 import { AdminGetCampaignResponse } from '../../../types/admin';
+import MobileExpandableFields from '../../../components/admin/MobileExpandableFields';
 import { CampaignActionType } from '../constants';
 import { AdminCampaignManagementCopy } from '../translations';
 import {
@@ -17,6 +18,8 @@ import TruncatedTableCell from './TruncatedTableCell';
 interface CampaignRowProps {
   rowNumber: number;
   campaign: AdminGetCampaignResponse;
+  expanded: boolean;
+  onToggleExpanded: () => void;
   copy: AdminCampaignManagementCopy;
   isActionSubmitting: boolean;
   formatDateTime: (value?: string | null) => string;
@@ -33,6 +36,8 @@ interface CampaignRowProps {
 const CampaignRow: React.FC<CampaignRowProps> = ({
   rowNumber,
   campaign,
+  expanded,
+  onToggleExpanded,
   copy,
   isActionSubmitting,
   formatDateTime,
@@ -57,7 +62,85 @@ const CampaignRow: React.FC<CampaignRowProps> = ({
   );
 
   return (
-    <tr className='odd:bg-white even:bg-gray-50'>
+    <tr className='block min-w-0 rounded border p-3 odd:bg-white even:bg-gray-50 lg:table-row lg:rounded-none lg:border-0 lg:p-0 [&>td]:hidden lg:[&>td]:table-cell'>
+      <td className='!block min-w-0 space-y-2 break-words lg:!hidden'>
+        <h2 className='font-semibold'>
+          {campaign.title} <bdi>#{campaign.id}</bdi>
+        </h2>
+        <CampaignStatusBadge label={resolveStatusLabel(campaign.status)} />
+        <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1'>
+          <dt>{copy.table.headers.customerFullName}</dt>
+          <dd>{campaign.customer_full_name || copy.common.notAvailable}</dd>
+          <dt>{copy.table.headers.platform}</dt>
+          <dd>{campaign.platform || copy.common.notAvailable}</dd>
+          <dt>{copy.table.headers.scheduleAt}</dt>
+          <dd>
+            {formatDateTime(campaign.scheduleat) || copy.common.notAvailable}
+          </dd>
+        </dl>
+        <MobileExpandableFields
+          id={`campaign-fields-${campaign.uuid}`}
+          expanded={expanded}
+          onToggle={onToggleExpanded}
+          showMoreLabel={copy.common.showMore}
+          showLessLabel={copy.common.showLess}
+        >
+          <dl className='grid min-w-0 grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-2 break-words [&_dd]:min-w-0 [&_dd]:break-words'>
+            <dt>{copy.table.headers.row}</dt>
+            <dd>{rowNumber}</dd>
+            <dt>{copy.table.headers.content}</dt>
+            <dd>{campaign.content || copy.common.notAvailable}</dd>
+            <dt>{copy.table.headers.adLink}</dt>
+            <dd>{campaign.adlink || copy.common.notAvailable}</dd>
+            <dt>{copy.table.headers.numAudience}</dt>
+            <dd>
+              {formatCount(campaign.num_audience) || copy.common.notAvailable}
+            </dd>
+            <dt>{copy.table.headers.costPerMessage}</dt>
+            <dd>
+              {formatCostPerMessage(campaign.budget, campaign.num_audience) ||
+                copy.common.notAvailable}
+            </dd>
+            <dt>{copy.table.headers.level3s}</dt>
+            <dd>{level3sText || copy.common.notAvailable}</dd>
+            <dt>{copy.table.headers.tags}</dt>
+            <dd>{tagsText || copy.common.notAvailable}</dd>
+            <dt>{copy.table.headers.updatedAt}</dt>
+            <dd>
+              {formatDateTime(campaign.updated_at) || copy.common.notAvailable}
+            </dd>
+            <dt>{copy.table.headers.lineNumber}</dt>
+            <dd>{lineNumberText || copy.common.notAvailable}</dd>
+            <dt>{copy.table.headers.comment}</dt>
+            <dd>{campaign.comment || copy.common.notAvailable}</dd>
+            <dt>{copy.table.headers.agencyName}</dt>
+            <dd>{campaign.agency_full_name || copy.common.notAvailable}</dd>
+          </dl>
+        </MobileExpandableFields>
+        <CampaignActionButtons
+          campaign={campaign}
+          submitting={isActionSubmitting}
+          copy={copy}
+          onSelectAction={onSelectAction}
+        />
+        <div className='flex flex-wrap gap-2'>
+          <button
+            type='button'
+            className='min-h-11 rounded border px-3 py-2'
+            onClick={() => onOpenDetails(campaign)}
+          >
+            {detailsLabel}
+          </button>
+          <button
+            type='button'
+            className='min-h-11 rounded border px-3 py-2 disabled:opacity-50'
+            disabled={!reschedulable}
+            onClick={() => onOpenReschedule(campaign)}
+          >
+            {rescheduleLabel}
+          </button>
+        </div>
+      </td>
       <td className={`border px-2 py-2 align-top ${columnAlignClass}`}>
         {rowNumber}
       </td>

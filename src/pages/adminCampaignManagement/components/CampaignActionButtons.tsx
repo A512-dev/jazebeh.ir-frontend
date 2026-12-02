@@ -24,10 +24,10 @@ const CampaignActionButtons: React.FC<CampaignActionButtonsProps> = ({
   const canCancel = canCancelCampaign(campaign.status, campaign.scheduleat);
 
   return (
-    <div className='flex gap-2'>
+    <div className='flex flex-wrap gap-2 lg:flex-nowrap'>
       <button
         type='button'
-        className='rounded bg-green-600 px-3 py-1 text-white disabled:opacity-60'
+        className='min-h-11 rounded bg-green-600 px-3 py-1 text-white disabled:opacity-60 lg:min-h-0'
         onClick={() => onSelectAction(campaign, 'approve')}
         disabled={submitting || !canApproveOrReject}
       >
@@ -35,7 +35,7 @@ const CampaignActionButtons: React.FC<CampaignActionButtonsProps> = ({
       </button>
       <button
         type='button'
-        className='rounded bg-red-600 px-3 py-1 text-white disabled:opacity-60'
+        className='min-h-11 rounded bg-red-600 px-3 py-1 text-white disabled:opacity-60 lg:min-h-0'
         onClick={() => onSelectAction(campaign, 'reject')}
         disabled={submitting || !canApproveOrReject}
       >
@@ -43,7 +43,7 @@ const CampaignActionButtons: React.FC<CampaignActionButtonsProps> = ({
       </button>
       <button
         type='button'
-        className='rounded bg-amber-600 px-3 py-1 text-white disabled:opacity-60'
+        className='min-h-11 rounded bg-amber-600 px-3 py-1 text-white disabled:opacity-60 lg:min-h-0'
         onClick={() => onSelectAction(campaign, 'cancel')}
         disabled={submitting || !canCancel}
       >

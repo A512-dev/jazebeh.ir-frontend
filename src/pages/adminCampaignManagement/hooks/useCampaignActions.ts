@@ -86,7 +86,7 @@ export const useCampaignActions = ({
     (campaign: AdminGetCampaignResponse, nextAction: CampaignActionType) => {
       setActionCampaign(campaign);
       setActionType(nextAction);
-      setActionComment(nextAction === 'approve' ? 'Approved' : '');
+      setActionComment('');
       setActionError(null);
     },
     []
@@ -101,7 +101,7 @@ export const useCampaignActions = ({
   }, []);
 
   const submitAction = useCallback(async () => {
-    if (!actionCampaign || !actionType || actionSubmitting) return;
+    if (!actionCampaign || !actionType || actionSubmittingRef.current) return;
 
     const campaignId =
       typeof actionCampaign.id === 'number' && actionCampaign.id > 0
@@ -122,6 +122,7 @@ export const useCampaignActions = ({
       return;
     }
 
+    actionSubmittingRef.current = true;
     setActionSubmitting(true);
     setActionError(null);
 
@@ -176,12 +177,12 @@ export const useCampaignActions = ({
       setActionError(message);
       showError(message);
     } finally {
+      actionSubmittingRef.current = false;
       setActionSubmitting(false);
     }
   }, [
     actionCampaign,
     actionComment,
-    actionSubmitting,
     actionType,
     closeActionModal,
     copy.errors,
