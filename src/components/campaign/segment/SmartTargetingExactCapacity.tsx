@@ -63,6 +63,7 @@ interface ExactCapacityCopy {
   exactUsableCapacity: string;
   audiences: string;
   selectTags: string;
+  scoreClassesRequired: string;
   completeCampaignDataFirst: string;
   campaignWillBeCreated: string;
   campaignCreationFailed: string;
@@ -125,7 +126,6 @@ interface CalculationBaseline {
 
 type CalculationUpdateSource = 'lookup' | 'poll' | 'start' | 'stale';
 
-const SCORE_CLASSES: AudienceGrade[] = ['A', 'B', 'C'];
 const NON_RETRYABLE_POLL_ERRORS = new Set([
   'UNAUTHORIZED',
   'FORBIDDEN',
@@ -217,7 +217,9 @@ const SmartTargetingExactCapacity: React.FC<
     normalizeOrderedTagIds(selectedTagIds).join(',')
   );
   const selectedScoreClassKeyRef = useRef(
-    getEffectiveScoreClassKey(selectedScoreClasses)
+    normalizeSmartTargetingScoreClasses(selectedScoreClasses).length
+      ? getEffectiveScoreClassKey(selectedScoreClasses)
+      : ''
   );
   const selectionIsDirtyRef = useRef(selectionIsDirty);
   const scoreClassesAreDirtyRef = useRef(scoreClassesAreDirty);
@@ -236,7 +238,10 @@ const SmartTargetingExactCapacity: React.FC<
     [selectedTagIds]
   );
   const selectedScoreClassKey = useMemo(
-    () => getEffectiveScoreClassKey(selectedScoreClasses),
+    () =>
+      normalizeSmartTargetingScoreClasses(selectedScoreClasses).length
+        ? getEffectiveScoreClassKey(selectedScoreClasses)
+        : '',
     [selectedScoreClasses]
   );
   const normalizedScoreClasses = useMemo(
@@ -718,6 +723,12 @@ const SmartTargetingExactCapacity: React.FC<
       setRequestError(copy.selectTags);
       return;
     }
+    if (
+      normalizeSmartTargetingScoreClasses(selectedScoreClasses).length === 0
+    ) {
+      setRequestError(copy.scoreClassesRequired);
+      return;
+    }
     if (selectionOrderIsPendingRef.current) {
       setRequestError(copy.selectionChangedDuringRequest);
       return;
@@ -863,10 +874,7 @@ const SmartTargetingExactCapacity: React.FC<
       const response = await apiService.startSmartTargetingCapacityCalculation(
         uuid,
         {
-          score_classes:
-            requestScoreClasses.length > 0
-              ? requestScoreClasses
-              : SCORE_CLASSES,
+          score_classes: requestScoreClasses,
         },
         controller.signal
       );
@@ -988,6 +996,7 @@ const SmartTargetingExactCapacity: React.FC<
   const calculateDisabled =
     (!campaignUuid?.trim() && (!canCreateCampaign || !ensureCampaignCreated)) ||
     selectedTagIds.length === 0 ||
+    normalizedScoreClasses.length === 0 ||
     selectionOrderIsPending ||
     isLoadingCurrent ||
     isCalculationPending;
@@ -1029,6 +1038,8 @@ const SmartTargetingExactCapacity: React.FC<
               setRequestError(null);
             }}
             copy={copy}
+            required
+            requiredMessage={copy.scoreClassesRequired}
           />
         </div>
       ) : null}
@@ -1081,6 +1092,8 @@ const SmartTargetingExactCapacity: React.FC<
       >
         {selectedTagIds.length === 0 ? (
           <p className='text-sm text-red-600'>{copy.selectTags}</p>
+        ) : normalizedScoreClasses.length === 0 ? (
+          <p className='text-sm text-red-600'>{copy.scoreClassesRequired}</p>
         ) : !campaignUuid?.trim() && !canCreateCampaign ? (
           <p className='text-sm text-amber-700'>
             {copy.completeCampaignDataFirst}

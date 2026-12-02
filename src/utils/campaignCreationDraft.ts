@@ -108,7 +108,7 @@ export const createCampaignCreationDraft = (overrides?: {
       selectedTagIds: [],
       smartTargetingSelectedRawCapacity: 0,
       smartTargetingSelectionDirty: false,
-      smartTargetingScoreClasses: [],
+      smartTargetingScoreClasses: ['A', 'B', 'C'],
       smartTargetingScoreClassesDirty: false,
       smartTargetingTestSamplingInputsDirty: false,
       smartTargetingCapacityCalculation: null,
@@ -231,12 +231,15 @@ export const normalizeCampaignResponseToDraft = (
       smartTargetingSelectedRawCapacity: selectedRawCapacity,
       smartTargetingSelectionDirty:
         options?.smartTargetingSelectionDirty === true,
-      smartTargetingScoreClasses: normalizeAudienceGrades(
-        campaign.selected_score_classes ??
-          (audienceTargetingMethod === 'smart_targeting'
-            ? campaign.audience_grades
-            : undefined)
-      ),
+      smartTargetingScoreClasses: (() => {
+        const grades = normalizeAudienceGrades(
+          campaign.selected_score_classes ??
+            (audienceTargetingMethod === 'smart_targeting'
+              ? campaign.audience_grades
+              : undefined)
+        );
+        return grades.length ? grades : ['A', 'B', 'C'];
+      })(),
       smartTargetingScoreClassesDirty: false,
       smartTargetingTestSamplingInputsDirty: false,
       smartTargetingCapacityCalculation: null,

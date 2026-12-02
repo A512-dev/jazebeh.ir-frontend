@@ -934,7 +934,7 @@ const LevelStep: React.FC<{
             selectedTagIds: [],
             smartTargetingSelectedRawCapacity: 0,
             smartTargetingSelectionDirty: false,
-            smartTargetingScoreClasses: [],
+            smartTargetingScoreClasses: ['A', 'B', 'C'],
             smartTargetingScoreClassesDirty: false,
             smartTargetingTestSamplingInputsDirty: false,
             smartTargetingCapacityCalculation: null,
@@ -1198,6 +1198,9 @@ const LevelStep: React.FC<{
   const handleSmartTargetingScoreClassesChange = useCallback(
     (scoreClasses: AudienceGrade[], source: 'local' | 'server') => {
       const current = campaignDataRef.current.segment;
+      if (source === 'server' && scoreClasses.length === 0) {
+        scoreClasses = ['A', 'B', 'C'];
+      }
       const nextDirty = source === 'local';
       if (
         current.smartTargetingScoreClassesDirty === nextDirty &&
@@ -1218,8 +1221,11 @@ const LevelStep: React.FC<{
   useSmartTargetingTestSamplingSync({
     campaignData,
     accessToken,
-    enabled: isSmartTargetingTest && canUseCampaignSmartTargetingApis &&
-      campaignData.segment.smartTargetingAutoSelectionState == null && !autoSelecting,
+    enabled:
+      isSmartTargetingTest &&
+      canUseCampaignSmartTargetingApis &&
+      campaignData.segment.smartTargetingAutoSelectionState == null &&
+      !autoSelecting,
     updateLevel,
     showError: reportSamplingError,
   });
@@ -1502,7 +1508,7 @@ const LevelStep: React.FC<{
         selectedTagIds: [],
         smartTargetingSelectedRawCapacity: 0,
         smartTargetingSelectionDirty: false,
-        smartTargetingScoreClasses: [],
+        smartTargetingScoreClasses: ['A', 'B', 'C'],
         smartTargetingScoreClassesDirty: false,
         smartTargetingTestSamplingInputsDirty: false,
         smartTargetingCapacityCalculation: null,
@@ -1554,7 +1560,7 @@ const LevelStep: React.FC<{
       selectedTagIds: [],
       smartTargetingSelectedRawCapacity: 0,
       smartTargetingSelectionDirty: false,
-      smartTargetingScoreClasses: [],
+      smartTargetingScoreClasses: ['A', 'B', 'C'],
       smartTargetingScoreClassesDirty: false,
       smartTargetingTestSamplingInputsDirty: false,
       smartTargetingCapacityCalculation: null,

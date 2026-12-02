@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from '@jest/globals';
 import {
+  createCampaignCreationDraft,
   normalizeCampaignResponseToDraft,
   prepareCampaignCreationDraft,
 } from './campaignCreationDraft';
@@ -41,6 +42,20 @@ const response: GetCampaignResponse = {
 describe('campaign creation draft normalization', () => {
   beforeEach(() => {
     localStorage.clear();
+  });
+
+  it('defaults score classes to all while preserving saved subsets', () => {
+    expect(
+      createCampaignCreationDraft().segment.smartTargetingScoreClasses
+    ).toEqual(['A', 'B', 'C']);
+    expect(
+      normalizeCampaignResponseToDraft({ ...response, audience_grades: [] })
+        .segment.smartTargetingScoreClasses
+    ).toEqual(['A', 'B', 'C']);
+    expect(
+      normalizeCampaignResponseToDraft(response).segment
+        .smartTargetingScoreClasses
+    ).toEqual(['A', 'B']);
   });
 
   it('maps every campaign creation field without inventing a short domain', () => {

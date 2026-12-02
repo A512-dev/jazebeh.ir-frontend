@@ -217,6 +217,7 @@ const campaignLevelEn = {
       exactUsableCapacity: 'Exact Usable Capacity',
       audiences: 'audiences',
       selectTags: 'Select at least one tag before calculating exact capacity.',
+      scoreClassesRequired: 'Select at least one audience score class.',
       completeCampaignDataFirst:
         'Complete the required Campaign data before calculating exact capacity.',
       campaignWillBeCreated:
@@ -579,6 +580,7 @@ const campaignLevelFa = {
       exactUsableCapacity: 'ظرفیت دقیق قابل استفاده',
       audiences: 'مخاطب',
       selectTags: 'برای محاسبه ظرفیت دقیق، ابتدا حداقل یک برچسب انتخاب کنید.',
+      scoreClassesRequired: 'حداقل یک کلاس نمره مخاطب انتخاب کنید.',
       completeCampaignDataFirst:
         'پیش از محاسبه ظرفیت دقیق، اطلاعات الزامی ارسال را تکمیل کنید.',
       campaignWillBeCreated:
