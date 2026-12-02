@@ -89,6 +89,7 @@ export interface WalletTranslations {
   payByDeposit: string;
   depositTitle: string;
   depositAmountLabel: string;
+  depositTransferTotal: string;
   depositUploadLabel: string;
   depositSelectFile: string;
   depositSubmit: string;
@@ -177,6 +178,7 @@ export const walletTranslations: Record<'en' | 'fa', WalletTranslations> = {
     payByDeposit: 'Pay via Deposit Receipt',
     depositTitle: 'Pay With Deposit Receipt',
     depositAmountLabel: 'Amount (Toman)',
+    depositTransferTotal: 'Total to transfer:',
     depositUploadLabel: 'Receipt file (JPG, PNG, PDF)',
     depositSelectFile: 'Choose file',
     depositSubmit: 'Submit',
@@ -358,6 +360,7 @@ export const walletTranslations: Record<'en' | 'fa', WalletTranslations> = {
     payByDeposit: 'پرداخت از طریق فیش واریزی',
     depositTitle: 'پرداخت از طریق فیش واریزی',
     depositAmountLabel: 'مبلغ (تومان)',
+    depositTransferTotal: 'مبلغ قابل واریز:',
     depositUploadLabel: 'فایل رسید (JPG, PNG, PDF)',
     depositSelectFile: 'بارگذاری فیش واریز',
     depositSubmit: 'ثبت',

@@ -40,6 +40,33 @@ describe('deposit charge limit', () => {
     ).toBe(true);
   });
 
+  it('shows the charge, tax and transfer total in English and Persian', () => {
+    const { rerender } = render(
+      <DepositReceiptSection
+        accessToken='token'
+        language='en'
+        currencyLabel='Toman'
+        amount={100_000_000}
+      />
+    );
+    expect(screen.getByText('Charge Amount: 100,000,000 Toman')).toBeTruthy();
+    expect(screen.getByText('Tax (10%): 10,000,000 Toman')).toBeTruthy();
+    expect(
+      screen.getByText('Total to transfer: 110,000,000 Toman')
+    ).toBeTruthy();
+    rerender(
+      <DepositReceiptSection
+        accessToken='token'
+        language='fa'
+        currencyLabel='تومان'
+        amount={100_000_000}
+      />
+    );
+    expect(screen.getByText('مبلغ شارژ: ۱۰۰٬۰۰۰٬۰۰۰ تومان')).toBeTruthy();
+    expect(screen.getByText('مالیات (۱۰٪): ۱۰٬۰۰۰٬۰۰۰ تومان')).toBeTruthy();
+    expect(screen.getByText('مبلغ قابل واریز: ۱۱۰٬۰۰۰٬۰۰۰ تومان')).toBeTruthy();
+  });
+
   it('accepts 2 billion and requests a numeric preview including tax', async () => {
     jest
       .spyOn(apiService, 'setAccessToken')

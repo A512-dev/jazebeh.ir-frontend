@@ -5,6 +5,7 @@
 - The charge field displays comma-separated digits while accepting English, Persian, and Arabic digits. Editing, pasting, clearing, and recommended amount selection update the formatted input.
 - Positive amounts up to the frontend maximum have an English or Persian description in Toman, using billion, million, thousand, and remaining Toman units as needed. For example, 1,250,000 is shown as “1 million 250 thousand Toman” or “۱ میلیون و ۲۵۰ هزار تومان”.
 - Recommended amounts include 200 million, 500 million, 1 billion, and 2 billion Toman after the existing 100 million option.
+- The deposit receipt dialog displays the charge amount, 10% tax, and total to transfer in English or Persian.
 - Formatting affects display only. Payment and deposit requests continue to use numeric amounts and the existing 10% tax calculation.
 
 ## Validation and translations

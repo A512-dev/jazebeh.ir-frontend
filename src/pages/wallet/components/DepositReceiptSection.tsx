@@ -218,12 +218,31 @@ const DepositReceiptSection: React.FC<DepositReceiptSectionProps> = ({
             {copy.depositTitle}
           </h3>
           <p className='text-xs text-gray-500'>{copy.depositSizeHint}</p>
-          <p className='text-sm text-gray-700'>
-            {copy.amountLabel}:{' '}
-            {amountValid
-              ? `${amount.toLocaleString()} ${currencyLabel}`
-              : copy.depositNeedAmount}
-          </p>
+          {amountValid && taxedAmount !== null ? (
+            <div className='space-y-1 text-sm text-gray-700'>
+              <p>
+                {copy.modalChargeAmount}{' '}
+                {amount.toLocaleString(language === 'fa' ? 'fa-IR' : 'en-US')}{' '}
+                {currencyLabel}
+              </p>
+              <p>
+                {copy.modalTax}{' '}
+                {(taxedAmount - amount).toLocaleString(
+                  language === 'fa' ? 'fa-IR' : 'en-US'
+                )}{' '}
+                {currencyLabel}
+              </p>
+              <p className='font-semibold text-gray-900'>
+                {copy.depositTransferTotal}{' '}
+                {taxedAmount.toLocaleString(
+                  language === 'fa' ? 'fa-IR' : 'en-US'
+                )}{' '}
+                {currencyLabel}
+              </p>
+            </div>
+          ) : (
+            <p className='text-sm text-gray-700'>{copy.depositNeedAmount}</p>
+          )}
         </div>
         <div className='flex items-center gap-3'>
           <Button
