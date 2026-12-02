@@ -58,9 +58,15 @@ import { useCampaignValidation } from '../../../hooks/useCampaignValidation';
 import {
   isSmartTargetingCapacityActive,
   isCurrentUsableSmartTargetingCapacity,
+  getEffectiveScoreClassKey,
 } from '../../../utils/smartTargetingCapacity';
-import { getSmartTargetingExactCapacityInputKey } from '../../../utils/smartTargetingExecutionCalculation';
+import {
+  getSmartTargetingExactCapacityInputKey,
+  getSmartTargetingCapacityContextKey,
+} from '../../../utils/smartTargetingExecutionCalculation';
 import { useSmartTargetingTestSamplingSync } from './useSmartTargetingTestSamplingSync';
+import { useRestoredCapacityMonitor } from './useRestoredCapacityMonitor';
+import { getErrorMessage } from '../../../utils/errorHandler';
 
 const isAudienceTargetingMethod = (
   value: unknown
@@ -90,7 +96,12 @@ interface PersistedCampaignContext {
 const LevelStep: React.FC<{
   capacityStartPending?: boolean;
   onCapacityStartPending?: (pending: boolean) => void;
-}> = ({ capacityStartPending = false, onCapacityStartPending }) => {
+  onAutoSelectingChange?: (pending: boolean) => void;
+}> = ({
+  capacityStartPending = false,
+  onCapacityStartPending,
+  onAutoSelectingChange,
+}) => {
   const { language } = useLanguage();
   const t =
     campaignLevelI18n[language as keyof typeof campaignLevelI18n] ||
@@ -104,13 +115,49 @@ const LevelStep: React.FC<{
     ensureCampaignCreated,
     isCampaignCreationPending,
   } = useCampaign();
+  const capacityInputKey = getSmartTargetingCapacityContextKey(campaignData);
+  const persistedCapacityInputsRef = useRef<{
+    uuid: string;
+    key: string;
+  } | null>(
+    (campaignData.segment.smartTargetingCapacitySavedInputs?.campaignUuid ===
+      campaignData.uuid &&
+      campaignData.segment.smartTargetingCapacitySavedInputs.contextKey ===
+        capacityInputKey) ||
+      campaignData.segment.smartTargetingExactCapacityInputKey ===
+        getSmartTargetingExactCapacityInputKey(campaignData)
+      ? { uuid: campaignData.uuid, key: capacityInputKey }
+      : null
+  );
+  const capacityInputsArePersisted =
+    persistedCapacityInputsRef.current?.uuid === campaignData.uuid &&
+    persistedCapacityInputsRef.current.key === capacityInputKey;
   const [autoSelecting, setAutoSelecting] = useState(false);
+  const handleAutoSelecting = useCallback(
+    (pending: boolean) => {
+      setAutoSelecting(pending);
+      onAutoSelectingChange?.(pending);
+    },
+    [onAutoSelectingChange]
+  );
   const selectionLocked =
+    campaignData.segment.smartTargetingAutoSelectionState != null ||
+    autoSelecting ||
     capacityStartPending ||
     isSmartTargetingCapacityActive(
       campaignData.segment.smartTargetingCapacityCalculation
     );
   const { accessToken, user } = useAuth();
+  const {
+    errorCode: capacityRecoveryError,
+    retry: retryCapacityLookup,
+    isChecking: capacityLookupPending,
+  } = useRestoredCapacityMonitor(
+    accessToken,
+    campaignData.uuid,
+    campaignData.segment,
+    updateLevel
+  );
   const { showError } = useToast();
   const { uploadMedia, isUploading } = useMediaUpload(accessToken);
   const showErrorRef = useRef(showError);
@@ -482,6 +529,18 @@ const LevelStep: React.FC<{
         console.warn('Failed to persist last initiated campaign', storageError);
       }
 
+      persistedCapacityInputsRef.current = normalized.uuid
+        ? {
+            uuid: normalized.uuid,
+            key: getSmartTargetingCapacityContextKey(normalized),
+          }
+        : null;
+      normalized.segment.smartTargetingCapacitySavedInputs = normalized.uuid
+        ? {
+            campaignUuid: normalized.uuid,
+            contextKey: getSmartTargetingCapacityContextKey(normalized),
+          }
+        : null;
       replaceCampaignData(normalized, 1);
       setPersistedCampaignContext(
         normalized.uuid
@@ -940,6 +999,14 @@ const LevelStep: React.FC<{
     );
   };
 
+  const handleAutoSelectionStateChange = useCallback(
+    (state: 'pending' | 'uncertain' | null, campaignUuid: string) => {
+      if (campaignDataRef.current.uuid === campaignUuid)
+        updateLevel({ smartTargetingAutoSelectionState: state }, campaignUuid);
+    },
+    [updateLevel]
+  );
+
   const handleSmartTargetingSelectionChange = (
     tagIds: number[],
     selectedRawCapacity: number,
@@ -1009,35 +1076,56 @@ const LevelStep: React.FC<{
     async (signal?: AbortSignal) => {
       const current = campaignDataRef.current;
       if (current.uuid.trim()) {
-        if (!canUseCampaignSmartTargetingApis) {
-          apiService.setAccessToken(accessToken || null);
-          const updatePayload = serializeCampaignPayload(current, {
+        apiService.setAccessToken(accessToken || null);
+        // The bundle/mode context only establishes which tag API to use. It
+        // does not establish that sender, budget or other inputs are saved.
+        const response = await apiService.updateCampaign(
+          current.uuid,
+          serializeCampaignPayload(current, {
             includeContent: false,
-            includeBudget: false,
+            includeBudget: true,
             finalize: false,
-          });
-          const response = await apiService.updateCampaign(
-            current.uuid,
-            updatePayload,
-            signal
-          );
-          if (!response.success) {
-            return {
-              success: false,
-              errorCode: response.error?.code || 'CAMPAIGN_UPDATE_FAILED',
-            };
-          }
-          setPersistedCampaignContext({
-            uuid: current.uuid.trim(),
-            bundleId: current.segment.bundleId ?? null,
-            audienceTargetingMethod: 'smart_targeting',
-          });
+          }),
+          signal
+        );
+        if (!response.success)
+          return {
+            success: false,
+            errorCode: response.error?.code || 'CAMPAIGN_UPDATE_FAILED',
+          };
+        if (
+          signal?.aborted ||
+          campaignDataRef.current.uuid !== current.uuid ||
+          getSmartTargetingCapacityContextKey(campaignDataRef.current) !==
+            getSmartTargetingCapacityContextKey(current)
+        ) {
+          return { success: false, errorCode: 'CAMPAIGN_INPUTS_CHANGED' };
         }
+        persistedCapacityInputsRef.current = {
+          uuid: current.uuid,
+          key: getSmartTargetingCapacityContextKey(current),
+        };
+        updateLevel(
+          {
+            smartTargetingCapacitySavedInputs: {
+              campaignUuid: current.uuid,
+              contextKey: getSmartTargetingCapacityContextKey(current),
+            },
+            smartTargetingSelectionDirty: false,
+            smartTargetingScoreClassesDirty: false,
+          },
+          current.uuid
+        );
+        setPersistedCampaignContext({
+          uuid: current.uuid,
+          bundleId: current.segment.bundleId ?? null,
+          audienceTargetingMethod: 'smart_targeting',
+        });
         return {
           success: true,
-          uuid: current.uuid.trim(),
+          uuid: current.uuid,
           created: false,
-          selectionPersisted: !canUseCampaignSmartTargetingApis,
+          selectionPersisted: true,
         };
       }
       if (!campaignValidation.isStepCompleted(1)) {
@@ -1045,7 +1133,9 @@ const LevelStep: React.FC<{
       }
 
       apiService.setAccessToken(accessToken || null);
-      const payload = serializeCampaignPayload(current);
+      const payload = serializeCampaignPayload(current, {
+        includeBudget: true,
+      });
       const response = await ensureCampaignCreated(() =>
         apiService.createCampaign(payload)
       );
@@ -1067,6 +1157,28 @@ const LevelStep: React.FC<{
         };
       }
 
+      if (
+        signal?.aborted ||
+        getSmartTargetingCapacityContextKey(campaignDataRef.current) !==
+          getSmartTargetingCapacityContextKey(current)
+      ) {
+        return { success: false, errorCode: 'CAMPAIGN_INPUTS_CHANGED' };
+      }
+      persistedCapacityInputsRef.current = {
+        uuid,
+        key: getSmartTargetingCapacityContextKey(current),
+      };
+      updateLevel(
+        {
+          smartTargetingCapacitySavedInputs: {
+            campaignUuid: uuid,
+            contextKey: getSmartTargetingCapacityContextKey(current),
+          },
+          smartTargetingSelectionDirty: false,
+          smartTargetingScoreClassesDirty: false,
+        },
+        uuid
+      );
       setPersistedCampaignContext({
         uuid,
         bundleId: current.segment.bundleId ?? null,
@@ -1080,12 +1192,7 @@ const LevelStep: React.FC<{
         selectionPersisted: true,
       };
     },
-    [
-      accessToken,
-      campaignValidation,
-      canUseCampaignSmartTargetingApis,
-      ensureCampaignCreated,
-    ]
+    [accessToken, campaignValidation, ensureCampaignCreated, updateLevel]
   );
 
   const handleSmartTargetingScoreClassesChange = useCallback(
@@ -1111,7 +1218,8 @@ const LevelStep: React.FC<{
   useSmartTargetingTestSamplingSync({
     campaignData,
     accessToken,
-    enabled: isSmartTargetingTest && canUseCampaignSmartTargetingApis,
+    enabled: isSmartTargetingTest && canUseCampaignSmartTargetingApis &&
+      campaignData.segment.smartTargetingAutoSelectionState == null && !autoSelecting,
     updateLevel,
     showError: reportSamplingError,
   });
@@ -1119,43 +1227,70 @@ const LevelStep: React.FC<{
   const handleSmartTargetingCalculationChange = useCallback(
     (
       calculation: SmartTargetingCapacityCalculationResponse | null,
-      source: 'lookup' | 'poll' | 'start' | 'stale'
+      source: 'lookup' | 'poll' | 'start' | 'stale',
+      resultInputKey?: string
     ) => {
-      const current = campaignDataRef.current.segment;
-      const calculationIsCurrent = isCurrentUsableSmartTargetingCapacity(
-        calculation,
-        current.selectedTagIds,
-        calculation?.selected_score_classes
-      );
+      const campaign = campaignDataRef.current;
+      const current = campaign.segment;
+      const currentKey = getSmartTargetingCapacityContextKey(campaign);
+      const inputsMatch =
+        resultInputKey === currentKey &&
+        persistedCapacityInputsRef.current?.uuid === campaign.uuid &&
+        persistedCapacityInputsRef.current.key === currentKey &&
+        (!calculation ||
+          getEffectiveScoreClassKey(calculation.selected_score_classes) ===
+            getEffectiveScoreClassKey(current.smartTargetingScoreClasses));
+      // A response for earlier inputs must never clear a newer invalidation.
+      // An active job still owns the lock until it reaches a terminal status.
+      const next =
+        calculation &&
+        !inputsMatch &&
+        !isSmartTargetingCapacityActive(calculation)
+          ? {
+              ...calculation,
+              status: 'recalculation_required',
+              is_current: false,
+              recalculation_required: true,
+            }
+          : calculation;
+      const calculationIsCurrent =
+        inputsMatch &&
+        isCurrentUsableSmartTargetingCapacity(
+          next,
+          current.selectedTagIds,
+          next?.selected_score_classes
+        );
       if (
         JSON.stringify(current.smartTargetingCapacityCalculation ?? null) ===
-          JSON.stringify(calculation) &&
+          JSON.stringify(next) &&
         (!calculationIsCurrent ||
           current.smartTargetingExactCapacityRequired !== true)
-      ) {
+      )
         return;
-      }
-      updateLevel({
-        smartTargetingCapacityCalculation: calculation,
-        ...(calculationIsCurrent
-          ? {
-              smartTargetingExactCapacityRequired: false,
-              smartTargetingExactCapacityForceFreshCalculation: false,
-              smartTargetingExactCapacityInvalidatedCalculationId: null,
-              smartTargetingExactCapacityFreshCalculationId: null,
-              smartTargetingExactCapacityInputKey:
-                getSmartTargetingExactCapacityInputKey({
-                  ...campaignDataRef.current,
-                  segment: {
-                    ...current,
-                    smartTargetingScoreClasses:
-                      calculation?.selected_score_classes ??
-                      current.smartTargetingScoreClasses,
-                  },
-                }),
-            }
-          : {}),
-      });
+      updateLevel(
+        {
+          smartTargetingCapacityCalculation: next,
+          ...(calculationIsCurrent
+            ? {
+                smartTargetingExactCapacityRequired: false,
+                smartTargetingExactCapacityForceFreshCalculation: false,
+                smartTargetingExactCapacityInvalidatedCalculationId: null,
+                smartTargetingExactCapacityFreshCalculationId: null,
+                smartTargetingExactCapacityInputKey:
+                  getSmartTargetingExactCapacityInputKey({
+                    ...campaign,
+                    segment: {
+                      ...current,
+                      smartTargetingScoreClasses:
+                        next?.selected_score_classes ??
+                        current.smartTargetingScoreClasses,
+                    },
+                  }),
+              }
+            : {}),
+        },
+        campaign.uuid
+      );
     },
     [updateLevel]
   );
@@ -1483,7 +1618,7 @@ const LevelStep: React.FC<{
   const level1Options = getLevel1Options(audienceSpec || null);
   const level2Options = getLevel2Options(audienceSpec || null, level1);
 
-  return (
+  const segmentFields = (
     <fieldset disabled={selectionLocked} className='min-w-0 space-y-8'>
       <div className='grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch'>
         {/* Bundle Info */}
@@ -1501,6 +1636,8 @@ const LevelStep: React.FC<{
             bundlePlaceholder={t.bundlePlaceholder}
             bundleSearchPlaceholder={t.bundleSearchPlaceholder}
             bundleSearchEmpty={t.bundleSearchEmpty}
+            selectedErrorLabel={t.bundleSelectionLoadError}
+            selectedRetryLabel={t.bundleSelectionRetry}
             phaseLabel={t.phase}
             phasePlaceholder={t.phasePlaceholder}
             phaseTestLabel={t.phaseTest}
@@ -1598,7 +1735,8 @@ const LevelStep: React.FC<{
         {isSmartTargetingMode ? (
           <div className='md:col-span-2'>
             <SmartTargetingTagsTable
-              onAutoSelecting={setAutoSelecting}
+              onAutoSelecting={handleAutoSelecting}
+              onAutoSelectionStateChange={handleAutoSelectionStateChange}
               bundleId={campaignData.segment.bundleId}
               campaignUuid={campaignData.uuid || undefined}
               selectedTagIds={campaignData.segment.selectedTagIds || []}
@@ -1643,6 +1781,8 @@ const LevelStep: React.FC<{
               />
             ) : null}
             <SmartTargetingExactCapacity
+              inputKey={capacityInputKey}
+              inputsArePersisted={capacityInputsArePersisted}
               onStartPendingChange={onCapacityStartPending}
               campaignUuid={campaignData.uuid || undefined}
               selectedTagIds={campaignData.segment.selectedTagIds || []}
@@ -1810,6 +1950,50 @@ const LevelStep: React.FC<{
         </div>
       </div>
     </fieldset>
+  );
+
+  return (
+    <>
+      {campaignData.segment.smartTargetingAutoSelectionState ===
+        'uncertain' && (
+        <div
+          role='alert'
+          className='mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700'
+        >
+          <p>{t.smartTargeting.autoSelectionUncertain}</p>
+          <Button variant='outline' className='mt-3' onClick={handleReset}>
+            {t.reset}
+          </Button>
+        </div>
+      )}
+      {capacityRecoveryError && (
+        <div
+          role='alert'
+          className='mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700'
+        >
+          <p>
+            {getErrorMessage(
+              capacityRecoveryError,
+              language,
+              t.smartTargeting.exactCapacity.fetchError
+            )}
+          </p>
+          <div className='mt-3 flex gap-3'>
+            <Button
+              variant='outline'
+              onClick={retryCapacityLookup}
+              disabled={capacityLookupPending}
+            >
+              {t.smartTargeting.retry}
+            </Button>
+            <Button variant='outline' onClick={handleReset}>
+              {t.reset}
+            </Button>
+          </div>
+        </div>
+      )}
+      {segmentFields}
+    </>
   );
 };
 
