@@ -3,6 +3,7 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react';
@@ -14,9 +15,13 @@ import {
   jest as jestGlobals,
 } from '@jest/globals';
 import { CampaignProvider, useCampaign } from './useCampaign';
+import { useCampaignValidation } from './useCampaignValidation';
 import { LEVEL_SELECTION_KEY } from '../types/segment';
 import { getSmartTargetingTestPreviewInputKey } from '../utils/smartTargetingTestPreview';
-import { getSmartTargetingExecutionCalculationInputKey } from '../utils/smartTargetingExecutionCalculation';
+import {
+  getSmartTargetingCapacityContextKey,
+  getSmartTargetingExecutionCalculationInputKey,
+} from '../utils/smartTargetingExecutionCalculation';
 
 const CampaignProbe = () => {
   const { campaignData, currentStep } = useCampaign();
@@ -265,6 +270,152 @@ const ExecutionReservationInvalidationProbe = () => {
 describe('CampaignProvider draft hydration', () => {
   beforeEach(() => {
     localStorage.clear();
+  });
+
+  it('uses wizard validation for progress before and after selecting the step-one SMS sender', () => {
+    const { result } = renderHook(
+      () => {
+        const campaign = useCampaign();
+        return {
+          ...campaign,
+          validation: useCampaignValidation(
+            campaign.campaignData,
+            campaign.currentStep
+          ),
+        };
+      },
+      {
+        wrapper: ({ children }) => (
+          <CampaignProvider>{children}</CampaignProvider>
+        ),
+      }
+    );
+    act(() => {
+      result.current.updateLevel({
+        campaignTitle: 'Campaign',
+        bundleId: 1,
+        platform: 'sms',
+        phase: 'execution',
+        audienceTargetingMethod: 'standard',
+        level1: 'Consumers',
+        level2s: ['Retail'],
+        level3s: ['Online'],
+        tags: ['buyer'],
+        audienceGrades: ['A'],
+        capacity: 600,
+      });
+      result.current.updateContent({ text: 'Hello', lineNumber: '' });
+    });
+    expect(result.current.validation.isStepCompleted(1)).toBe(false);
+    expect(result.current.validation.isStepCompleted(2)).toBe(true);
+    expect(result.current.getCampaignProgress().completedSteps).toBe(1);
+    act(() => result.current.updateContent({ lineNumber: '30001234' }));
+    expect(result.current.validation.isStepCompleted(1)).toBe(true);
+    expect(result.current.getCampaignProgress().completedSteps).toBe(2);
+  });
+
+  it('preserves saved capacity inputs through reload and invalidates them without dropping a running job', () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <CampaignProvider>{children}</CampaignProvider>
+    );
+    const first = renderHook(() => useCampaign(), { wrapper });
+    act(() => {
+      first.result.current.setCampaignUuid('uuid');
+      first.result.current.updateLevel({
+        audienceTargetingMethod: 'smart_targeting',
+        selectedTagIds: [1],
+        smartTargetingScoreClasses: ['A'],
+      });
+      first.result.current.updateContent({ lineNumber: '111' });
+    });
+    const saved = {
+      campaignUuid: 'uuid',
+      contextKey: getSmartTargetingCapacityContextKey(
+        first.result.current.campaignData
+      ),
+    };
+    const active = {
+      calculation_id: 42,
+      campaign_id: 7,
+      bundle_id: 3,
+      status: 'calculating',
+      is_current: true,
+      recalculation_required: false,
+      selected_score_classes: ['A'],
+      selected_tag_count: 1,
+      created_at: '2026-11-30T00:00:00Z',
+    } as any;
+    act(() =>
+      first.result.current.updateLevel({
+        smartTargetingCapacitySavedInputs: saved,
+        smartTargetingCapacityCalculation: active,
+      })
+    );
+    first.unmount();
+    const restored = renderHook(() => useCampaign(), { wrapper });
+    expect(
+      restored.result.current.campaignData.segment
+        .smartTargetingCapacitySavedInputs
+    ).toEqual(saved);
+    act(() => restored.result.current.updateBudget({ totalBudget: 200000 }));
+    expect(
+      restored.result.current.campaignData.segment
+        .smartTargetingCapacitySavedInputs
+    ).toBeNull();
+    expect(
+      restored.result.current.campaignData.segment
+        .smartTargetingCapacityCalculation?.status
+    ).toBe('calculating');
+    expect(
+      restored.result.current.campaignData.segment
+        .smartTargetingExactCapacityRequired
+    ).toBe(true);
+  });
+
+  it('restores an interrupted automatic selection as uncertain and clears it on reset', () => {
+    localStorage.setItem(
+      'campaign_creation_data',
+      JSON.stringify({
+        uuid: 'uuid',
+        segment: {
+          audienceTargetingMethod: 'smart_targeting',
+          smartTargetingAutoSelectionState: 'pending',
+        },
+      })
+    );
+    const { result } = renderHook(() => useCampaign(), {
+      wrapper: ({ children }) => (
+        <CampaignProvider>{children}</CampaignProvider>
+      ),
+    });
+    expect(
+      result.current.campaignData.segment.smartTargetingAutoSelectionState
+    ).toBe('uncertain');
+    act(() => result.current.resetCampaign());
+    expect(result.current.campaignData.uuid).toBe('');
+    expect(
+      result.current.campaignData.segment.smartTargetingAutoSelectionState
+    ).toBeNull();
+  });
+
+  it('ignores mutation recovery callbacks belonging to a reset campaign', () => {
+    const { result } = renderHook(() => useCampaign(), {
+      wrapper: ({ children }) => (
+        <CampaignProvider>{children}</CampaignProvider>
+      ),
+    });
+    act(() => result.current.setCampaignUuid('old-campaign'));
+    act(() => result.current.resetCampaign());
+    act(() =>
+      result.current.updateLevel(
+        { smartTargetingAutoSelectionState: 'uncertain' },
+        'old-campaign'
+      )
+    );
+    expect(result.current.campaignData.uuid).toBe('');
+    expect(
+      result.current.campaignData.segment.smartTargetingAutoSelectionState
+    ).toBeNull();
   });
 
   it('normalizes malformed and legacy localStorage fields safely', async () => {
