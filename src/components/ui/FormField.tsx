@@ -9,6 +9,7 @@ interface FormFieldProps extends FormFieldType {
   inputClassName?: string;
   disabled?: boolean;
   rows?: number;
+  selectablePlaceholder?: boolean;
   onBlur?: React.FocusEventHandler<
     HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
   >;
@@ -31,6 +32,7 @@ const FormField = forwardRef<HTMLTextAreaElement, FormFieldProps>(
       inputClassName = '',
       disabled = false,
       rows,
+      selectablePlaceholder = false,
       onBlur,
     },
     ref
@@ -55,18 +57,35 @@ const FormField = forwardRef<HTMLTextAreaElement, FormFieldProps>(
       switch (type) {
         case 'textarea':
           return (
-            <textarea
-              id={id}
-              rows={rows ?? 4}
-              value={value || ''}
-              onChange={handleChange}
-              onBlur={onBlur}
-              placeholder={placeholder}
-              required={required}
-              disabled={disabled}
-              className={`w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 resize-none ${error ? 'border-red-300' : 'border-gray-300'} ${inputClassName}`}
-              ref={ref}
-            />
+            <div className='relative'>
+              <textarea
+                id={id}
+                rows={rows ?? 4}
+                value={value || ''}
+                onChange={handleChange}
+                onBlur={onBlur}
+                placeholder={placeholder}
+                required={required}
+                disabled={disabled}
+                className={`w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 resize-none ${selectablePlaceholder ? 'placeholder-transparent' : ''} ${error ? 'border-red-300' : 'border-gray-300'} ${inputClassName}`}
+                ref={ref}
+              />
+              {selectablePlaceholder && !value && placeholder && (
+                <div
+                  aria-hidden='true'
+                  className='absolute inset-0 overflow-auto whitespace-pre-wrap px-3 py-2 text-gray-400 cursor-text select-text'
+                  onClick={event => {
+                    if (window.getSelection()?.isCollapsed) {
+                      event.currentTarget.parentElement
+                        ?.querySelector('textarea')
+                        ?.focus();
+                    }
+                  }}
+                >
+                  {placeholder}
+                </div>
+              )}
+            </div>
           );
 
         case 'select':
