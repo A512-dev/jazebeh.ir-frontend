@@ -1,3 +1,8 @@
+import {
+  MIN_WALLET_CHARGE,
+  MAX_WALLET_CHARGE,
+  DEPOSIT_CHARGE_STEP,
+} from '../constants';
 import React, { useMemo, useRef, useState } from 'react';
 import Button from '../../../components/ui/Button';
 import { Download } from 'lucide-react';
@@ -23,16 +28,12 @@ interface DepositReceiptSectionProps {
 
 type FilePayload = UpdateDepositReceiptFileRequest & { file?: File };
 
-const MIN_DEPOSIT = 1_000_000;
-const MAX_DEPOSIT = 1_000_000_000;
-const DEPOSIT_STEP = 100_000;
-
 const isValidDepositAmount = (amount: number | ''): amount is number => {
   return (
     typeof amount === 'number' &&
-    amount >= MIN_DEPOSIT &&
-    amount <= MAX_DEPOSIT &&
-    amount % DEPOSIT_STEP === 0
+    amount >= MIN_WALLET_CHARGE &&
+    amount <= MAX_WALLET_CHARGE &&
+    amount % DEPOSIT_CHARGE_STEP === 0
   );
 };
 

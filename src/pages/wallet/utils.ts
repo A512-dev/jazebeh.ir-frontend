@@ -22,5 +22,45 @@ export const formatWalletDatetime = (iso: string, language: string) => {
 };
 
 export const recommendedAmounts = [
-  10_000_000, 15_000_000, 30_000_000, 50_000_000, 100_000_000,
+  10_000_000, 15_000_000, 30_000_000, 50_000_000, 100_000_000, 200_000_000,
+  500_000_000, 1_000_000_000, 2_000_000_000,
 ];
+
+export const normalizeAmountDigits = (value: string): string =>
+  value
+    .replace(/[۰-۹٠-٩]/g, digit => {
+      const code = digit.charCodeAt(0);
+      return String(code - (code >= 0x06f0 ? 0x06f0 : 0x0660));
+    })
+    .replace(/[^0-9]/g, '');
+
+export const formatChargeDescription = (
+  amount: number,
+  language: string
+): string => {
+  const isPersian = language.toLowerCase() === 'fa';
+  const units = isPersian
+    ? ([
+        [1_000_000_000, 'میلیارد'],
+        [1_000_000, 'میلیون'],
+        [1_000, 'هزار'],
+        [1, ''],
+      ] as const)
+    : ([
+        [1_000_000_000, 'billion'],
+        [1_000_000, 'million'],
+        [1_000, 'thousand'],
+        [1, ''],
+      ] as const);
+  let remaining = amount;
+  const parts: string[] = [];
+  for (const [size, label] of units) {
+    const count = Math.floor(remaining / size);
+    remaining %= size;
+    if (count)
+      parts.push(
+        `${count.toLocaleString(isPersian ? 'fa-IR' : 'en-US')}${label ? ` ${label}` : ''}`
+      );
+  }
+  return `${parts.join(isPersian ? ' و ' : ' ')} ${isPersian ? 'تومان' : 'Toman'}`;
+};
