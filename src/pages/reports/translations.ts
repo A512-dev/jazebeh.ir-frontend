@@ -1,5 +1,6 @@
 export interface ReportsTranslations {
   title: string;
+  recoveryNotSaved: string;
   campaignFilterPlaceholder: string;
   filterByBundle: string;
   filterByCampaign: string;
@@ -147,6 +148,8 @@ export interface ReportsTranslations {
   };
   clone: {
     button: string;
+    retryDraft: string;
+    draftSaveFailed: string;
     confirm: string;
     success: string;
     error: string;
@@ -157,6 +160,8 @@ export interface ReportsTranslations {
   };
   resume: {
     button: string;
+    retryDraft: string;
+    draftSaveFailed: string;
     confirm: string;
     success: string;
     error: string;
@@ -261,6 +266,8 @@ export interface ReportsTranslations {
 export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
   en: {
     title: 'Reports',
+    recoveryNotSaved:
+      'Recovery could not be saved in this tab. Keep this page open to retry.',
     campaignFilterPlaceholder: 'Enter campaign title',
     filterByBundle: 'Bundle Title',
     filterByCampaign: 'Campaign Title',
@@ -429,6 +436,9 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
     },
     clone: {
       button: 'Clone',
+      retryDraft: 'Retry opening cloned campaign',
+      draftSaveFailed:
+        'The campaign was cloned, but its draft could not be saved. Retry opening it without cloning again.',
       confirm: 'Cloning will replace your current in-progress draft. Continue?',
       success: 'Campaign cloned. Loading draft...',
       error: 'Failed to clone campaign.',
@@ -440,6 +450,9 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
     },
     resume: {
       button: 'Resume',
+      retryDraft: 'Retry opening campaign',
+      draftSaveFailed:
+        'The campaign is ready, but its draft could not be saved. Retry opening it without creating another campaign.',
       confirm: 'Resume this campaign? It will replace the current draft.',
       success: 'Campaign loaded. Redirecting to editor...',
       error: 'Failed to resume campaign.',
@@ -545,6 +558,8 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
     },
   },
   fa: {
+    recoveryNotSaved:
+      'بازیابی در این زبانه ذخیره نشد. برای تلاش مجدد این صفحه را باز نگه دارید.',
     title: 'گزارش و تحلیل',
     campaignFilterPlaceholder: 'عنوان ارسال را وارد کنید',
     filterByBundle: 'عنوان کمپین',
@@ -707,6 +722,9 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
     },
     clone: {
       button: 'کپی',
+      retryDraft: 'تلاش مجدد برای باز کردن ارسال کپی‌شده',
+      draftSaveFailed:
+        'ارسال کپی شد، اما ذخیره پیش‌نویس ناموفق بود. بدون کپی مجدد، باز کردن را دوباره امتحان کنید.',
       confirm: 'با کپی، پیش‌نویس فعلی شما جایگزین می‌شود. ادامه می‌دهید؟',
       success: 'ارسال کپی شد. در حال بارگذاری پیش‌نویس...',
       error: 'کپی ارسال ناموفق بود.',
@@ -718,6 +736,9 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
     },
     resume: {
       button: 'ادامه',
+      retryDraft: 'تلاش مجدد برای باز کردن ارسال',
+      draftSaveFailed:
+        'ارسال آماده است، اما ذخیره پیش‌نویس ناموفق بود. بدون ایجاد ارسال جدید، باز کردن را دوباره امتحان کنید.',
       confirm: 'این ارسال جایگزین پیش‌نویس فعلی می‌شود. ادامه می‌دهید؟',
       success: 'ارسال بارگذاری شد. در حال هدایت به ویرایش...',
       error: 'ادامه ارسال ناموفق بود.',
