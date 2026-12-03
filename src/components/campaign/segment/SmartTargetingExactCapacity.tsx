@@ -66,7 +66,6 @@ interface ExactCapacityCopy {
   completeCampaignDataFirst: string;
   campaignWillBeCreated: string;
   campaignCreationFailed: string;
-  serverRequiresCalculation: string;
   calculationInProgress: string;
   recalculationMessage: string;
   calculationFailed: string;
@@ -77,7 +76,6 @@ interface ExactCapacityCopy {
   invalidResponse: string;
   pollingRetry: string;
   pollingStopped: string;
-  selectionChangedDuringRequest: string;
   unknownStatus: string;
 }
 
@@ -92,7 +90,6 @@ interface SmartTargetingExactCapacityProps {
   selectedScoreClasses: AudienceGrade[];
   scoreClassesAreDirty: boolean;
   initialCalculation?: SmartTargetingCapacityCalculationResponse | null;
-  calculationRequiredByServer?: boolean;
   canCreateCampaign?: boolean;
   preserveSelectionOrder?: boolean;
   selectionOrderIsPending?: boolean;
@@ -152,7 +149,6 @@ const SmartTargetingExactCapacity: React.FC<
   selectedScoreClasses,
   scoreClassesAreDirty,
   initialCalculation,
-  calculationRequiredByServer = false,
   canCreateCampaign = false,
   preserveSelectionOrder = false,
   selectionOrderIsPending = false,
@@ -172,6 +168,8 @@ const SmartTargetingExactCapacity: React.FC<
       normalizeSmartTargetingCapacityCalculation(initialCalculation)
     );
   const [isLoadingCurrent, setIsLoadingCurrent] = useState(false);
+  const [checkedCampaignUuid, setCheckedCampaignUuid] = useState('');
+  const [lookupRetryVersion, setLookupRetryVersion] = useState(0);
   const [isStarting, setIsStarting] = useState(false);
   const [awaitingStatus, setAwaitingStatus] = useState(false);
   useEffect(() => {
@@ -327,6 +325,7 @@ const SmartTargetingExactCapacity: React.FC<
     );
     if (isExpectedCreationTransition) {
       campaignCreationRequestedRef.current = false;
+      setCheckedCampaignUuid(uuid);
       setIsLoadingCurrent(false);
       return;
     }
@@ -341,6 +340,7 @@ const SmartTargetingExactCapacity: React.FC<
     setAwaitingStatus(false);
     setRequestError(null);
     setLoadError(null);
+    setCheckedCampaignUuid('');
 
     const normalizedInitial =
       normalizeSmartTargetingCapacityCalculation(initialCalculation);
@@ -377,6 +377,7 @@ const SmartTargetingExactCapacity: React.FC<
           if (EMPTY_CALCULATION_CODES.has(response.error?.code || '')) {
             baselineRef.current = null;
             commitCalculation(null);
+            setCheckedCampaignUuid(uuid);
             return;
           }
           setLoadError(
@@ -392,6 +393,14 @@ const SmartTargetingExactCapacity: React.FC<
           setLoadError(copy.invalidResponse);
           return;
         }
+        setCheckedCampaignUuid(uuid);
+        // A terminal result for earlier inputs must not overwrite the current
+        // draft, but an active job must still lock the current campaign.
+        if (
+          inputKey !== inputKeyRef.current &&
+          !isSmartTargetingCapacityActive(normalized)
+        )
+          return;
 
         const hasUnsavedTargetingChanges =
           selectionIsDirtyRef.current || scoreClassesAreDirtyRef.current;
@@ -427,6 +436,14 @@ const SmartTargetingExactCapacity: React.FC<
         }
         commitCalculation(normalized, 'lookup');
       })
+      .catch(() => {
+        if (
+          !controller.signal.aborted &&
+          contextSequenceRef.current === sequence
+        ) {
+          setLoadError(copy.fetchError);
+        }
+      })
       .finally(() => {
         if (currentLookupAbortRef.current === controller) {
           currentLookupAbortRef.current = null;
@@ -439,7 +456,7 @@ const SmartTargetingExactCapacity: React.FC<
     return () => controller.abort();
     // The current calculation is loaded immediately when the Campaign changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [campaignUuid]);
+  }, [campaignUuid, lookupRetryVersion]);
 
   useEffect(() => {
     // The provider clears/replaces capacity on eligibility and budget edits.
@@ -573,6 +590,7 @@ const SmartTargetingExactCapacity: React.FC<
     let stopped = false;
     let timerId: number | undefined;
     let retryCount = 0;
+    let refreshController: AbortController | null = null;
 
     const schedule = (delay = SMART_TARGETING_CAPACITY_POLL_INTERVAL_MS) => {
       if (stopped) return;
@@ -587,6 +605,7 @@ const SmartTargetingExactCapacity: React.FC<
       }
 
       const controller = new AbortController();
+      refreshController = controller;
       currentLookupAbortRef.current = controller;
       const response = await apiService
         .getCurrentSmartTargetingCapacityCalculation(uuid, controller.signal)
@@ -594,6 +613,7 @@ const SmartTargetingExactCapacity: React.FC<
       if (currentLookupAbortRef.current === controller) {
         currentLookupAbortRef.current = null;
       }
+      if (refreshController === controller) refreshController = null;
       if (stopped || contextSequenceRef.current !== contextSequence) {
         return;
       }
@@ -608,6 +628,8 @@ const SmartTargetingExactCapacity: React.FC<
           retryCount = 0;
           baselineRef.current = null;
           commitCalculation(null);
+          setCheckedCampaignUuid(uuid);
+          setLoadError(null);
           setRequestError(null);
           schedule();
           return;
@@ -647,6 +669,8 @@ const SmartTargetingExactCapacity: React.FC<
       }
 
       retryCount = 0;
+      setCheckedCampaignUuid(uuid);
+      setLoadError(null);
       setRequestError(null);
       if (
         (selectionIsDirtyRef.current || scoreClassesAreDirtyRef.current) &&
@@ -685,8 +709,10 @@ const SmartTargetingExactCapacity: React.FC<
     return () => {
       stopped = true;
       if (timerId !== undefined) window.clearTimeout(timerId);
-      if (currentLookupAbortRef.current) {
-        currentLookupAbortRef.current.abort();
+      if (refreshController) {
+        refreshController.abort();
+      }
+      if (currentLookupAbortRef.current === refreshController) {
         currentLookupAbortRef.current = null;
       }
     };
@@ -719,7 +745,6 @@ const SmartTargetingExactCapacity: React.FC<
       return;
     }
     if (selectionOrderIsPendingRef.current) {
-      setRequestError(copy.selectionChangedDuringRequest);
       return;
     }
     let uuid = campaignUuid?.trim() || '';
@@ -729,6 +754,8 @@ const SmartTargetingExactCapacity: React.FC<
     }
     if (
       startInFlightRef.current ||
+      isLoadingCurrent ||
+      (Boolean(uuid) && checkedCampaignUuid !== uuid) ||
       isSmartTargetingCapacityActive(calculation)
     ) {
       return;
@@ -778,7 +805,6 @@ const SmartTargetingExactCapacity: React.FC<
           return;
         }
         if (inputKey !== inputKeyRef.current) {
-          setRequestError(copy.selectionChangedDuringRequest);
           return;
         }
         startedInputKeyRef.current = inputKey;
@@ -796,7 +822,6 @@ const SmartTargetingExactCapacity: React.FC<
           selectedTagOrderKeyRef.current !== requestTagOrderKey) ||
         selectedScoreClassKeyRef.current !== requestScoreClassKey
       ) {
-        setRequestError(copy.selectionChangedDuringRequest);
         return;
       }
 
@@ -834,7 +859,6 @@ const SmartTargetingExactCapacity: React.FC<
             selectedTagOrderKeyRef.current !== requestTagOrderKey) ||
           selectedScoreClassKeyRef.current !== requestScoreClassKey
         ) {
-          setRequestError(copy.selectionChangedDuringRequest);
           return;
         }
 
@@ -884,7 +908,6 @@ const SmartTargetingExactCapacity: React.FC<
           selectedTagOrderKeyRef.current !== requestTagOrderKey) ||
         selectedScoreClassKeyRef.current !== requestScoreClassKey
       ) {
-        setRequestError(copy.selectionChangedDuringRequest);
         return;
       }
       if (!response.success || !response.data) {
@@ -990,6 +1013,8 @@ const SmartTargetingExactCapacity: React.FC<
     selectedTagIds.length === 0 ||
     selectionOrderIsPending ||
     isLoadingCurrent ||
+    (Boolean(campaignUuid?.trim()) &&
+      checkedCampaignUuid !== campaignUuid?.trim()) ||
     isCalculationPending;
 
   const statusLabel = isStale
@@ -1095,12 +1120,6 @@ const SmartTargetingExactCapacity: React.FC<
         ) : null}
       </div>
 
-      {calculationRequiredByServer && !isActive ? (
-        <p className='mt-3 text-sm font-medium text-red-700' role='alert'>
-          {copy.serverRequiresCalculation}
-        </p>
-      ) : null}
-
       {isStale ? (
         <div
           className='mt-4 flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800'
@@ -1202,6 +1221,20 @@ const SmartTargetingExactCapacity: React.FC<
           {requestError || loadError}
         </p>
       ) : null}
+      {loadError &&
+        campaignUuid?.trim() &&
+        checkedCampaignUuid !== campaignUuid.trim() && (
+          <button
+            type='button'
+            className='mt-2 text-sm text-primary-700 underline'
+            disabled={isLoadingCurrent}
+            onClick={() => setLookupRetryVersion(value => value + 1)}
+          >
+            {language === 'fa'
+              ? 'تلاش دوباره برای بررسی وضعیت'
+              : 'Retry status lookup'}
+          </button>
+        )}
     </section>
   );
 };

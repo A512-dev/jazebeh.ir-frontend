@@ -6,6 +6,7 @@ import type { MockedFunction } from 'jest-mock';
 import SegmentStep from './SegmentStep';
 import { useCampaign } from '../../../hooks/useCampaign';
 import * as monitor from './useRestoredCapacityMonitor';
+import * as audienceSpecHook from './useAudienceSpec';
 
 jestGlobals.mock('../../../hooks/useCampaign');
 jestGlobals.mock('../../../hooks/useAuth', () => ({
@@ -24,7 +25,11 @@ jestGlobals.mock('../../../hooks/useCampaignValidation', () => ({
   useCampaignValidation: () => ({ isStepCompleted: () => true }),
 }));
 jestGlobals.mock('./useAudienceSpec', () => ({
-  useAudienceSpec: () => ({ spec: null, loading: false, error: null }),
+  useAudienceSpec: require('@jest/globals').jest.fn(() => ({
+    spec: null,
+    loading: false,
+    error: null,
+  })),
 }));
 jestGlobals.mock('../content/useLineNumbers', () => ({
   useLineNumbers: () => ({
@@ -46,8 +51,18 @@ jestGlobals.mock('../content/LineNumberCard', () => () => (
     <option>Line</option>
   </select>
 ));
-jestGlobals.mock('./SmartTargetingTagsTable', () => () => (
-  <input aria-label='Tag search' />
+jestGlobals.mock('./SmartTargetingTagsTable', () => (props: any) => (
+  <>
+    <input aria-label='Tag search' />
+    <button
+      onClick={() => {
+        props.onSelectionChange([1, 2], 1000, 'local');
+        props.onSelectionOrderSyncChange(false);
+      }}
+    >
+      Finish tag ordering
+    </button>
+  </>
 ));
 jestGlobals.mock('./SmartTargetingExactCapacity', () => () => (
   <button>Calculate capacity</button>
@@ -59,6 +74,9 @@ jestGlobals.mock('./SmartTargetingTestSamplingConfiguration', () => () => (
 const mockUseCampaign = useCampaign as MockedFunction<typeof useCampaign>;
 
 const setCampaignStatus = (status: string | null) => {
+  jestGlobals
+    .mocked(audienceSpecHook.useAudienceSpec)
+    .mockReturnValue({ spec: null, loading: false, error: null } as any);
   mockUseCampaign.mockReturnValue({
     campaignData: {
       uuid: '',
@@ -85,6 +103,53 @@ const setCampaignStatus = (status: string | null) => {
 };
 
 describe('SegmentStep capacity lock', () => {
+  it('persists a level switch and clears the previous level three selection', () => {
+    setCampaignStatus(null);
+    const campaign = mockUseCampaign();
+    Object.assign(campaign.campaignData.segment, {
+      audienceTargetingMethod: 'standard',
+      level1: 'People',
+      level2s: ['First'],
+      level3s: ['Old'],
+    });
+    const spec = {
+      People: {
+        First: { items: { Old: {}, Other: {} } },
+        Second: { items: { New: {}, Another: {} } },
+      },
+    };
+    const spy = audienceSpecHook.useAudienceSpec as MockedFunction<
+      typeof audienceSpecHook.useAudienceSpec
+    >;
+    spy.mockReturnValue({ spec, loading: false, error: null } as any);
+    try {
+      render(<SegmentStep />);
+      jestGlobals.mocked(campaign.updateLevel).mockClear();
+      fireEvent.click(screen.getByRole('radio', { name: 'Second' }));
+      expect(campaign.updateLevel).toHaveBeenLastCalledWith(
+        expect.objectContaining({ level2s: ['Second'], level3s: [] })
+      );
+    } finally {
+      spy.mockReturnValue({ spec: null, loading: false, error: null } as any);
+    }
+  });
+  it('clears order pending when synchronization finishes alongside a selection update', () => {
+    setCampaignStatus(null);
+    const campaign = mockUseCampaign();
+    campaign.campaignData.segment.smartTargetingSelectionOrderPending = false;
+    render(<SegmentStep />);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Finish tag ordering' })
+    );
+
+    expect(campaign.updateLevel).toHaveBeenCalledWith(
+      expect.objectContaining({ smartTargetingSelectionOrderPending: true })
+    );
+    expect(campaign.updateLevel).toHaveBeenLastCalledWith({
+      smartTargetingSelectionOrderPending: false,
+    });
+  });
   it('offers recovery controls outside the locked form after a permanent monitor failure', () => {
     const retry = jestGlobals.fn();
     const recovery = jestGlobals
@@ -95,7 +160,11 @@ describe('SegmentStep capacity lock', () => {
       const campaign = mockUseCampaign();
       campaign.campaignData.uuid = 'uuid';
       campaign.campaignData.segment.audienceTargetingMethod = 'standard';
-      render(<SegmentStep />);
+      const onError = jestGlobals.fn();
+      const { unmount } = render(
+        <SegmentStep onCapacityRecoveryErrorChange={onError} />
+      );
+      expect(onError).toHaveBeenCalledWith('FORBIDDEN');
       expect(screen.getByLabelText('Bundle').matches(':disabled')).toBe(true);
       expect(screen.getByRole('alert')).toBeTruthy();
       const retryButton = screen.getByRole('button', { name: 'Retry' });
@@ -107,6 +176,8 @@ describe('SegmentStep capacity lock', () => {
         .find(button => !button.matches(':disabled'))!;
       fireEvent.click(resetButton);
       expect(campaign.resetCampaign).toHaveBeenCalledTimes(1);
+      unmount();
+      expect(onError).toHaveBeenLastCalledWith(null);
     } finally {
       recovery.mockRestore();
     }

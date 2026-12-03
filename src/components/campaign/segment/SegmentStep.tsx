@@ -18,17 +18,9 @@ import {
   getLevel2Options,
   getLevel3Options,
   getItemTags,
-  getLevel2Metadata,
   getAudienceSpecItem,
   calculateAudienceGradeCapacity,
 } from './utils';
-import {
-  LevelSelectionState,
-  saveLevelSelection,
-  loadLevelSelection,
-  createEmptyLevelSelection,
-  clearLevelSelection,
-} from '../../../types/segment';
 import {
   AudienceGrade,
   AudienceTargetingMethod,
@@ -51,6 +43,7 @@ import SmartTargetingExactCapacity from './SmartTargetingExactCapacity';
 import SmartTargetingTestSamplingConfiguration from './SmartTargetingTestSamplingConfiguration';
 import {
   normalizeCampaignResponseToDraft,
+  prepareCampaignCreationDraft,
   type SmartTargetingDraftSelection,
 } from '../../../utils/campaignCreationDraft';
 import { serializeCampaignPayload } from '../../../utils/campaignUtils';
@@ -97,10 +90,12 @@ const LevelStep: React.FC<{
   capacityStartPending?: boolean;
   onCapacityStartPending?: (pending: boolean) => void;
   onAutoSelectingChange?: (pending: boolean) => void;
+  onCapacityRecoveryErrorChange?: (error: string | null) => void;
 }> = ({
   capacityStartPending = false,
   onCapacityStartPending,
   onAutoSelectingChange,
+  onCapacityRecoveryErrorChange,
 }) => {
   const { language } = useLanguage();
   const t =
@@ -157,6 +152,13 @@ const LevelStep: React.FC<{
     campaignData.uuid,
     campaignData.segment,
     updateLevel
+  );
+  useEffect(() => {
+    onCapacityRecoveryErrorChange?.(capacityRecoveryError);
+  }, [capacityRecoveryError, onCapacityRecoveryErrorChange]);
+  useEffect(
+    () => () => onCapacityRecoveryErrorChange?.(null),
+    [onCapacityRecoveryErrorChange]
   );
   const { showError } = useToast();
   const { uploadMedia, isUploading } = useMediaUpload(accessToken);
@@ -217,6 +219,10 @@ const LevelStep: React.FC<{
   const [level3s, setLevel3s] = useState<string[]>(
     campaignData.segment.level3s || []
   );
+  const level2sRef = useRef(level2s);
+  const level3sRef = useRef(level3s);
+  level2sRef.current = level2s;
+  level3sRef.current = level3s;
   // Job fields are hidden in this form. Use the legacy placeholder when the
   // selected bundle does not provide either value, including for agencies.
   const jobCategory = campaignData.segment.jobCategory?.trim() || '-';
@@ -269,8 +275,6 @@ const LevelStep: React.FC<{
       (campaignData.segment.bundleId ?? null) &&
     persistedCampaignContext.audienceTargetingMethod === 'smart_targeting';
 
-  // Track if initialization has already happened
-  const initializedRef = useRef(false);
   const lastInitiatedFetchedRef = useRef(false);
   const lastInitiatedInFlightRef = useRef(false);
   const excelUploadSequenceRef = useRef(0);
@@ -358,18 +362,7 @@ const LevelStep: React.FC<{
         const parsed = JSON.parse(stored);
         if (hasDraftData(parsed)) return true;
       }
-      const savedSelection = loadLevelSelection();
-      if (!savedSelection) return false;
-      return (
-        !!savedSelection.campaignTitle ||
-        savedSelection.level1s.length > 0 ||
-        savedSelection.level2s.length > 0 ||
-        savedSelection.level3s.length > 0 ||
-        savedSelection.selectedTagIds.length > 0 ||
-        isTargetAudienceExcelFileModeByValue(
-          savedSelection.targetAudienceExcelFileUuid
-        )
-      );
+      return false;
     } catch {
       return false;
     }
@@ -504,30 +497,7 @@ const LevelStep: React.FC<{
       // Avoid overriding if user created a draft while normalization/persist work is happening.
       if (hasLocalDraftCampaign()) return;
 
-      try {
-        localStorage.setItem('campaign_creation_step', '1');
-        saveLevelSelection({
-          campaignTitle: normalized.segment.campaignTitle || '',
-          level1s: normalized.segment.level1 ? [normalized.segment.level1] : [],
-          level2s: normalized.segment.level2s || [],
-          level3s: normalized.segment.level3s || [],
-          targetAudienceExcelFileUuid:
-            normalized.segment.targetAudienceExcelFileUuid ?? null,
-          audienceTargetingMethod:
-            normalized.segment.audienceTargetingMethod ?? 'standard',
-          selectedTagIds: normalized.segment.selectedTagIds ?? [],
-          smartTargetingSelectedRawCapacity:
-            normalized.segment.smartTargetingSelectedRawCapacity ?? 0,
-          smartTargetingScoreClasses:
-            normalized.segment.smartTargetingScoreClasses ?? [],
-          metadata: {},
-          tags: normalized.segment.tags || [],
-          count: normalized.segment.capacity || 0,
-          lastUpdated: new Date().toISOString(),
-        });
-      } catch (storageError) {
-        console.warn('Failed to persist last initiated campaign', storageError);
-      }
+      prepareCampaignCreationDraft(normalized);
 
       persistedCapacityInputsRef.current = normalized.uuid
         ? {
@@ -625,68 +595,6 @@ const LevelStep: React.FC<{
     };
   }, [accessToken, platform]);
 
-  // Initialize from localStorage when spec is loaded (only once)
-  // Loads from dedicated level selection storage, with fallback to campaignData
-  useEffect(() => {
-    if (!audienceSpec || initializedRef.current) return;
-    const hasLocalDraft = hasLocalDraftCampaign();
-    if (!hasLocalDraft) {
-      initializedRef.current = true;
-      return;
-    }
-
-    // Try to load from dedicated level selection storage first
-    const savedSelection = loadLevelSelection();
-
-    if (savedSelection) {
-      // Always restore campaignTitle if it exists
-      if (!campaignTitle && savedSelection.campaignTitle) {
-        setCampaignTitle(savedSelection.campaignTitle);
-        updateLevel({ campaignTitle: savedSelection.campaignTitle });
-      }
-
-      // Restore level selections if they exist
-      if (
-        !level1 &&
-        level3s.length === 0 &&
-        savedSelection.level1s.length > 0 &&
-        savedSelection.level3s.length > 0
-      ) {
-        setLevel1(savedSelection.level1s[0]);
-        setLevel2s(savedSelection.level2s);
-        setLevel3s(savedSelection.level3s);
-      }
-
-      // Restore target audience excel mode/upload state.
-      if (
-        audienceTargetingMethod !== 'smart_targeting' &&
-        campaignData.segment.targetAudienceExcelFileUuid == null &&
-        savedSelection.targetAudienceExcelFileUuid != null
-      ) {
-        const excelFileUuid = savedSelection.targetAudienceExcelFileUuid;
-        setTargetAudienceExcelFileName(
-          excelFileUuid ? t.segmentationByTargetAudienceExcelFileUploaded : null
-        );
-        updateLevel({
-          targetAudienceExcelFileUuid: excelFileUuid,
-        });
-      }
-    }
-
-    // Mark as initialized
-    initializedRef.current = true;
-  }, [
-    audienceTargetingMethod,
-    audienceSpec,
-    campaignData.segment.targetAudienceExcelFileUuid,
-    campaignTitle,
-    hasLocalDraftCampaign,
-    level1,
-    level3s.length,
-    t.segmentationByTargetAudienceExcelFileUploaded,
-    updateLevel,
-  ]);
-
   const ensureDefaultLevelSelection = useCallback(() => {
     const hasLocalDraft = hasLocalDraftCampaign();
     if (!hasLocalDraft) return;
@@ -730,6 +638,11 @@ const LevelStep: React.FC<{
     setLevel1(nextLevel1);
     setLevel2s(nextLevel2s);
     setLevel3s(nextLevel3s);
+    updateLevel({
+      level1: nextLevel1,
+      level2s: nextLevel2s,
+      level3s: nextLevel3s,
+    });
   }, [
     audienceSpec,
     hasLocalDraftCampaign,
@@ -737,6 +650,7 @@ const LevelStep: React.FC<{
     level1,
     level2s,
     level3s,
+    updateLevel,
   ]);
 
   useEffect(() => {
@@ -771,8 +685,8 @@ const LevelStep: React.FC<{
     t.segmentationByTargetAudienceExcelFileUploaded,
   ]);
 
-  // Auto-select single level3s and calculate capacity/tags when level2s or level3s change
-  // Stores to dedicated localStorage: level1s, level2s, level3s, metadata, tags, count
+  // Auto-select single level3s and calculate capacity/tags when level2s or
+  // level3s change. Results are persisted through campaign state only.
   useEffect(() => {
     if (isSmartTargetingMode) {
       setGradeCapacities({ A: 0, B: 0, C: 0 });
@@ -799,40 +713,29 @@ const LevelStep: React.FC<{
       !l3Array.every(l3 => level3s.includes(l3))
     ) {
       setLevel3s(l3Array);
+      updateLevel({ level3s: l3Array });
       return; // Exit early to prevent duplicate updates
     }
 
-    // Collect tags, metadata, and capacities from the audience spec API.
+    // Collect tags and grade capacities from the audience spec API.
     const nextGradeCapacities: Record<AudienceGrade, number> = {
       A: 0,
       B: 0,
       C: 0,
     };
     const tags = new Set<string>();
-    const metadata: Record<string, any> = {};
 
     level2s.forEach(l2 => {
-      const l2Meta = getLevel2Metadata(audienceSpec, level1, l2);
-      if (l2Meta) {
-        metadata[l2] = l2Meta;
-      }
-
       const l3Options = getLevel3Options(audienceSpec, level1, l2).map(
         opt => opt.value
       );
       const selectedForL3 = l3Array.filter(l3 => l3Options.includes(l3));
 
       selectedForL3.forEach(l3 => {
-        // Tags and metadata from audienceSpec
+        // Tags and capacities come from the audience spec API.
         const item = getAudienceSpecItem(audienceSpec, level1, l2, l3);
         const itemTags = getItemTags(audienceSpec, level1, l2, l3);
         itemTags.forEach(tag => tags.add(tag));
-        if (item) {
-          metadata[`${l2}.${l3}`] = {
-            tags: item.tags || [],
-            available_audience: item.available_audience || 0,
-          };
-        }
 
         // Grade capacities come from the statistics on the selected API item.
         if (item) {
@@ -853,35 +756,15 @@ const LevelStep: React.FC<{
       0
     );
 
-    // Create level selection state
-    const selectionState: LevelSelectionState = {
-      campaignTitle: campaignTitle,
-      level1s: [level1],
-      level2s: level2s,
-      level3s: l3Array,
-      targetAudienceExcelFileUuid:
-        campaignData.segment.targetAudienceExcelFileUuid ?? null,
-      audienceTargetingMethod,
-      selectedTagIds: campaignData.segment.selectedTagIds ?? [],
-      smartTargetingSelectedRawCapacity:
-        campaignData.segment.smartTargetingSelectedRawCapacity ?? 0,
-      smartTargetingScoreClasses:
-        campaignData.segment.smartTargetingScoreClasses ?? [],
-      metadata: metadata,
-      tags: Array.from(tags),
-      count: selectedGradeCapacity,
-      lastUpdated: new Date().toISOString(),
-    };
-
-    // Save to dedicated level selection storage
-    saveLevelSelection(selectionState);
-
     // Block when selected API items have no capacity or capacity is below 500.
     const capacityTooLow =
       !isTargetAudienceExcelFileMode &&
       l3Array.length > 0 &&
       selectedGradeCapacity < 500;
 
+    // Targeting changes are persisted through campaign state only. Tags,
+    // capacities and the Excel upload identifier are recomputed from the
+    // audience specification rather than stored separately.
     updateLevel({
       level1: level1,
       level2s: level2s,
@@ -900,12 +783,7 @@ const LevelStep: React.FC<{
     level2s,
     level3s,
     platform,
-    audienceTargetingMethod,
-    campaignData.segment.selectedTagIds,
-    campaignData.segment.smartTargetingSelectedRawCapacity,
-    campaignData.segment.smartTargetingScoreClasses,
     campaignData.segment.targetAudienceExcelFileUuid,
-    campaignTitle,
     jobCategory,
     job,
     audienceGrades,
@@ -961,42 +839,9 @@ const LevelStep: React.FC<{
     }
   };
 
-  const persistTargetingSelection = (
-    method: AudienceTargetingMethod,
-    selectedTagIds = campaignData.segment.selectedTagIds ?? [],
-    selectedRawCapacity = campaignData.segment
-      .smartTargetingSelectedRawCapacity ?? 0,
-    targetAudienceExcelFileUuid = campaignData.segment
-      .targetAudienceExcelFileUuid ?? null,
-    title = campaignTitle
-  ) => {
-    const savedSelection = loadLevelSelection() ?? createEmptyLevelSelection();
-    saveLevelSelection({
-      ...savedSelection,
-      campaignTitle: title,
-      targetAudienceExcelFileUuid,
-      audienceTargetingMethod: method,
-      selectedTagIds,
-      smartTargetingSelectedRawCapacity: selectedRawCapacity,
-      smartTargetingScoreClasses:
-        campaignData.segment.smartTargetingScoreClasses ?? [],
-      count:
-        method === 'smart_targeting'
-          ? selectedRawCapacity
-          : (campaignData.segment.capacity ?? savedSelection.count),
-    });
-  };
-
   const handleCampaignTitleChange = (value: string) => {
     setCampaignTitle(value);
     updateLevel({ campaignTitle: value });
-    persistTargetingSelection(
-      audienceTargetingMethod,
-      undefined,
-      undefined,
-      undefined,
-      value
-    );
   };
 
   const handleAutoSelectionStateChange = useCallback(
@@ -1026,7 +871,6 @@ const LevelStep: React.FC<{
         tagIds.length > 0 &&
         selectedRawCapacity < 500,
     });
-    persistTargetingSelection('smart_targeting', tagIds, selectedRawCapacity);
   };
 
   const handleCapacitySelectionPersisted = useCallback(
@@ -1065,8 +909,9 @@ const LevelStep: React.FC<{
 
   const handleSmartTargetingSelectionOrderSyncChange = useCallback(
     (pending: boolean) => {
-      const current = campaignDataRef.current.segment;
-      if (current.smartTargetingSelectionOrderPending === pending) return;
+      // A selection update may be queued in the same render. The ref can
+      // still contain the old value, so always enqueue the synchronization
+      // result after that update.
       updateLevel({ smartTargetingSelectionOrderPending: pending });
     },
     [updateLevel]
@@ -1310,7 +1155,6 @@ const LevelStep: React.FC<{
         audienceTargetingMethod: 'standard',
         smartTargetingSelectionOrderPending: false,
       });
-      persistTargetingSelection('standard');
       return;
     }
 
@@ -1321,7 +1165,6 @@ const LevelStep: React.FC<{
         capacity: undefined,
         capacityTooLow: false,
       });
-      persistTargetingSelection('smart_targeting');
 
       const current = campaignDataRef.current;
       const canRestorePersistedSelection =
@@ -1375,12 +1218,6 @@ const LevelStep: React.FC<{
       targetAudienceExcelFileUuid:
         campaignData.segment.targetAudienceExcelFileUuid ?? '',
     });
-    persistTargetingSelection(
-      'excel',
-      undefined,
-      undefined,
-      campaignData.segment.targetAudienceExcelFileUuid ?? ''
-    );
     ensureDefaultLevelSelection();
   };
 
@@ -1397,7 +1234,6 @@ const LevelStep: React.FC<{
         audienceTargetingMethod: 'excel',
         targetAudienceExcelFileUuid: '',
       });
-      persistTargetingSelection('excel', undefined, undefined, '');
     }
     setTargetAudienceExcelFileName(file.name);
     ensureDefaultLevelSelection();
@@ -1415,7 +1251,6 @@ const LevelStep: React.FC<{
         audienceTargetingMethod: 'excel',
         targetAudienceExcelFileUuid: '',
       });
-      persistTargetingSelection('excel', undefined, undefined, '');
       return;
     }
 
@@ -1423,7 +1258,6 @@ const LevelStep: React.FC<{
       audienceTargetingMethod: 'excel',
       targetAudienceExcelFileUuid: uuid,
     });
-    persistTargetingSelection('excel', undefined, undefined, uuid);
   };
 
   const handleTargetAudienceExcelFileClear = () => {
@@ -1433,19 +1267,12 @@ const LevelStep: React.FC<{
       audienceTargetingMethod: 'excel',
       targetAudienceExcelFileUuid: '',
     });
-    persistTargetingSelection('excel', undefined, undefined, '');
   };
 
   const handleLevel1Change = (value: string) => {
     setLevel1(value);
     setLevel2s([]);
     setLevel3s([]);
-
-    // Save empty state to level selection storage (preserve campaignTitle)
-    const emptySelection = createEmptyLevelSelection();
-    emptySelection.campaignTitle = campaignTitle;
-    emptySelection.level1s = [value];
-    saveLevelSelection(emptySelection);
 
     updateLevel({
       level1: value,
@@ -1458,29 +1285,38 @@ const LevelStep: React.FC<{
   };
 
   const handleLevel2Toggle = (l2: string) => {
-    setLevel2s(prev => {
-      if (prev.includes(l2)) {
-        // Remove level2 and all its associated level3s
-        const l3ToRemove = getLevel3Options(
-          audienceSpec || null,
-          level1,
-          l2
-        ).map(opt => opt.value);
-        setLevel3s(prevL3s => prevL3s.filter(l3 => !l3ToRemove.includes(l3)));
-        return prev.filter(item => item !== l2);
-      } else {
-        return [...prev, l2];
-      }
+    const removing = level2sRef.current.includes(l2);
+    const nextLevel2s = removing
+      ? level2sRef.current.filter(item => item !== l2)
+      : [...level2sRef.current, l2];
+    const removedLevel3s = removing
+      ? getLevel3Options(audienceSpec || null, level1, l2).map(opt => opt.value)
+      : [];
+    const nextLevel3s = level3sRef.current.filter(
+      item => !removedLevel3s.includes(item)
+    );
+    level2sRef.current = nextLevel2s;
+    level3sRef.current = nextLevel3s;
+    setLevel2s(nextLevel2s);
+    setLevel3s(nextLevel3s);
+    updateLevel({
+      level2s: nextLevel2s,
+      level3s: nextLevel3s,
+      ...(removing ? { tags: [], capacity: 0, capacityTooLow: false } : {}),
     });
   };
 
   const handleLevel3Toggle = (l3: string) => {
-    setLevel3s(prev => {
-      if (prev.includes(l3)) {
-        return prev.filter(item => item !== l3);
-      } else {
-        return [...prev, l3];
-      }
+    const nextLevel3s = level3sRef.current.includes(l3)
+      ? level3sRef.current.filter(item => item !== l3)
+      : [...level3sRef.current, l3];
+    level3sRef.current = nextLevel3s;
+    setLevel3s(nextLevel3s);
+    updateLevel({
+      level3s: nextLevel3s,
+      tags: [],
+      capacity: 0,
+      capacityTooLow: false,
     });
   };
 
@@ -1539,7 +1375,6 @@ const LevelStep: React.FC<{
     setGradeCapacities({ A: 0, B: 0, C: 0 });
     setAudienceGrades([]);
     setTargetAudienceExcelFileName(null);
-    clearLevelSelection();
     // Platform-specific settings selection from content step must be reset on platform switch.
     updateContent({
       lineNumber: '',
@@ -1613,7 +1448,6 @@ const LevelStep: React.FC<{
     setGradeCapacities({ A: 0, B: 0, C: 0 });
     setAudienceGrades([]);
     setTargetAudienceExcelFileName(null);
-    clearLevelSelection();
 
     resetCampaign();
   };
@@ -1803,10 +1637,6 @@ const LevelStep: React.FC<{
               }
               initialCalculation={
                 campaignData.segment.smartTargetingCapacityCalculation
-              }
-              calculationRequiredByServer={
-                campaignData.segment.smartTargetingExactCapacityRequired ===
-                true
               }
               canCreateCampaign={campaignValidation.isStepCompleted(1)}
               preserveSelectionOrder={isSmartTargetingTest}

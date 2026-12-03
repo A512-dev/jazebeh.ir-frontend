@@ -79,7 +79,7 @@ const BundleDetailPage: React.FC = () => {
     const jobCategory = isAgency ? getBundleJobCategory(bundleItem) : '';
     const job = isAgency ? getBundleJob(bundleItem) : '';
 
-    prepareCampaignCreationDraft(
+    const persisted = prepareCampaignCreationDraft(
       createCampaignCreationDraft({
         segment: {
           campaignTitle: '',
@@ -100,6 +100,16 @@ const BundleDetailPage: React.FC = () => {
         },
       })
     );
+
+    if (persisted === false) {
+      showError(
+        language === 'fa'
+          ? 'ذخیره پیش‌نویس کمپین ناموفق بود.'
+          : 'Failed to save the campaign draft.',
+        BUNDLE_TOAST_DURATION_MS
+      );
+      return;
+    }
 
     showInfo(
       copy.messages.creatingCampaignFromBundle,

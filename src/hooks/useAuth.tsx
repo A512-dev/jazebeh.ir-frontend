@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { apiService } from '../services/api';
 import { clearAllUserData, clearCampaignData } from '../utils/errorHandler';
+import { clearAllDraftRecoveries } from '../utils/campaignDraftRecovery';
 
 // Import campaign context to clear campaign data during logout
 let campaignContextClearFunction: (() => void) | null = null;
@@ -135,6 +136,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const logout = useCallback((redirectToLogin: boolean = false) => {
+    clearAllDraftRecoveries();
     // Clear campaign data first (this will clear localStorage items)
     clearCampaignData();
 

@@ -75,7 +75,6 @@ const LevelTwoCard: React.FC<LevelTwoCardProps> = ({
     selectedLevel2s.forEach(sel => {
       if (sel !== value) onToggleLevel2(sel);
     });
-    selectedLevel3s.forEach(onToggleLevel3);
     if (!selectedLevel2s.includes(value)) {
       onToggleLevel2(value);
     }
