@@ -4,6 +4,7 @@ import { useLanguage } from '../hooks/useLanguage';
 import { useAuth } from '../hooks/useAuth';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useCampaign } from '../hooks/useCampaign';
+import { hasStoredCampaignCreationDraft } from '../utils/campaignCreationDraft';
 import LanguageSwitcher from './LanguageSwitcher';
 import {
   LayoutDashboard,
@@ -79,22 +80,11 @@ const Sidebar: React.FC = () => {
   const navigateToPage = (path: string) => navigate(path);
 
   const handleTargetedSend = () => {
-    const existingData = localStorage.getItem('campaign_creation_data');
-    if (existingData) {
-      try {
-        const parsed = JSON.parse(existingData);
-        if (!parsed.segment && parsed.level) {
-          const { level, ...currentData } = parsed;
-          localStorage.setItem(
-            'campaign_creation_data',
-            JSON.stringify({ ...currentData, segment: level })
-          );
-        }
-        navigate('/campaign-creation');
-        return;
-      } catch {
-        // fallthrough
-      }
+    // A stored draft is the single source of truth. Navigate with it intact,
+    // and only reset when no persisted draft exists.
+    if (hasStoredCampaignCreationDraft()) {
+      navigate('/campaign-creation');
+      return;
     }
     resetCampaign();
     navigate('/campaign-creation');

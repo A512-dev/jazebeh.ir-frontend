@@ -36,8 +36,10 @@ jest.mock('../components/campaign/CampaignSegmentStep', () => ({
   __esModule: true,
   default: ({
     onAutoSelectingChange,
+    onCapacityRecoveryErrorChange,
   }: {
     onAutoSelectingChange: (pending: boolean) => void;
+    onCapacityRecoveryErrorChange: (error: string | null) => void;
   }) => (
     <>
       <button onClick={() => onAutoSelectingChange(true)}>
@@ -45,6 +47,12 @@ jest.mock('../components/campaign/CampaignSegmentStep', () => ({
       </button>
       <button onClick={() => onAutoSelectingChange(false)}>
         Complete automatic selection
+      </button>
+      <button onClick={() => onCapacityRecoveryErrorChange('FORBIDDEN')}>
+        Simulate monitor error
+      </button>
+      <button onClick={() => onCapacityRecoveryErrorChange(null)}>
+        Clear monitor error
       </button>
     </>
   ),
@@ -135,5 +143,88 @@ it('keeps a restored uncertain selection locked and returns to its reset control
       }) as HTMLButtonElement
     ).disabled
   ).toBe(true);
+  jest.restoreAllMocks();
+});
+
+it.each([2, 3])(
+  'keeps the capacity monitor mounted on restored step %s until the calculation finishes',
+  step => {
+    const campaign = {
+      currentStep: step,
+      campaignData: {
+        uuid: 'uuid',
+        segment: {
+          platform: 'sms',
+          audienceTargetingMethod: 'smart_targeting',
+          smartTargetingCapacityCalculation: { status: 'calculating' },
+        },
+        content: { lineNumber: '123', text: '' },
+        budget: {},
+        payment: {},
+      },
+      goToStep: jest.fn(),
+      updateLevel: jest.fn(),
+      updateBudget: jest.fn(),
+      resetCampaign: jest.fn(),
+    } as any;
+    (useCampaign as MockedFunction<typeof useCampaign>).mockReturnValue(
+      campaign
+    );
+    const { rerender } = render(<CampaignCreationPage />);
+
+    expect(screen.getByText('Start automatic selection')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain(
+      'Exact capacity is being calculated'
+    );
+    expect(
+      (screen.getByRole('button', { name: 'common.next' }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
+
+    campaign.campaignData.segment.smartTargetingCapacityCalculation = {
+      status: 'calculated',
+    };
+    rerender(<CampaignCreationPage />);
+    expect(screen.queryByText('Start automatic selection')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(
+      (screen.getByRole('button', { name: 'common.next' }) as HTMLButtonElement)
+        .disabled
+    ).toBe(false);
+  }
+);
+
+it('shows a restored monitor error on a later step and opens its recovery controls', () => {
+  jest.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+  const goToStep = jest.fn();
+  (useCampaign as MockedFunction<typeof useCampaign>).mockReturnValue({
+    currentStep: 3,
+    campaignData: {
+      uuid: 'uuid',
+      segment: {
+        platform: 'sms',
+        audienceTargetingMethod: 'standard',
+        smartTargetingCapacityCalculation: { status: 'calculating' },
+      },
+      content: { lineNumber: '123', text: '' },
+      budget: {},
+      payment: {},
+    },
+    goToStep,
+    updateLevel: jest.fn(),
+    updateBudget: jest.fn(),
+    resetCampaign: jest.fn(),
+  } as any);
+  render(<CampaignCreationPage />);
+  fireEvent.click(screen.getByText('Simulate monitor error'));
+  expect(screen.getByRole('alert')).toBeTruthy();
+  expect(screen.queryByRole('status')).toBeNull();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Go to Segment to resolve this issue' })
+  );
+  expect(goToStep).toHaveBeenCalledWith(1);
+  fireEvent.click(screen.getByText('Clear monitor error'));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByRole('status')).toBeTruthy();
   jest.restoreAllMocks();
 });

@@ -20,7 +20,12 @@ import {
 } from '../types/campaign';
 import type { ApiResponse } from '../services/api';
 import { registerCampaignClearFunction } from './useAuth';
-import { clearLevelSelection } from '../types/segment';
+import {
+  CAMPAIGN_CREATION_DATA_KEY,
+  CAMPAIGN_CREATION_STEP_KEY,
+  loadCampaignCreationDraft,
+  removeLegacyLevelSelection,
+} from '../utils/campaignCreationDraft';
 import { normalizeLinkPlaceholder } from '../utils/campaignUtils';
 import { useCampaignValidation } from './useCampaignValidation';
 import {
@@ -649,23 +654,27 @@ export const CampaignProvider: React.FC<CampaignProviderProps> = ({
   children,
 }) => {
   // Initialize state from localStorage or defaults
-  const [currentStep, setCurrentStep] = useState<number>(() => {
-    return normalizeStoredStep(localStorage.getItem('campaign_creation_step'));
-  });
-
-  const [campaignData, setCampaignData] = useState<CampaignData>(() => {
-    const savedData = localStorage.getItem('campaign_creation_data');
-    if (savedData) {
-      try {
-        const parsedData = JSON.parse(savedData);
-        return normalizeStoredCampaignData(parsedData);
-      } catch (error) {
-        console.warn('Failed to parse saved campaign data:', error);
-      }
+  const [initialDraft] = useState(() => {
+    const storedDraft = loadCampaignCreationDraft();
+    let step = 1;
+    try {
+      step = normalizeStoredStep(
+        localStorage.getItem(CAMPAIGN_CREATION_STEP_KEY)
+      );
+    } catch (error) {
+      console.warn('Failed to read campaign step:', error);
     }
-
-    return createDefaultCampaignData();
+    return {
+      data: storedDraft
+        ? normalizeStoredCampaignData(storedDraft)
+        : createDefaultCampaignData(),
+      step,
+    };
   });
+  const [currentStep, setCurrentStep] = useState<number>(initialDraft.step);
+  const [campaignData, setCampaignData] = useState<CampaignData>(
+    initialDraft.data
+  );
 
   const [error, setError] = useState<string | null>(null);
   const [isCampaignCreationPending, setIsCampaignCreationPending] =
@@ -687,10 +696,14 @@ export const CampaignProvider: React.FC<CampaignProviderProps> = ({
       skipNextCampaignPersistenceRef.current = false;
       return;
     }
-    localStorage.setItem(
-      'campaign_creation_data',
-      JSON.stringify(getStoredCampaignData(campaignData))
-    );
+    try {
+      localStorage.setItem(
+        CAMPAIGN_CREATION_DATA_KEY,
+        JSON.stringify(getStoredCampaignData(campaignData))
+      );
+    } catch (error) {
+      console.warn('Failed to persist campaign data:', error);
+    }
   }, [campaignData]);
 
   // Auto-save current step to localStorage whenever it changes
@@ -699,7 +712,11 @@ export const CampaignProvider: React.FC<CampaignProviderProps> = ({
       skipNextStepPersistenceRef.current = false;
       return;
     }
-    localStorage.setItem('campaign_creation_step', currentStep.toString());
+    try {
+      localStorage.setItem(CAMPAIGN_CREATION_STEP_KEY, currentStep.toString());
+    } catch (error) {
+      console.warn('Failed to persist campaign step:', error);
+    }
   }, [currentStep]);
 
   const nextStep = useCallback(() => {
@@ -730,6 +747,39 @@ export const CampaignProvider: React.FC<CampaignProviderProps> = ({
           prev.uuid !== expectedCampaignUuid
         )
           return prev;
+        // Order synchronization is UI bookkeeping, not a targeting edit.
+        // Evaluate against the queued state so a selection and its sync result
+        // dispatched in the same render are applied in the correct order.
+        if (
+          Object.keys(data).length === 1 &&
+          typeof data.smartTargetingSelectionOrderPending === 'boolean'
+        ) {
+          if (
+            prev.segment.smartTargetingSelectionOrderPending ===
+            data.smartTargetingSelectionOrderPending
+          )
+            return prev;
+          return {
+            ...prev,
+            segment: {
+              ...prev.segment,
+              smartTargetingSelectionOrderPending:
+                data.smartTargetingSelectionOrderPending,
+            },
+          };
+        }
+        // A restored Smart Targeting job is monitored in other modes only to
+        // release its lock; its status does not affect their budget or payment.
+        if (
+          prev.segment.audienceTargetingMethod !== 'smart_targeting' &&
+          Object.keys(data).length === 1 &&
+          Object.prototype.hasOwnProperty.call(
+            data,
+            'smartTargetingCapacityCalculation'
+          )
+        ) {
+          return { ...prev, segment: { ...prev.segment, ...data } };
+        }
         const derivedState = invalidateDerivedCampaignState(prev);
         const nextSegment: CampaignSegment = {
           ...prev.segment,
@@ -994,29 +1044,33 @@ export const CampaignProvider: React.FC<CampaignProviderProps> = ({
     setError(null);
 
     // Clear localStorage
-    localStorage.removeItem('campaign_creation_data');
-    localStorage.removeItem('campaign_creation_step');
-    clearLevelSelection(); // Clear dedicated level selection storage
+    localStorage.removeItem(CAMPAIGN_CREATION_DATA_KEY);
+    localStorage.removeItem(CAMPAIGN_CREATION_STEP_KEY);
+    removeLegacyLevelSelection();
   }, []);
 
   const saveCampaignData = useCallback(() => {
-    localStorage.setItem(
-      'campaign_creation_data',
-      JSON.stringify(getStoredCampaignData(campaignData))
-    );
-    localStorage.setItem('campaign_creation_step', currentStep.toString());
+    try {
+      localStorage.setItem(
+        CAMPAIGN_CREATION_DATA_KEY,
+        JSON.stringify(getStoredCampaignData(campaignData))
+      );
+      localStorage.setItem(CAMPAIGN_CREATION_STEP_KEY, currentStep.toString());
+    } catch (error) {
+      console.warn('Failed to save campaign data:', error);
+    }
   }, [campaignData, currentStep]);
 
   const clearCampaignData = useCallback(() => {
-    localStorage.removeItem('campaign_creation_data');
-    localStorage.removeItem('campaign_creation_step');
-    clearLevelSelection(); // Clear dedicated level selection storage
+    localStorage.removeItem(CAMPAIGN_CREATION_DATA_KEY);
+    localStorage.removeItem(CAMPAIGN_CREATION_STEP_KEY);
+    removeLegacyLevelSelection();
   }, []);
 
   // Comprehensive cleanup function for logout scenarios
   const clearAllCampaignData = useCallback(() => {
     campaignGenerationRef.current += 1;
-    // Clear localStorage (includes level selection storage)
+    // Clear localStorage (includes the legacy level selection storage)
     clearCampaignData();
 
     // Reset state
