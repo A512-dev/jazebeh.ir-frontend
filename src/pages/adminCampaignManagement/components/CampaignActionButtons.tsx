@@ -24,7 +24,7 @@ const CampaignActionButtons: React.FC<CampaignActionButtonsProps> = ({
   const canCancel = canCancelCampaign(campaign.status, campaign.scheduleat);
 
   return (
-    <div className='flex flex-wrap gap-2 lg:flex-nowrap'>
+    <div className='flex flex-wrap gap-2'>
       <button
         type='button'
         className='min-h-11 rounded bg-green-600 px-3 py-1 text-white disabled:opacity-60 lg:min-h-0'

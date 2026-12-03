@@ -544,7 +544,7 @@ const campaignLevelFa = {
     autoSelectError:
       'انتخاب خودکار برچسب‌های هدف‌گیری هوشمند ناموفق بود. لطفاً دوباره تلاش کنید.',
     unavailable: '—',
-    usedInBundleTooltip: 'در این بسته استفاده شده است',
+    usedInBundleTooltip: 'در این کمپین استفاده شده است',
     pagination: {
       showing: 'نمایش {from} تا {to} از {total} برچسب',
       rowsPerPage: 'ردیف در صفحه',
