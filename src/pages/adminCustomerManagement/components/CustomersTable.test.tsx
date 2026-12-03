@@ -1,5 +1,6 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { isInaccessible } from '@testing-library/react';
 import { describe, expect, it, jest } from '@jest/globals';
 import { AdminCustomersSharesResponse } from '../../../types/admin';
 import CustomersTable from './CustomersTable';
@@ -26,7 +27,7 @@ const items: AdminCustomersSharesResponse['items'] = [
 
 describe('CustomersTable mobile rows', () => {
   it('shows identity, status, and permitted actions before expansion', () => {
-    const { container } = render(
+    render(
       <CustomersTable
         items={items}
         expansionResetKey={0}
@@ -53,13 +54,9 @@ describe('CustomersTable mobile rows', () => {
         .length
     ).toBeGreaterThan(0);
 
-    const fields = container.querySelector('#customer-fields-customer-18');
-    expect(fields?.hasAttribute('hidden')).toBe(true);
+    expect(isInaccessible(screen.getAllByText('North Agency')[1])).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: copy.common.showMore }));
-    expect(fields?.hasAttribute('hidden')).toBe(false);
-    expect(
-      within(fields as HTMLElement).getByText('North Agency')
-    ).not.toBeNull();
-    expect(within(fields as HTMLElement).getByText('42')).not.toBeNull();
+    expect(isInaccessible(screen.getAllByText('North Agency')[1])).toBe(false);
+    expect(isInaccessible(screen.getAllByText('42')[1])).toBe(false);
   });
 });
