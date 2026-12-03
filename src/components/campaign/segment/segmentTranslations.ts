@@ -223,8 +223,6 @@ const campaignLevelEn = {
         'This Campaign will be created before the exact-capacity calculation starts.',
       campaignCreationFailed:
         'The Campaign could not be created. No capacity calculation was started.',
-      serverRequiresCalculation:
-        'The Campaign could not proceed because its exact capacity is missing or stale. Calculate it before continuing.',
       calculationInProgress: 'Exact-capacity calculation is in progress.',
       recalculationMessage:
         'The selected tags or audience score classes have changed. Recalculate the exact capacity to view the current exact usable capacity.',
@@ -240,8 +238,6 @@ const campaignLevelEn = {
         'The latest status could not be loaded. Retrying automatically...',
       pollingStopped:
         'Status updates are delayed after repeated connection failures. Retrying automatically...',
-      selectionChangedDuringRequest:
-        'The tag or score-class selection changed during the request. Calculate again with the current selection.',
       unknownStatus:
         'The server returned an unsupported calculation status. Please try again.',
     },
@@ -584,8 +580,6 @@ const campaignLevelFa = {
       campaignWillBeCreated:
         'پیش از شروع محاسبه ظرفیت دقیق، این ارسال ایجاد خواهد شد.',
       campaignCreationFailed: 'ایجاد ارسال ناموفق بود و محاسبه ظرفیت آغاز نشد.',
-      serverRequiresCalculation:
-        'ادامه ارسال به‌دلیل نبودن یا قدیمی بودن ظرفیت دقیق ممکن نیست. پیش از ادامه، ظرفیت را محاسبه کنید.',
       calculationInProgress: 'محاسبه ظرفیت دقیق در حال انجام است.',
       recalculationMessage:
         'انتخاب برچسب‌ها یا کلاس نمره مخاطب تغییر کرده است. برای مشاهده ظرفیت دقیق قابل استفاده، دوباره محاسبه را انجام دهید.',
@@ -602,8 +596,6 @@ const campaignLevelFa = {
         'دریافت آخرین وضعیت ناموفق بود. تلاش مجدد به‌صورت خودکار انجام می‌شود...',
       pollingStopped:
         'پس از چند خطای ارتباطی، به‌روزرسانی وضعیت با تأخیر مواجه شده است و تلاش مجدد به‌صورت خودکار انجام می‌شود.',
-      selectionChangedDuringRequest:
-        'انتخاب برچسب یا کلاس نمره هنگام درخواست تغییر کرد. محاسبه را برای انتخاب فعلی دوباره انجام دهید.',
       unknownStatus:
         'سرور وضعیت محاسبه پشتیبانی‌نشده‌ای برگرداند. لطفاً دوباره تلاش کنید.',
     },
