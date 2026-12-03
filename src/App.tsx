@@ -29,7 +29,7 @@ function App() {
                 ) : (
                   <div className='min-h-screen bg-gray-50 flex flex-col'>
                     <Header />
-                  <div className='flex min-w-0 flex-1'>
+                    <div className='flex min-w-0 flex-1'>
                       {/* Global sidebar shown on all pages */}
                       <Sidebar />
                       <main className='min-w-0 flex-1'>

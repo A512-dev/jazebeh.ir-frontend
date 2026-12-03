@@ -816,9 +816,13 @@ describe('SmartTargetingTagsTable', () => {
       },
     } as any);
 
-    const mutationState=jestGlobals.fn();
+    const mutationState = jestGlobals.fn();
     render(
-      <SelectionHarness campaignUuid='campaign-uuid' useCampaignEndpoints onAutoSelectionStateChange={mutationState}/>
+      <SelectionHarness
+        campaignUuid='campaign-uuid'
+        useCampaignEndpoints
+        onAutoSelectionStateChange={mutationState}
+      />
     );
     await screen.findByRole('checkbox', { name: 'Persisted tag #1' });
 
@@ -844,7 +848,10 @@ describe('SmartTargetingTagsTable', () => {
       ).toBeGreaterThan(1)
     );
     expect(screen.getByTestId('selection').textContent).toBe('1');
-    expect(mutationState.mock.calls).toEqual([['pending','campaign-uuid'],[null,'campaign-uuid']]);
+    expect(mutationState.mock.calls).toEqual([
+      ['pending', 'campaign-uuid'],
+      [null, 'campaign-uuid'],
+    ]);
   });
 
   it('reorders selected Test tags to the active table sort order', async () => {

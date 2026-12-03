@@ -48,16 +48,23 @@ export const useBundles = (accessToken: string | null, title = '') => {
           limit: 10,
           ...(title.trim() ? { title: title.trim() } : {}),
         });
-        if (!response.success || !response.data) throw new Error(
-          response.error?.code || response.message || 'FETCH_FAILED'
-        );
-        const options = (response.data.items || []).map(item => ({
-          value: String(item.id || ''),
-          label: item.title || String(item.id || ''),
-          jobCategory: item.job_category?.trim() || '-',
-          job: item.job?.trim() || '-',
-        })).filter(option => option.value);
-        if (cacheVersion !== bundlesCacheVersion || requestVersionAtStart !== requestVersion.current) return;
+        if (!response.success || !response.data)
+          throw new Error(
+            response.error?.code || response.message || 'FETCH_FAILED'
+          );
+        const options = (response.data.items || [])
+          .map(item => ({
+            value: String(item.id || ''),
+            label: item.title || String(item.id || ''),
+            jobCategory: item.job_category?.trim() || '-',
+            job: item.job?.trim() || '-',
+          }))
+          .filter(option => option.value);
+        if (
+          cacheVersion !== bundlesCacheVersion ||
+          requestVersionAtStart !== requestVersion.current
+        )
+          return;
         if (!isActive) return;
         setBundleOptions(previous =>
           Array.from(
@@ -98,15 +105,18 @@ export const useBundles = (accessToken: string | null, title = '') => {
         ...(title.trim() ? { title: title.trim() } : {}),
       });
       if (requestVersionAtStart !== requestVersion.current) return;
-      if (!response.success || !response.data) throw new Error(
-        response.error?.code || response.message || 'FETCH_FAILED'
-      );
-      const options = (response.data.items || []).map(item => ({
-        value: String(item.id || ''),
-        label: item.title || String(item.id || ''),
-        jobCategory: item.job_category?.trim() || '-',
-        job: item.job?.trim() || '-',
-      })).filter(option => option.value);
+      if (!response.success || !response.data)
+        throw new Error(
+          response.error?.code || response.message || 'FETCH_FAILED'
+        );
+      const options = (response.data.items || [])
+        .map(item => ({
+          value: String(item.id || ''),
+          label: item.title || String(item.id || ''),
+          jobCategory: item.job_category?.trim() || '-',
+          job: item.job?.trim() || '-',
+        }))
+        .filter(option => option.value);
       setBundleOptions(previous =>
         Array.from(
           new Map(

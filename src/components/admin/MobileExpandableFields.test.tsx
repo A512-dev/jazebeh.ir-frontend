@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { isInaccessible } from '@testing-library/react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from '@jest/globals';
 import MobileExpandableFields from './MobileExpandableFields';
@@ -9,7 +10,7 @@ const DisclosureList: React.FC = () => {
     setExpanded(current =>
       current.includes(id)
         ? current.filter(item => item !== id)
-        : [...current, id],
+        : [...current, id]
     );
   };
 
@@ -37,40 +38,30 @@ describe('MobileExpandableFields', () => {
     render(<DisclosureList />);
 
     const firstToggle = screen.getAllByRole('button', { name: 'Show more' })[0];
-    const secondToggle = screen.getAllByRole('button', { name: 'Show more' })[1];
+    const secondToggle = screen.getAllByRole('button', {
+      name: 'Show more',
+    })[1];
     fireEvent.click(firstToggle);
     fireEvent.click(secondToggle);
 
     expect(
       screen
         .getAllByRole('button', { name: 'Show less' })[0]
-        .getAttribute('aria-expanded'),
+        .getAttribute('aria-expanded')
     ).toBe('true');
     expect(
-      screen
-        .getByLabelText('record-a secondary field')
-        .closest('div')
-        ?.hasAttribute('hidden'),
+      isInaccessible(screen.getByLabelText('record-a secondary field'))
     ).toBe(false);
     expect(
-      screen
-        .getByLabelText('record-b secondary field')
-        .closest('div')
-        ?.hasAttribute('hidden'),
+      isInaccessible(screen.getByLabelText('record-b secondary field'))
     ).toBe(false);
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Show less' })[0]);
     expect(
-      screen
-        .getByLabelText('record-a secondary field')
-        .closest('div')
-        ?.hasAttribute('hidden'),
+      isInaccessible(screen.getByLabelText('record-a secondary field'))
     ).toBe(true);
     expect(
-      screen
-        .getByLabelText('record-b secondary field')
-        .closest('div')
-        ?.hasAttribute('hidden'),
+      isInaccessible(screen.getByLabelText('record-b secondary field'))
     ).toBe(false);
   });
 });
