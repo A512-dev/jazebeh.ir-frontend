@@ -172,10 +172,7 @@ const AdminCampaignsPage: React.FC = () => {
 
   const handleSelectAction = useCallback(
     (campaign: AdminGetCampaignResponse, action: CampaignActionType) => {
-      if (
-        action === 'approve' &&
-        window.matchMedia('(min-width: 1024px)').matches
-      ) {
+      if (action === 'approve') {
         void approveCampaign(campaign);
       } else {
         openActionModal(campaign, action);

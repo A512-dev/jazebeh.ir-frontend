@@ -1,4 +1,5 @@
 import React from 'react';
+import { isInaccessible } from '@testing-library/react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { AdminCustomerWithCampaignsResponse } from '../../../types/admin';
@@ -77,16 +78,16 @@ describe('Customer management nested tables', () => {
       name: copy.modals.detailsTitle,
     });
     expect(dialog.hasAttribute('open')).toBe(true);
-    const fields = dialog.querySelector(
-      '#customer-campaign-fields-campaign-31'
+    expect(isInaccessible(within(dialog).getAllByText('Line 01')[1])).toBe(
+      true
     );
-    expect(fields?.hasAttribute('hidden')).toBe(true);
 
     fireEvent.click(
       within(dialog).getByRole('button', { name: copy.common.showMore })
     );
-    expect(fields?.hasAttribute('hidden')).toBe(false);
-    expect(within(fields as HTMLElement).getByText('Line 01')).not.toBeNull();
+    expect(isInaccessible(within(dialog).getAllByText('Line 01')[1])).toBe(
+      false
+    );
     fireEvent.click(
       within(dialog).getByRole('button', { name: copy.campaignsTable.details })
     );
@@ -118,14 +119,10 @@ describe('Customer management nested tables', () => {
     const dialog = screen.getByRole('dialog', {
       name: copy.modals.discountsTitle,
     });
-    const fields = dialog.ownerDocument.getElementById(
-      'discount-fields-2026-10-01T10:00:00Z-0.15'
-    );
-    expect(fields?.hasAttribute('hidden')).toBe(true);
+    expect(isInaccessible(within(dialog).getAllByText('55')[1])).toBe(true);
     fireEvent.click(
       within(dialog).getByRole('button', { name: copy.common.showMore })
     );
-    expect(fields?.hasAttribute('hidden')).toBe(false);
-    expect(within(fields as HTMLElement).getByText('55')).not.toBeNull();
+    expect(isInaccessible(within(dialog).getAllByText('55')[1])).toBe(false);
   });
 });

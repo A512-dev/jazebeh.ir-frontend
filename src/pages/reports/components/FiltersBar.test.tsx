@@ -42,15 +42,13 @@ const defaultProps = (): React.ComponentProps<typeof FiltersBar> => {
 };
 
 it('shows and retries a saved-bundle detail failure without opening the menu or changing the filter', async () => {
-  const list = jest
-    .spyOn(apiService, 'listBundles')
-    .mockResolvedValue({
-      success: true,
-      data: {
-        items: [{ id: 1, title: 'Other bundle' }],
-        pagination: { total_pages: 1 },
-      },
-    } as any);
+  const list = jest.spyOn(apiService, 'listBundles').mockResolvedValue({
+    success: true,
+    data: {
+      items: [{ id: 1, title: 'Other bundle' }],
+      pagination: { total_pages: 1 },
+    },
+  } as any);
   jest
     .spyOn(apiService, 'getBundle')
     .mockResolvedValueOnce({

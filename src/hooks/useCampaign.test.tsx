@@ -318,20 +318,20 @@ describe('CampaignProvider draft hydration', () => {
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <CampaignProvider>{children}</CampaignProvider>
     );
-    const first = renderHook(() => useCampaign(), { wrapper });
+    const view = renderHook(() => useCampaign(), { wrapper });
     act(() => {
-      first.result.current.setCampaignUuid('uuid');
-      first.result.current.updateLevel({
+      view.result.current.setCampaignUuid('uuid');
+      view.result.current.updateLevel({
         audienceTargetingMethod: 'smart_targeting',
         selectedTagIds: [1],
         smartTargetingScoreClasses: ['A'],
       });
-      first.result.current.updateContent({ lineNumber: '111' });
+      view.result.current.updateContent({ lineNumber: '111' });
     });
     const saved = {
       campaignUuid: 'uuid',
       contextKey: getSmartTargetingCapacityContextKey(
-        first.result.current.campaignData
+        view.result.current.campaignData
       ),
     };
     const active = {
@@ -346,28 +346,28 @@ describe('CampaignProvider draft hydration', () => {
       created_at: '2026-11-30T00:00:00Z',
     } as any;
     act(() =>
-      first.result.current.updateLevel({
+      view.result.current.updateLevel({
         smartTargetingCapacitySavedInputs: saved,
         smartTargetingCapacityCalculation: active,
       })
     );
-    first.unmount();
-    const restored = renderHook(() => useCampaign(), { wrapper });
+    view.unmount();
+    const utils = renderHook(() => useCampaign(), { wrapper });
     expect(
-      restored.result.current.campaignData.segment
+      utils.result.current.campaignData.segment
         .smartTargetingCapacitySavedInputs
     ).toEqual(saved);
-    act(() => restored.result.current.updateBudget({ totalBudget: 200000 }));
+    act(() => utils.result.current.updateBudget({ totalBudget: 200000 }));
     expect(
-      restored.result.current.campaignData.segment
+      utils.result.current.campaignData.segment
         .smartTargetingCapacitySavedInputs
     ).toBeNull();
     expect(
-      restored.result.current.campaignData.segment
+      utils.result.current.campaignData.segment
         .smartTargetingCapacityCalculation?.status
     ).toBe('calculating');
     expect(
-      restored.result.current.campaignData.segment
+      utils.result.current.campaignData.segment
         .smartTargetingExactCapacityRequired
     ).toBe(true);
   });
