@@ -1218,8 +1218,11 @@ const LevelStep: React.FC<{
   useSmartTargetingTestSamplingSync({
     campaignData,
     accessToken,
-    enabled: isSmartTargetingTest && canUseCampaignSmartTargetingApis &&
-      campaignData.segment.smartTargetingAutoSelectionState == null && !autoSelecting,
+    enabled:
+      isSmartTargetingTest &&
+      canUseCampaignSmartTargetingApis &&
+      campaignData.segment.smartTargetingAutoSelectionState == null &&
+      !autoSelecting,
     updateLevel,
     showError: reportSamplingError,
   });

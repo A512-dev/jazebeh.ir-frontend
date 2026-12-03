@@ -4,15 +4,13 @@ import { apiService } from '../../../services/api';
 import { useCampaignBundlePages } from './useCampaignBundlePages';
 
 it('exposes and retries a saved-bundle detail failure without fetching another result page', async () => {
-  const list = jest
-    .spyOn(apiService, 'listBundles')
-    .mockResolvedValue({
-      success: true,
-      data: {
-        items: [{ id: 1, title: 'Other bundle' }],
-        pagination: { total_pages: 2 },
-      },
-    } as any);
+  const list = jest.spyOn(apiService, 'listBundles').mockResolvedValue({
+    success: true,
+    data: {
+      items: [{ id: 1, title: 'Other bundle' }],
+      pagination: { total_pages: 2 },
+    },
+  } as any);
   const get = jest
     .spyOn(apiService, 'getBundle')
     .mockRejectedValueOnce(new Error('offline'))
@@ -40,15 +38,13 @@ it('exposes and retries a saved-bundle detail failure without fetching another r
 
 it('ignores a saved-bundle lookup failure after a different ID is selected', async () => {
   let reject!: (reason: Error) => void;
-  jest
-    .spyOn(apiService, 'listBundles')
-    .mockResolvedValue({
-      success: true,
-      data: {
-        items: [{ id: 1, title: 'Other bundle' }],
-        pagination: { total_pages: 1 },
-      },
-    } as any);
+  jest.spyOn(apiService, 'listBundles').mockResolvedValue({
+    success: true,
+    data: {
+      items: [{ id: 1, title: 'Other bundle' }],
+      pagination: { total_pages: 1 },
+    },
+  } as any);
   const get = jest.spyOn(apiService, 'getBundle').mockImplementation(id =>
     id === 23
       ? new Promise((_resolve, fail) => {

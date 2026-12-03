@@ -151,13 +151,25 @@ const Header: React.FC = () => {
           <div className='relative md:hidden' ref={mobileMenuRef}>
             <button
               type='button'
-              onClick={() => setMobileMenuOpen((open) => !open)}
+              onClick={() => setMobileMenuOpen(open => !open)}
               className='inline-flex h-11 w-11 items-center justify-center rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-100'
-              aria-label={mobileMenuOpen ? (isRTL ? 'بستن منو' : 'Close menu') : (isRTL ? 'باز کردن منو' : 'Open menu')}
+              aria-label={
+                mobileMenuOpen
+                  ? isRTL
+                    ? 'بستن منو'
+                    : 'Close menu'
+                  : isRTL
+                    ? 'باز کردن منو'
+                    : 'Open menu'
+              }
               aria-expanded={mobileMenuOpen}
               aria-controls='mobile-header-menu'
             >
-              {mobileMenuOpen ? <X className='h-5 w-5' /> : <Menu className='h-5 w-5' />}
+              {mobileMenuOpen ? (
+                <X className='h-5 w-5' />
+              ) : (
+                <Menu className='h-5 w-5' />
+              )}
             </button>
             {mobileMenuOpen && (
               <div
@@ -166,11 +178,18 @@ const Header: React.FC = () => {
               >
                 <div className='flex flex-col gap-2'>
                   <button
-                    onClick={() => { toggleTheme(); setMobileMenuOpen(false); }}
+                    onClick={() => {
+                      toggleTheme();
+                      setMobileMenuOpen(false);
+                    }}
                     className='flex min-h-11 items-center gap-3 rounded-lg px-3 text-start text-sm text-gray-700 hover:bg-gray-100'
                     aria-label={t.darkMode}
                   >
-                    {theme === 'dark' ? <Sun className='h-4 w-4 shrink-0' /> : <Moon className='h-4 w-4 shrink-0' />}
+                    {theme === 'dark' ? (
+                      <Sun className='h-4 w-4 shrink-0' />
+                    ) : (
+                      <Moon className='h-4 w-4 shrink-0' />
+                    )}
                     <span>{t.darkMode}</span>
                   </button>
                   <div
@@ -181,13 +200,45 @@ const Header: React.FC = () => {
                   </div>
                   {isAuthenticated ? (
                     <>
-                      <button onClick={() => { handleDashboard(); setMobileMenuOpen(false); }} className='min-h-11 rounded-lg px-3 text-start text-sm text-gray-700 hover:bg-gray-100'>{t.dashboard}</button>
-                      <button onClick={() => { handleLogout(); setMobileMenuOpen(false); }} className='btn-secondary min-h-11 w-full'>{t.logout}</button>
+                      <button
+                        onClick={() => {
+                          handleDashboard();
+                          setMobileMenuOpen(false);
+                        }}
+                        className='min-h-11 rounded-lg px-3 text-start text-sm text-gray-700 hover:bg-gray-100'
+                      >
+                        {t.dashboard}
+                      </button>
+                      <button
+                        onClick={() => {
+                          handleLogout();
+                          setMobileMenuOpen(false);
+                        }}
+                        className='btn-secondary min-h-11 w-full'
+                      >
+                        {t.logout}
+                      </button>
                     </>
                   ) : (
                     <>
-                      <button onClick={() => { handleSignIn(); setMobileMenuOpen(false); }} className='min-h-11 rounded-lg px-3 text-start text-sm text-gray-700 hover:bg-gray-100'>{t.signin}</button>
-                      <button onClick={() => { window.location.href = '/signup'; setMobileMenuOpen(false); }} className='btn-primary min-h-11'>{t.signup}</button>
+                      <button
+                        onClick={() => {
+                          handleSignIn();
+                          setMobileMenuOpen(false);
+                        }}
+                        className='min-h-11 rounded-lg px-3 text-start text-sm text-gray-700 hover:bg-gray-100'
+                      >
+                        {t.signin}
+                      </button>
+                      <button
+                        onClick={() => {
+                          window.location.href = '/signup';
+                          setMobileMenuOpen(false);
+                        }}
+                        className='btn-primary min-h-11'
+                      >
+                        {t.signup}
+                      </button>
                     </>
                   )}
                 </div>
