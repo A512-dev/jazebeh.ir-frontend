@@ -369,10 +369,10 @@ const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
             label={copy.modal.bundleTargetCustomerName}
             value={formatDisplayValue(bundle?.target_customer_name)}
           />
-          <ReportField
+          {/* <ReportField
             label={copy.modal.bundleCategory}
             value={getBundleCategoryValue(bundle)}
-          />
+          /> */}
           {/*
           <ReportField
             label={copy.modal.bundleJob}
