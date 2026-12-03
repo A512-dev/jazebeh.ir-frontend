@@ -70,7 +70,7 @@ const FiltersBar: React.FC<AdminCampaignFiltersBarProps> = ({
 
   return (
     <>
-      <div className='mb-4 grid [&>*]:min-w-0 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3'>
+      <div className='relative z-0 mb-4 grid [&>*]:min-w-0 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3'>
         <div>
           <label className='block text-sm font-medium mb-1'>
             {copy.filters.campaignTitleLabel}
