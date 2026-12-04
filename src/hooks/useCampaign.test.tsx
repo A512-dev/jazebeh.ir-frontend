@@ -350,7 +350,11 @@ describe('CampaignProvider draft hydration', () => {
         audienceGrades: ['A'],
         capacity: 600,
       });
-      result.current.updateContent({ text: 'Hello', lineNumber: '' });
+      result.current.updateContent({
+        text: 'Hello',
+        lineNumber: '',
+        scheduleAt: '2099-01-01T08:00:00.000Z',
+      });
     });
     expect(result.current.validation.isStepCompleted(1)).toBe(false);
     expect(result.current.validation.isStepCompleted(2)).toBe(true);

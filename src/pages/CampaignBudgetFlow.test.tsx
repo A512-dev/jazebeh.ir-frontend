@@ -85,6 +85,7 @@ const Setup = () => {
               ...campaignData.content,
               lineNumber: '111',
               text: 'Hello',
+              scheduleAt: '2099-01-01T08:00:00.000Z',
             },
             budget: { totalBudget: 100000 },
           };

@@ -55,10 +55,7 @@ const StatusChangeModal: React.FC<StatusChangeModalProps> = ({
             onChange={e =>
               onValueChange(
                 (e.target.value || '') as
-                  | 'in-progress'
-                  | 'active'
-                  | 'inactive'
-                  | ''
+                  'in-progress' | 'active' | 'inactive' | ''
               )
             }
             disabled={submitting}
