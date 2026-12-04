@@ -1,13 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiService } from '../../../services/api';
 import { useToast } from '../../../hooks/useToast';
-import { CampaignData } from '../../../types/campaign';
+import {
+  CampaignData,
+  SmartTargetingCapacityCalculationResponse,
+} from '../../../types/campaign';
 import { useAuth } from '../../../hooks/useAuth';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { budgetI18n } from './budgetTranslations';
-import { isCurrentUsableSmartTargetingCapacity } from '../../../utils/smartTargetingCapacity';
+import {
+  isCurrentUsableSmartTargetingCapacity,
+  isSmartTargetingCapacityActive,
+  normalizeSmartTargetingCapacityCalculation,
+} from '../../../utils/smartTargetingCapacity';
 
-export const useMessageCount = (campaignData: CampaignData) => {
+export const useMessageCount = (
+  campaignData: CampaignData,
+  onCapacityPending: (
+    calculation: SmartTargetingCapacityCalculationResponse,
+    uuid: string
+  ) => void,
+  waitingForCapacity = false
+) => {
   const [messageCount, setMessageCount] = useState<number | undefined>();
   const [maxMessageCount, setMaxMessageCount] = useState<number | undefined>();
   const [isLoading, setIsLoading] = useState(false);
@@ -22,7 +36,6 @@ export const useMessageCount = (campaignData: CampaignData) => {
   const requestSequenceRef = useRef(0);
   const inFlightKeyRef = useRef<string | null>(null);
   const completedKeyRef = useRef<string | null>(null);
-  const initialCalculatedRef = useRef(false);
 
   const clearDisplayedCalculation = useCallback(() => {
     setMessageCount(undefined);
@@ -46,7 +59,6 @@ export const useMessageCount = (campaignData: CampaignData) => {
 
   useEffect(() => {
     apiService.setAccessToken(accessToken || null);
-    initialCalculatedRef.current = false;
     resetMessageCount();
   }, [accessToken, resetMessageCount]);
 
@@ -76,6 +88,21 @@ export const useMessageCount = (campaignData: CampaignData) => {
           ? campaignData.segment.smartTargetingCapacityCalculation
               ?.usable_unique_audience_count
           : undefined;
+
+      // Exact capacity is asynchronous for Smart Targeting execution. Its
+      // result is the constraint for this calculation, so wait for the status
+      // monitor to provide a terminal result instead of displaying a cost for
+      // an audience that may still change.
+      if (
+        isSmartTargetingExecution &&
+        (waitingForCapacity ||
+          isSmartTargetingCapacityActive(
+            campaignData.segment.smartTargetingCapacityCalculation
+          ))
+      ) {
+        resetMessageCount();
+        return;
+      }
       setIsQueued(false);
 
       if (!accessToken || !Number.isSafeInteger(budget) || budget <= 0) {
@@ -117,6 +144,25 @@ export const useMessageCount = (campaignData: CampaignData) => {
           budget,
         });
         if (requestSequenceRef.current !== sequence) return;
+
+        if (
+          isSmartTargetingExecution &&
+          response.error?.code === 'SMART_TARGETING_CAPACITY_PENDING'
+        ) {
+          const pending = normalizeSmartTargetingCapacityCalculation(
+            response.error.details
+          );
+          if (
+            pending &&
+            isSmartTargetingCapacityActive(pending) &&
+            pending.campaign_id === campaignId &&
+            pending.bundle_id === campaignData.segment.bundleId
+          ) {
+            clearDisplayedCalculation();
+            onCapacityPending(pending, campaignData.uuid);
+            return;
+          }
+        }
 
         const targetMessages = response.data?.msg_target;
         const maxTargetMessages =
@@ -179,6 +225,8 @@ export const useMessageCount = (campaignData: CampaignData) => {
       accessToken,
       campaignData.budget.totalBudget,
       campaignData.id,
+      campaignData.uuid,
+      campaignData.segment.bundleId,
       campaignData.segment.audienceTargetingMethod,
       campaignData.segment.selectedTagIds,
       campaignData.segment.smartTargetingCapacityCalculation,
@@ -187,6 +235,8 @@ export const useMessageCount = (campaignData: CampaignData) => {
       clearDisplayedCalculation,
       resetMessageCount,
       showToast,
+      onCapacityPending,
+      waitingForCapacity,
       t.campaignIdRequiredForCostCalculation,
       t.requestedAudienceExceedsExactCapacity,
     ]
@@ -210,7 +260,6 @@ export const useMessageCount = (campaignData: CampaignData) => {
   );
 
   useEffect(() => {
-    if (initialCalculatedRef.current) return;
     if (!accessToken) return;
     if (
       campaignData.segment.audienceTargetingMethod === 'smart_targeting' &&
@@ -226,7 +275,6 @@ export const useMessageCount = (campaignData: CampaignData) => {
         : Boolean(campaignData.content.platformSettingsId);
     if (!hasIdentifier || campaignData.budget.totalBudget <= 0) return;
 
-    initialCalculatedRef.current = true;
     void calculateMessageCount(
       campaignData.content.lineNumber,
       campaignData.budget.totalBudget
