@@ -161,12 +161,17 @@ export const getSmartTargetingExecutionCalculationInputKey = (
   ].join('|');
 };
 
-/** Exact-capacity validity has the same backend-invalidating inputs. */
-export const getSmartTargetingExactCapacityInputKey =
-  getSmartTargetingExecutionCalculationInputKey;
+/** Budget affects the reservation and cost, not exact audience capacity. */
+export const getSmartTargetingExactCapacityInputKey = (
+  campaign: CampaignData
+): string =>
+  getSmartTargetingExecutionCalculationInputKey({
+    ...campaign,
+    budget: { ...campaign.budget, totalBudget: 0 },
+  });
 
 /** Provenance ignores creation's UUID assignment and normalizes implicit/all
- * score classes, while retaining all eligibility and budget inputs. */
+ * score classes, while retaining the other capacity inputs. */
 export const getSmartTargetingCapacityContextKey = (
   campaign: CampaignData
 ): string =>
