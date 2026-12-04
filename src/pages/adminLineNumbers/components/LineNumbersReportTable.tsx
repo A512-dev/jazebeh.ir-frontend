@@ -50,25 +50,25 @@ const LineNumbersReportTable: React.FC<LineNumbersReportTableProps> = ({
           <table className='min-w-full text-sm'>
             <thead className='bg-gray-50 text-gray-700'>
               <tr>
-                <th className='border-b px-3 py-2 text-left'>
+                <th className='border-b px-3 py-2 text-center'>
                   {copy.report.lineNumber}
                 </th>
-                <th className='border-b px-3 py-2 text-left'>
+                <th className='border-b px-3 py-2 text-center'>
                   {copy.report.totalSent}
                 </th>
-                <th className='border-b px-3 py-2 text-left'>
+                <th className='border-b px-3 py-2 text-center'>
                   {copy.report.totalPartsSent}
                 </th>
-                <th className='border-b px-3 py-2 text-left'>
+                <th className='border-b px-3 py-2 text-center'>
                   {copy.report.totalArrivedPartsSent}
                 </th>
-                <th className='border-b px-3 py-2 text-left'>
+                <th className='border-b px-3 py-2 text-center'>
                   {copy.report.totalNonArrivedPartsSent}
                 </th>
-                <th className='border-b px-3 py-2 text-left'>
+                <th className='border-b px-3 py-2 text-center'>
                   {copy.report.totalIncome}
                 </th>
-                <th className='border-b px-3 py-2 text-left'>
+                <th className='border-b px-3 py-2 text-center'>
                   {copy.report.totalCost}
                 </th>
               </tr>
