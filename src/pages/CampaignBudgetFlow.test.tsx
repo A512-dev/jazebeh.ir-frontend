@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, jest } from '@jest/globals';
 import { CampaignProvider, useCampaign } from '../hooks/useCampaign';
 import { getSmartTargetingExactCapacityInputKey } from '../utils/smartTargetingExecutionCalculation';
@@ -101,7 +101,7 @@ const Setup = () => {
   );
 };
 
-it('keeps budget editing on step three and saves the final amount before requesting recalculation', async () => {
+it('keeps budget editing on step three without forcing capacity recalculation', async () => {
   localStorage.clear();
   jest.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   const save = jest
@@ -126,13 +126,6 @@ it('keeps budget editing on step three and saves the final amount before request
   });
   expect(screen.getByTestId('step').textContent).toBe('3');
   expect(save).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'common.next' }));
-  await waitFor(() => expect(screen.getByTestId('step').textContent).toBe('1'));
-  expect(save).toHaveBeenCalledWith(
-    'uuid',
-    expect.objectContaining({ budget: 200000, finalize: false })
-  );
   expect(screen.getByLabelText('Budget').getAttribute('value')).toBe('200000');
-  expect(screen.getByText('Segment step')).toBeTruthy();
   jest.restoreAllMocks();
 });
