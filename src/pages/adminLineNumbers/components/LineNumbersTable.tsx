@@ -112,22 +112,22 @@ const LineNumbersTable: React.FC<LineNumbersTableProps> = ({
           <table className='min-w-full text-sm'>
             <thead className='bg-gray-50 text-gray-700'>
               <tr>
-                <th className='border-b px-3 py-2 text-left'>
+                <th className='border-b px-3 py-2 text-center'>
                   {copy.table.row}
                 </th>
-                <th className='border-b px-3 py-2 text-left'>
+                <th className='border-b px-3 py-2 text-center'>
                   {copy.table.lineNumber}
                 </th>
-                <th className='border-b px-3 py-2 text-left'>
+                <th className='border-b px-3 py-2 text-center'>
                   {copy.table.priority}
                 </th>
-                <th className='border-b px-3 py-2 text-left'>
+                <th className='border-b px-3 py-2 text-center'>
                   {copy.table.priceFactor}
                 </th>
-                <th className='border-b px-3 py-2 text-left'>
+                <th className='border-b px-3 py-2 text-center'>
                   {copy.table.active}
                 </th>
-                <th className='border-b px-3 py-2 text-left'>
+                <th className='border-b px-3 py-2 text-center'>
                   {copy.table.actions}
                 </th>
               </tr>

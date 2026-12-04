@@ -7,7 +7,6 @@ import CampaignDetailsModal from './components/CampaignDetailsModal';
 import CustomersTable from './components/CustomersTable';
 import DetailsModal from './components/DetailsModal';
 import DiscountsHistoryModal from './components/DiscountsHistoryModal';
-import FiltersBar from './components/FiltersBar';
 import SharesPagination from './components/SharesPagination';
 import TotalsGrid from './components/TotalsGrid';
 import { useAdminCustomerManagement } from './hooks/useAdminCustomerManagement';
@@ -26,8 +25,6 @@ const AdminCustomerManagementPage: React.FC = () => {
   );
 
   const {
-    start,
-    end,
     page,
     pageSize,
     loading,
@@ -46,8 +43,6 @@ const AdminCustomerManagementPage: React.FC = () => {
     discountsError,
     discountsItems,
     toggleLoadingId,
-    setStart,
-    setEnd,
     setDetailsOpen,
     setCampaignOpen,
     setDiscountsOpen,
@@ -78,18 +73,9 @@ const AdminCustomerManagementPage: React.FC = () => {
           </button>
         </div>
 
-        <FiltersBar
-          start={start}
-          end={end}
-          onStartChange={setStart}
-          onEndChange={setEnd}
-          onApply={() => {
-            setExpansionResetKey(current => current + 1);
-            load({ page: 1 });
-          }}
-          loading={loading}
-          copy={copy}
-        />
+        <div className='rounded-2xl border border-gray-100 bg-white p-4 shadow-sm'>
+          <h1 className='text-2xl font-bold text-gray-900'>{copy.title}</h1>
+        </div>
 
         <CustomersTable
           items={data?.items || []}
