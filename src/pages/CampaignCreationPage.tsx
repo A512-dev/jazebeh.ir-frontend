@@ -35,6 +35,8 @@ import {
 } from '../utils/smartTargetingCapacity';
 import {
   getSmartTargetingExecutionCalculationInputKey,
+  getSmartTargetingExactCapacityInputKey,
+  getSmartTargetingCapacityContextKey,
   isSmartTargetingExecutionCalculationActive,
   isSmartTargetingExecutionCalculationReady,
   isSmartTargetingExecutionCalculationStale,
@@ -398,6 +400,26 @@ const CampaignCreationPage: React.FC = () => {
           );
           return;
         }
+        const savedContextKey =
+          getSmartTargetingCapacityContextKey(campaignData);
+        if (
+          campaignData.segment.audienceTargetingMethod === 'smart_targeting' &&
+          campaignDataRef.current.uuid === campaignData.uuid &&
+          getSmartTargetingCapacityContextKey(campaignDataRef.current) ===
+            savedContextKey
+        ) {
+          updateLevel(
+            {
+              smartTargetingCapacitySavedInputs: {
+                campaignUuid: campaignData.uuid,
+                contextKey: savedContextKey,
+              },
+              smartTargetingSelectionDirty: false,
+              smartTargetingScoreClassesDirty: false,
+            },
+            campaignData.uuid
+          );
+        }
         nextStep();
         return;
       }
@@ -528,7 +550,7 @@ const CampaignCreationPage: React.FC = () => {
         initialCampaign.segment
           .smartTargetingExactCapacityForceFreshCalculation !== true &&
         initialCampaign.segment.smartTargetingExactCapacityInputKey ===
-          inputKey &&
+          getSmartTargetingExactCapacityInputKey(initialCampaign) &&
         isCurrentUsableSmartTargetingCapacity(
           initialCampaign.segment.smartTargetingCapacityCalculation,
           initialCampaign.segment.selectedTagIds,
