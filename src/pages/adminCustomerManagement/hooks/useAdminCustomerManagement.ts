@@ -15,29 +15,8 @@ interface UseAdminCustomerManagementOptions {
 }
 
 type LoadParams = {
-  start?: string;
-  end?: string;
   page?: number;
   pageSize?: number;
-};
-
-const toIsoIfValid = (value: string): string | null => {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-};
-
-const toDateTimeLocal = (date: Date): string => {
-  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-  return localDate.toISOString().slice(0, 16);
-};
-
-const getDefaultDateRange = () => {
-  const now = new Date();
-  return {
-    start: toDateTimeLocal(new Date(now.getFullYear(), now.getMonth(), 1)),
-    end: toDateTimeLocal(now),
-  };
 };
 
 const DEFAULT_PAGE_SIZE = 20;
@@ -46,9 +25,6 @@ export const useAdminCustomerManagement = ({
   copy,
   onError,
 }: UseAdminCustomerManagementOptions) => {
-  const [dateRange] = useState(getDefaultDateRange);
-  const [start, setStart] = useState(dateRange.start);
-  const [end, setEnd] = useState(dateRange.end);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [loading, setLoading] = useState(false);
@@ -115,22 +91,9 @@ export const useAdminCustomerManagement = ({
 
   const load = useCallback(
     async (params?: LoadParams) => {
-      const startValue = params?.start ?? start;
-      const endValue = params?.end ?? end;
       const requestedPage = params?.page ?? page;
       const requestedPageSize = params?.pageSize ?? pageSize;
-      const startDate = toIsoIfValid(startValue);
-      const endDate = toIsoIfValid(endValue);
-
-      if (!startDate || !endDate) {
-        const message = copy.filters.dateRangeRequired;
-        if (mountedRef.current) setError(message);
-        onErrorRef.current(message);
-        return;
-      }
       const requestKey = JSON.stringify({
-        start: startDate,
-        end: endDate,
         page: requestedPage,
         pageSize: requestedPageSize,
       });
@@ -150,8 +113,6 @@ export const useAdminCustomerManagement = ({
 
       try {
         const res = await adminCustomerManagementApi.getCustomersShares({
-          start_date: startDate,
-          end_date: endDate,
           page: requestedPage,
           page_size: requestedPageSize,
         });
@@ -193,14 +154,7 @@ export const useAdminCustomerManagement = ({
         }
       }
     },
-    [
-      copy.filters.dateRangeRequired,
-      copy.table.noData,
-      end,
-      page,
-      pageSize,
-      start,
-    ]
+    [copy.table.noData, page, pageSize]
   );
 
   useEffect(() => {
@@ -510,8 +464,6 @@ export const useAdminCustomerManagement = ({
   );
 
   return {
-    start,
-    end,
     page,
     pageSize,
     loading,
@@ -530,8 +482,6 @@ export const useAdminCustomerManagement = ({
     discountsError,
     discountsItems,
     toggleLoadingId,
-    setStart,
-    setEnd,
     setDetailsOpen,
     setCampaignOpen,
     setDiscountsOpen,
