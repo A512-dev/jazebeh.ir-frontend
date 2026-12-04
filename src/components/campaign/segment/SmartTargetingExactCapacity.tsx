@@ -172,6 +172,9 @@ const SmartTargetingExactCapacity: React.FC<
   const [lookupRetryVersion, setLookupRetryVersion] = useState(0);
   const [isStarting, setIsStarting] = useState(false);
   const [awaitingStatus, setAwaitingStatus] = useState(false);
+  // A transport failure does not prove the backend job stopped. Preserve the
+  // persisted calculation (and its campaign lock), but let the user retry.
+  const [hasPollingError, setHasPollingError] = useState(false);
   useEffect(() => {
     onStartPendingChange?.(isStarting || awaitingStatus);
   }, [isStarting, awaitingStatus, onStartPendingChange]);
@@ -272,6 +275,7 @@ const SmartTargetingExactCapacity: React.FC<
             }
           : next;
       setAwaitingStatus(false);
+      setHasPollingError(false);
       calculationRef.current = result;
       setCalculation(result);
       if (inputKey === undefined) onCalculationChange(result, source);
@@ -338,6 +342,7 @@ const SmartTargetingExactCapacity: React.FC<
     baselineRef.current = null;
     setIsStarting(false);
     setAwaitingStatus(false);
+    setHasPollingError(false);
     setRequestError(null);
     setLoadError(null);
     setCheckedCampaignUuid('');
@@ -492,7 +497,6 @@ const SmartTargetingExactCapacity: React.FC<
     let stopped = false;
     let timerId: number | undefined;
     let requestController: AbortController | null = null;
-    let retryCount = 0;
 
     const schedule = (delay: number) => {
       if (stopped) return;
@@ -533,12 +537,7 @@ const SmartTargetingExactCapacity: React.FC<
           return;
         }
 
-        retryCount += 1;
-        if (retryCount > SMART_TARGETING_CAPACITY_MAX_POLL_RETRIES) {
-          setRequestError(copy.pollingRetry);
-          schedule(60_000);
-          return;
-        }
+        setHasPollingError(true);
         setRequestError(copy.pollingRetry);
         schedule(SMART_TARGETING_CAPACITY_POLL_INTERVAL_MS);
         return;
@@ -554,7 +553,6 @@ const SmartTargetingExactCapacity: React.FC<
         return;
       }
 
-      retryCount = 0;
       setRequestError(null);
       commitCalculation(normalized, 'poll');
       if (isSmartTargetingCapacityActive(normalized)) {
@@ -755,8 +753,8 @@ const SmartTargetingExactCapacity: React.FC<
     if (
       startInFlightRef.current ||
       isLoadingCurrent ||
-      (Boolean(uuid) && checkedCampaignUuid !== uuid) ||
-      isSmartTargetingCapacityActive(calculation)
+      (Boolean(uuid) && checkedCampaignUuid !== uuid && !loadError) ||
+      (isSmartTargetingCapacityActive(calculation) && !hasPollingError)
     ) {
       return;
     }
@@ -778,10 +776,10 @@ const SmartTargetingExactCapacity: React.FC<
     currentLookupAbortRef.current = null;
     startInFlightRef.current = true;
     setIsStarting(true);
+    setHasPollingError(false);
     setRequestError(null);
     setLoadError(null);
 
-    let submittingStart = false;
     try {
       let selectionPersisted = false;
       if (ensureCampaignCreated) {
@@ -883,7 +881,6 @@ const SmartTargetingExactCapacity: React.FC<
         );
       }
 
-      submittingStart = true;
       const response = await apiService.startSmartTargetingCapacityCalculation(
         uuid,
         {
@@ -916,7 +913,7 @@ const SmartTargetingExactCapacity: React.FC<
             response.error?.code || response.message || ''
           )
         ) {
-          setAwaitingStatus(true);
+          setAwaitingStatus(false);
         }
         const pending = normalizeSmartTargetingCapacityCalculation(
           response.error?.details
@@ -983,7 +980,7 @@ const SmartTargetingExactCapacity: React.FC<
         !controller.signal.aborted &&
         contextSequenceRef.current === sequence
       ) {
-        setAwaitingStatus(submittingStart);
+        setAwaitingStatus(false);
         setRequestError(copy.campaignCreationFailed);
       }
     } finally {
@@ -1003,7 +1000,8 @@ const SmartTargetingExactCapacity: React.FC<
     isSmartTargetingCapacityCalculated(calculation) &&
     !isStale;
   const isFailed = isSmartTargetingCapacityFailed(calculation);
-  const isCalculationPending = isStarting || awaitingStatus || isActive;
+  const isCalculationPending =
+    isStarting || awaitingStatus || (isActive && !hasPollingError);
   const hasUsableResult =
     isCalculated &&
     typeof calculation?.usable_unique_audience_count === 'number';
@@ -1014,18 +1012,21 @@ const SmartTargetingExactCapacity: React.FC<
     selectionOrderIsPending ||
     isLoadingCurrent ||
     (Boolean(campaignUuid?.trim()) &&
-      checkedCampaignUuid !== campaignUuid?.trim()) ||
+      checkedCampaignUuid !== campaignUuid?.trim() &&
+      !loadError) ||
     isCalculationPending;
 
-  const statusLabel = isStale
-    ? copy.recalculationRequired
-    : isActive
-      ? copy.calculating
-      : isCalculated
-        ? copy.calculated
-        : isFailed
-          ? copy.failed
-          : copy.notCalculated;
+  const statusLabel = hasPollingError
+    ? copy.pollingRetry
+    : isStale
+      ? copy.recalculationRequired
+      : isActive
+        ? copy.calculating
+        : isCalculated
+          ? copy.calculated
+          : isFailed
+            ? copy.failed
+            : copy.notCalculated;
 
   return (
     <section
@@ -1112,7 +1113,7 @@ const SmartTargetingExactCapacity: React.FC<
           </p>
         ) : !campaignUuid?.trim() ? (
           <p className='text-sm text-gray-600'>{copy.campaignWillBeCreated}</p>
-        ) : isActive ? (
+        ) : isActive && !hasPollingError ? (
           <p className='flex items-center gap-2 text-sm text-primary-700'>
             <RefreshCw className='h-4 w-4 animate-spin' aria-hidden='true' />
             {copy.calculationInProgress}

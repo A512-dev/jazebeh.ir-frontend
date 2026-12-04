@@ -243,6 +243,33 @@ it('does not certify a backend result for inputs that failed to save', async () 
   );
 });
 
+it('accepts a completed calculation after saved provenance arrives from another step', async () => {
+  const { context, rerender } = await setup();
+  const key = getSmartTargetingCapacityContextKey(context.campaignData);
+  context.campaignData = {
+    ...context.campaignData,
+    segment: {
+      ...context.campaignData.segment,
+      smartTargetingCapacitySavedInputs: {
+        campaignUuid: 'uuid',
+        contextKey: key,
+      },
+    },
+  };
+  rerender(<SegmentStep />);
+  expect(mockCapacityProps.inputsArePersisted).toBe(true);
+  act(() => mockCapacityProps.onCalculationChange(result as any, 'poll', key));
+  expect(context.updateLevel).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      smartTargetingExactCapacityRequired: false,
+      smartTargetingCapacityCalculation: expect.objectContaining({
+        status: 'calculated',
+      }),
+    }),
+    'uuid'
+  );
+});
+
 it('retains saved inputs across a step remount while capacity is still running', async () => {
   save.mockResolvedValue({ success: true } as any);
   const { context, unmount } = await setup();
