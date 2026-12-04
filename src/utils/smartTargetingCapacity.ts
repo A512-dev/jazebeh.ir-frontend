@@ -3,7 +3,9 @@ import {
   SmartTargetingCapacityCalculationResponse,
 } from '../types/campaign';
 
-export const SMART_TARGETING_CAPACITY_POLL_INTERVAL_MS = 10_000;
+// Exact-capacity results drive the campaign lock and budget calculation.
+// Keep the UI responsive once the backend completes the asynchronous job.
+export const SMART_TARGETING_CAPACITY_POLL_INTERVAL_MS = 4_000;
 export const SMART_TARGETING_CAPACITY_MAX_POLL_RETRIES = 3;
 
 const SCORE_CLASS_ORDER: AudienceGrade[] = ['A', 'B', 'C'];
