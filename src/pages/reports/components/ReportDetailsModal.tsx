@@ -642,6 +642,7 @@ const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
         {campaign.audience_targeting_method === 'smart_targeting' ? (
           <ReportSmartTargetingTagsTable
             key={campaign.uuid}
+            campaignUuid={campaign.uuid}
             bundleId={campaign.bundle_id}
             accessToken={accessToken}
             selectedTagIds={

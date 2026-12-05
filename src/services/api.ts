@@ -19,6 +19,7 @@ import {
   AutoSelectSmartTargetingTagsRequest,
   CampaignActionMetric,
   ListSmartTargetingTagsParams,
+  ListBundleSmartTargetingTagsParams,
   ExportCampaignAudienceReportRequest,
   ListSmartTargetingTagsResponse,
   ListSMSCampaignsParams,
@@ -1278,7 +1279,7 @@ class ApiService {
 
   async listBundleSmartTargetingTags(
     bundleId: number,
-    params: ListSmartTargetingTagsParams,
+    params: ListBundleSmartTargetingTagsParams,
     signal?: AbortSignal
   ): Promise<ApiResponse<ListSmartTargetingTagsResponse>> {
     if (!Number.isInteger(bundleId) || bundleId <= 0) {
@@ -1308,6 +1309,10 @@ class ApiService {
     if (params.sort_by) query.set('sort_by', params.sort_by);
     if (params.sort_direction) {
       query.set('sort_direction', params.sort_direction);
+    }
+
+    if (params.selected_campaign_uuid?.trim()) {
+      query.set('selected_campaign_uuid', params.selected_campaign_uuid.trim());
     }
 
     const path = config.endpoints.bundles.smartTargetingTags.replace(

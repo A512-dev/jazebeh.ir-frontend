@@ -95,6 +95,42 @@ describe('campaign creation API safety', () => {
     expect(bundleRequestUrl).toContain('capacity=0');
   });
 
+  it('serializes the optional bundle selection filter without changing ordinary tag requests', async () => {
+    const fetchMock = jestGlobals.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: {} }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+    await apiService.listBundleSmartTargetingTags(12, {
+      page: 1,
+      page_size: 20,
+    });
+    await apiService.listBundleSmartTargetingTags(12, {
+      page: 2,
+      page_size: 20,
+      selected_campaign_uuid: ' campaign-uuid ',
+      search: 'health',
+      capacity: 500,
+    });
+    const ordinary = new URL(
+      String(fetchMock.mock.calls[0][0]),
+      'https://example.test'
+    );
+    const selected = new URL(
+      String(fetchMock.mock.calls[1][0]),
+      'https://example.test'
+    );
+    expect(ordinary.searchParams.has('selected_campaign_uuid')).toBe(false);
+    expect(selected.searchParams.get('selected_campaign_uuid')).toBe(
+      'campaign-uuid'
+    );
+    expect(selected.searchParams.get('page')).toBe('2');
+    expect(selected.searchParams.get('page_size')).toBe('20');
+    expect(selected.searchParams.get('search')).toBe('health');
+    expect(selected.searchParams.get('capacity')).toBe('500');
+  });
+
   it('includes the capacity filter when auto-selecting campaign tags', async () => {
     const fetchMock = jestGlobals.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ success: true, data: {} }), {

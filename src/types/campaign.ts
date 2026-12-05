@@ -445,6 +445,11 @@ export interface ListSmartTargetingTagsParams {
   sort_direction?: SmartTargetingSortDirection;
 }
 
+export interface ListBundleSmartTargetingTagsParams extends ListSmartTargetingTagsParams {
+  /** Restrict results to this owned campaign's saved selection in the bundle. */
+  selected_campaign_uuid?: string;
+}
+
 export interface ListSmartTargetingTagsResponse {
   items: SmartTargetingTagItem[];
   pagination: PaginationInfo;
