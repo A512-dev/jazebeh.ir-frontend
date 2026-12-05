@@ -104,7 +104,8 @@ const WalletPage: React.FC = () => {
     }
 
     const numValue = Number(value);
-    if (Number.isNaN(numValue)) {
+    if (!/^\d+$/.test(value) || Number.isNaN(numValue)) {
+      setChargeAmount('');
       setError({ kind: 'invalidNumber' });
       return;
     }

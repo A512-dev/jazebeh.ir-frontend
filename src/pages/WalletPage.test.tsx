@@ -36,6 +36,76 @@ jest.mock(
 );
 
 describe('wallet charge submission', () => {
+  it.each([
+    '1000000.00',
+    '۱۰۰۰۰۰۰٫۰۰',
+    '-1000000',
+    '+1000000',
+    '1e6',
+    '1000000abc',
+    '1000000,00',
+    '1,000,000,00',
+    '١٬٠٠٠٬٠٠٠٬٠٠',
+    '1,,000,000',
+    '1,000,000,',
+  ])(
+    'rejects invalid amount syntax without reusing the previous amount: %s',
+    value => {
+      mockLanguage = 'en';
+      render(<WalletPage />);
+      const input = screen.getByRole('textbox') as HTMLInputElement;
+      fireEvent.change(input, { target: { value: '1000000' } });
+      fireEvent.change(input, { target: { value } });
+      expect(screen.getByText('Please enter a valid number')).toBeTruthy();
+      expect(
+        (
+          screen.getByRole('button', {
+            name: 'Pay (Gateway)',
+          }) as HTMLButtonElement
+        ).disabled
+      ).toBe(true);
+      expect(
+        (
+          screen.getByRole('button', {
+            name: 'Pay via Deposit Receipt',
+          }) as HTMLButtonElement
+        ).disabled
+      ).toBe(true);
+      expect(screen.queryByText('1 million Toman')).toBeNull();
+      fireEvent.change(input, { target: { value: '١٬٢٠٠٬٠٠٠' } });
+      expect(input.value).toBe('1,200,000');
+      expect(screen.queryByText('Please enter a valid number')).toBeNull();
+      expect(
+        (
+          screen.getByRole('button', {
+            name: 'Pay (Gateway)',
+          }) as HTMLButtonElement
+        ).disabled
+      ).toBe(false);
+    }
+  );
+
+  it('keeps an oversized numeric paste intact and blocks payment without reusing an earlier amount', () => {
+    mockLanguage = 'en';
+    const charge = jest.spyOn(apiService, 'startWalletCharge');
+    render(<WalletPage />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '1000000' } });
+    const digits = '1'.repeat(100_000);
+    fireEvent.change(input, { target: { value: digits } });
+    expect(input.value.replace(/,/g, '')).toBe(digits);
+    expect(
+      screen.getByText('Amount must be at most 2,000,000,000 Toman')
+    ).toBeTruthy();
+    const pay = screen.getByRole('button', {
+      name: 'Pay (Gateway)',
+    }) as HTMLButtonElement;
+    expect(pay.disabled).toBe(true);
+    fireEvent.click(pay);
+    expect(charge).not.toHaveBeenCalled();
+    charge.mockRestore();
+  });
+
   it('updates visible validation messages when the language changes', () => {
     mockLanguage = 'en';
     const { rerender } = render(<WalletPage />);

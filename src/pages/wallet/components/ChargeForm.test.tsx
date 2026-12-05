@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, jest } from '@jest/globals';
 import ChargeForm from './ChargeForm';
 import { getWalletCopy } from '../translations';
@@ -50,6 +50,80 @@ describe('wallet charge amount', () => {
     fireEvent.keyDown(input, { key: 'Backspace' });
     expect(input.value).toBe('234,567');
     jest.restoreAllMocks();
+  });
+
+  it('keeps digit insertion and deletion working when formatter commas become temporarily ungrouped', () => {
+    render(<Harness />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '12345678' } });
+    expect(input.value).toBe('12,345,678');
+    fireEvent.input(input, {
+      target: { value: '129,345,678', selectionStart: 3 },
+      inputType: 'insertText',
+      data: '9',
+    });
+    expect(input.value).toBe('129,345,678');
+    fireEvent.input(input, {
+      target: { value: '129,34,678', selectionStart: 6 },
+      inputType: 'deleteContentBackward',
+    });
+    expect(input.value).toBe('12,934,678');
+    input.setSelectionRange(3, 3);
+    fireEvent.keyDown(input, { key: 'Backspace' });
+    expect(input.value).toBe('1,934,678');
+    input.setSelectionRange(1, 1);
+    fireEvent.keyDown(input, { key: 'Delete' });
+    expect(input.value).toBe('134,678');
+  });
+
+  it('keeps the caret after the inserted digit when grouping changes', () => {
+    jest.useFakeTimers();
+    try {
+      render(<Harness />);
+      const input = screen.getByRole('textbox') as HTMLInputElement;
+      input.focus();
+      fireEvent.change(input, { target: { value: '1234567' } });
+      fireEvent.input(input, {
+        target: { value: '1,2934,567', selectionStart: 4 },
+        inputType: 'insertText',
+        data: '9',
+      });
+      act(() => {
+        jest.advanceTimersByTime(20);
+      });
+      expect(input.value).toBe('12,934,567');
+      expect(input.selectionStart).toBe(4);
+      expect(input.selectionEnd).toBe(4);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('inserts valid localized grouped clipboard text at the selected digits', () => {
+    render(<Harness />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '1234567' } });
+    input.setSelectionRange(2, 5);
+    fireEvent.paste(input, { clipboardData: { getData: () => '۲٬۰۰۰' } });
+    expect(input.value).toBe('12,000,567');
+  });
+
+  it('rejects malformed pasted grouping while allowing the user to correct it', () => {
+    render(<Harness />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.input(input, {
+      target: { value: '1,000,000,00' },
+      inputType: 'insertFromPaste',
+      data: '1,000,000,00',
+    });
+    expect(input.value).toBe('1,000,000,00');
+    fireEvent.input(input, {
+      target: { value: '1,000,000,0' },
+      inputType: 'deleteContentBackward',
+    });
+    expect(input.value).toBe('1,000,000,0');
+    fireEvent.change(input, { target: { value: '1,000,000' } });
+    expect(input.value).toBe('1,000,000');
   });
 
   it('formats long digit strings without losing or truncating digits', () => {
