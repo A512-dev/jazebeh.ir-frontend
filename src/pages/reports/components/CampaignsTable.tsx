@@ -28,29 +28,7 @@ const getAggregatedTotalSent = (campaign: GetCampaignResponse): string => {
   return '-';
 };
 
-const getAudienceDisplayValue = (
-  campaign: GetCampaignResponse,
-  copy: ReportsCopy
-): string => {
-  if (campaign.audience_targeting_method === 'smart_targeting') {
-    return copy.modal.segmentationMethodSmartTargeting;
-  }
-  if (
-    campaign.audience_targeting_method === 'excel' ||
-    campaign.target_audience_excel_file_uuid
-  ) {
-    return copy.modal.segmentationMethodExcelFile;
-  }
-
-  if (Array.isArray(campaign.level3s) && campaign.level3s.length > 0) {
-    return campaign.level3s.join(', ');
-  }
-
-  return typeof campaign.level3s === 'string' ? campaign.level3s : '-';
-};
-
 const TITLE_MAX_LENGTH = 40;
-const LEVEL3_MAX_LENGTH = 36;
 
 interface CampaignsTableProps {
   items: GetCampaignResponse[];
@@ -337,7 +315,6 @@ const CampaignsTable: React.FC<CampaignsTableProps> = ({
               <col className='w-40' />
               <col className='w-44' />
               <col className='w-28' />
-              <col className='w-52' />
               <col className='w-28' />
               <col className='w-28' />
               <col className='w-40' />
@@ -352,7 +329,6 @@ const CampaignsTable: React.FC<CampaignsTableProps> = ({
                 <th className={th}>{copy.table.bundleTitle}</th>
                 <th className={th}>{copy.table.campaignTitle}</th>
                 <th className={th}>{copy.table.platform}</th>
-                <th className={th}>{copy.table.level3}</th>
                 <th className={th}>{copy.table.aggregatedTotalSent}</th>
                 <th className={th}>{copy.table.clickRate}</th>
                 <th className={th}>{copy.table.scheduledAt}</th>
@@ -362,7 +338,6 @@ const CampaignsTable: React.FC<CampaignsTableProps> = ({
             </thead>
             <tbody className='divide-y divide-gray-200 bg-white'>
               {items.map(campaign => {
-                const audienceValue = getAudienceDisplayValue(campaign, copy);
                 const isClickReportEligible = Boolean(campaign.adlink?.trim());
 
                 return (
@@ -427,14 +402,6 @@ const CampaignsTable: React.FC<CampaignsTableProps> = ({
                       {copy.platforms[campaign.platform ?? 'sms'] ??
                         campaign.platform ??
                         copy.platforms.sms}
-                    </td>
-                    <td className={td} data-label={copy.table.level3}>
-                      <span className='block truncate' title={audienceValue}>
-                        <span className='sm:hidden'>{audienceValue}</span>
-                        <span className='hidden sm:inline'>
-                          {truncateText(audienceValue, LEVEL3_MAX_LENGTH)}
-                        </span>
-                      </span>
                     </td>
                     <td
                       className={td}

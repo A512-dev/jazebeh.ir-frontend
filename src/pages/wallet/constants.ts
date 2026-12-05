@@ -1,0 +1,4 @@
+export const MIN_WALLET_CHARGE = 1_000_000;
+export const MAX_WALLET_CHARGE = 2_000_000_000;
+export const WALLET_CHARGE_STEP = 10_000;
+export const DEPOSIT_CHARGE_STEP = 100_000;

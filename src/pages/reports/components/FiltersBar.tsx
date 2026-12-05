@@ -143,7 +143,8 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
     };
 
   return (
-    <div className='mb-6 space-y-4'>
+    // Keep date-picker layers inside the filters and below report dialogs.
+    <div className='relative z-20 mb-6 space-y-4'>
       <div>
         <h1 className='text-2xl font-bold text-gray-900'>{copy.title}</h1>
       </div>

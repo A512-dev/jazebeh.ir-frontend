@@ -180,7 +180,7 @@ const createDefaultCampaignData = (): CampaignData => ({
     selectedTagIds: [],
     smartTargetingSelectedRawCapacity: 0,
     smartTargetingSelectionDirty: false,
-    smartTargetingScoreClasses: [],
+    smartTargetingScoreClasses: ['A', 'B', 'C'],
     smartTargetingScoreClassesDirty: false,
     smartTargetingTestSamplingInputsDirty: false,
     smartTargetingCapacityCalculation: null,
@@ -304,9 +304,15 @@ const normalizeStoredCampaignData = (value: unknown): CampaignData => {
         typeof storedSegment.smartTargetingSelectionDirty === 'boolean'
           ? storedSegment.smartTargetingSelectionDirty
           : normalizedSelectedTagIds.length > 0,
-      smartTargetingScoreClasses: normalizeAudienceGrades(
-        storedSegment.smartTargetingScoreClasses
-      ),
+      smartTargetingScoreClasses: (() => {
+        const grades = normalizeAudienceGrades(
+          storedSegment.smartTargetingScoreClasses
+        );
+        return grades.length ||
+          storedSegment.smartTargetingScoreClassesDirty === true
+          ? grades
+          : ['A', 'B', 'C'];
+      })(),
       smartTargetingScoreClassesDirty:
         typeof storedSegment.smartTargetingScoreClassesDirty === 'boolean'
           ? storedSegment.smartTargetingScoreClassesDirty

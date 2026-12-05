@@ -372,8 +372,8 @@ export const translations = {
 
       // Sidebar Navigation
       dashboard: 'Dashboard',
-      bundles: 'Bundles',
-      targetedSend: 'targeted send',
+      bundles: 'Bundles Management',
+      targetedSend: 'Targeted Send Management',
       reports: 'Reports',
       wallet: 'Wallet and Charge',
       settings: 'Settings',
@@ -1119,8 +1119,8 @@ export const translations = {
 
       // Sidebar Navigation
       dashboard: 'پیشخوان',
-      bundles: 'کمپین‌ها',
-      targetedSend: 'ارسال‌ها',
+      bundles: 'مدیریت کمپین‌ها',
+      targetedSend: 'مدیریت ارسال',
       reports: 'گزارش و تحلیل',
       wallet: 'مدیریت مالی',
       settings: 'تنظیمات',

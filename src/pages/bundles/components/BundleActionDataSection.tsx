@@ -349,7 +349,7 @@ const BundleActionDataSection: React.FC<{
         {files.length ? (
           <table className='w-full min-w-[760px] text-sm'>
             <thead>
-              <tr className='border-b text-left text-gray-500'>
+              <tr className='border-b text-gray-500'>
                 {[
                   labels.filename,
                   labels.actionLevel,
@@ -358,8 +358,11 @@ const BundleActionDataSection: React.FC<{
                   labels.accepted,
                   labels.details,
                   '',
-                ].map(name => (
-                  <th key={name} className='px-2 py-2'>
+                ].map((name, index) => (
+                  <th
+                    key={name}
+                    className={`px-2 py-2 ${index === 1 || index === 4 ? 'text-center' : 'text-start'}`}
+                  >
                     {name}
                   </th>
                 ))}
@@ -370,14 +373,14 @@ const BundleActionDataSection: React.FC<{
                 <React.Fragment key={item.id}>
                   <tr className='border-b'>
                     <td className='px-2 py-3'>{item.original_file_name}</td>
-                    <td className='px-2 py-3'>
+                    <td className='px-2 py-3 text-center'>
                       {item.action_level || labels.unavailable}
                     </td>
                     <td className='px-2 py-3'>
                       {new Date(item.created_at).toLocaleString()}
                     </td>
                     <td className='px-2 py-3'>{statuses[item.status]}</td>
-                    <td className='px-2 py-3'>
+                    <td className='px-2 py-3 text-center'>
                       {count(item.new_action_uid_count, labels.unavailable)}
                     </td>
                     <td className='px-2 py-3'>
@@ -471,42 +474,51 @@ const BundleActionDataSection: React.FC<{
         </h3>
         <table className='w-full min-w-[520px] text-sm'>
           <thead>
-            <tr className='border-b text-left text-gray-500'>
-              {[labels.tagId, labels.testAtr, labels.overallAtr].map(name => (
-                <th key={name} className='px-2 py-2'>
-                  {name}
-                </th>
-              ))}
+            <tr className='border-b text-gray-500'>
+              {[labels.tagId, labels.testAtr, labels.overallAtr].map(
+                (name, index) => (
+                  <th
+                    key={name}
+                    className={`px-2 py-2 ${index === 0 ? 'text-start' : 'text-center'}`}
+                  >
+                    {name}
+                  </th>
+                )
+              )}
             </tr>
           </thead>
           <tbody>
             {metrics.map(metric => (
               <tr key={metric.tag_id} className='border-b'>
                 <td className='px-2 py-3'>
-                  {
+                  <bdi dir='auto'>
                     <TagLabel
                       title={metric.tag_display_name}
                       id={metric.tag_id}
                     />
-                  }
+                  </bdi>
                 </td>
-                <td className='px-2 py-3'>
-                  {atr(metric.test_phase_avg_atr, labels.unavailable)} (
-                  {count(metric.test_action_count, labels.unavailable)}/
-                  {count(
-                    metric.test_eligible_delivered_count,
-                    labels.unavailable
-                  )}
-                  )
+                <td className='px-2 py-3 text-center'>
+                  <bdi dir='ltr'>
+                    {atr(metric.test_phase_avg_atr, labels.unavailable)} (
+                    {count(metric.test_action_count, labels.unavailable)}/
+                    {count(
+                      metric.test_eligible_delivered_count,
+                      labels.unavailable
+                    )}
+                    )
+                  </bdi>
                 </td>
-                <td className='px-2 py-3'>
-                  {atr(metric.overall_avg_atr, labels.unavailable)} (
-                  {count(metric.overall_action_count, labels.unavailable)}/
-                  {count(
-                    metric.overall_eligible_delivered_count,
-                    labels.unavailable
-                  )}
-                  )
+                <td className='px-2 py-3 text-center'>
+                  <bdi dir='ltr'>
+                    {atr(metric.overall_avg_atr, labels.unavailable)} (
+                    {count(metric.overall_action_count, labels.unavailable)}/
+                    {count(
+                      metric.overall_eligible_delivered_count,
+                      labels.unavailable
+                    )}
+                    )
+                  </bdi>
                 </td>
               </tr>
             ))}

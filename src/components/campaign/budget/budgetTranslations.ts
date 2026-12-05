@@ -105,16 +105,10 @@ const budgetEn = {
     'Please choose an active platform settings item for non-SMS campaigns.',
   testMessageLineNumberRequired:
     'Please choose a line number for SMS campaigns.',
-  testMessageRequirementContent: 'Campaign has non-empty content',
+  testMessageRequirementContent: 'Content',
   testMessageRequirementAdlink:
-    'Campaign has non-empty ad link when link insertion is enabled',
-  testMessageRequirementPlatformSettings:
-    'Campaign has active platform settings for non-SMS platform',
-  testMessageRequirementPlatformSettingsNotNeeded:
-    'Platform settings are not required for SMS platform',
-  testMessageRequirementLineNumber: 'Campaign has line number for SMS platform',
-  testMessageRequirementLineNumberNotNeeded:
-    'Line number is not required for non-SMS platform',
+    'Link',
+  testMessageRequirementPlatformOrLineNumber: 'Service/Line number',
   reset: 'Reset',
 };
 
@@ -223,17 +217,10 @@ const budgetFa = {
     'برای پلتفرم‌های غیر پیامکی، یک سرویس فعال انتخاب کنید.',
   testMessageLineNumberRequired:
     'برای پلتفرم پیامکی، انتخاب سرشماره الزامی است.',
-  testMessageRequirementContent: 'کمپین دارای محتوای غیرخالی است',
+  testMessageRequirementContent: 'محتوا',
   testMessageRequirementAdlink:
-    'در صورت فعال بودن لینک، لینک تبلیغاتی کمپین غیرخالی است',
-  testMessageRequirementPlatformSettings:
-    'برای پلتفرم غیر پیامکی، سرویس فعال انتخاب شده است',
-  testMessageRequirementPlatformSettingsNotNeeded:
-    'برای پلتفرم پیامکی، سرویس پلتفرم لازم نیست',
-  testMessageRequirementLineNumber:
-    'برای پلتفرم پیامکی، سرشماره انتخاب شده است',
-  testMessageRequirementLineNumberNotNeeded:
-    'برای پلتفرم غیر پیامکی، سرشماره لازم نیست',
+    'لینک',
+  testMessageRequirementPlatformOrLineNumber: 'سرشماره/سرویس',
   reset: 'بازنشانی',
 };
 

@@ -53,13 +53,40 @@ const defaultProps = () => ({
   selectedTagIds: [10],
   selectedRawCapacity: 1500,
   selectionIsDirty: false,
-  selectedScoreClasses: [],
+  selectedScoreClasses: ['A', 'B', 'C'] as ('A' | 'B' | 'C')[],
   scoreClassesAreDirty: false,
   initialCalculation: null,
   onSelectionPersisted: jestGlobals.fn(),
   onScoreClassesChange: jestGlobals.fn(),
   onCalculationChange: jestGlobals.fn(),
   copy,
+});
+
+describe('score class selection', () => {
+  it('requires a score class before calculating', async () => {
+    mockedApiService.getCurrentSmartTargetingCapacityCalculation
+      .mockReset()
+      .mockResolvedValue({ success: false } as any);
+    const props = defaultProps();
+    const { rerender } = render(
+      <SmartTargetingExactCapacity {...props} selectedScoreClasses={[]} />
+    );
+    const button = screen.getByRole('button', { name: copy.calculate });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      screen.getAllByText(copy.scoreClassesRequired).length
+    ).toBeGreaterThan(0);
+    fireEvent.click(button);
+    expect(
+      mockedApiService.startSmartTargetingCapacityCalculation
+    ).not.toHaveBeenCalled();
+    rerender(
+      <SmartTargetingExactCapacity {...props} selectedScoreClasses={['A']} />
+    );
+    await waitFor(() =>
+      expect((button as HTMLButtonElement).disabled).toBe(false)
+    );
+  });
 });
 
 describe('capacity input provenance', () => {
