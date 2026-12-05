@@ -5,6 +5,7 @@ import { useCampaign } from '../hooks/useCampaign';
 import { apiService } from '../services/api';
 import CampaignCreationPage from './CampaignCreationPage';
 import type { MockedFunction } from 'jest-mock';
+import { createCampaignCreationDraft } from '../utils/campaignCreationDraft';
 
 jest.mock('../hooks/useCampaign');
 jest.mock('../hooks/useAuth', () => ({
@@ -226,5 +227,63 @@ it('shows a restored monitor error on a later step and opens its recovery contro
   fireEvent.click(screen.getByText('Clear monitor error'));
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.getByRole('status')).toBeTruthy();
+  jest.restoreAllMocks();
+});
+
+it('restores legacy all-class pending errors as an explicit class selection', async () => {
+  jest.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+  const updateLevel = jest.fn();
+  (useCampaign as MockedFunction<typeof useCampaign>).mockReturnValue({
+    currentStep: 1,
+    campaignData: createCampaignCreationDraft({
+      id: 7,
+      uuid: 'uuid',
+      segment: {
+        campaignTitle: 'Campaign',
+        platform: 'sms',
+        audienceTargetingMethod: 'smart_targeting',
+        phase: 'execution',
+        bundleId: 3,
+        selectedTagIds: [1],
+      },
+      content: { lineNumber: '111' },
+    }),
+    nextStep: jest.fn(),
+    goToStep: jest.fn(),
+    updateLevel,
+    updateBudget: jest.fn(),
+    resetCampaign: jest.fn(),
+  } as any);
+  jest.spyOn(apiService, 'updateCampaign').mockResolvedValue({
+    success: false,
+    message: 'pending',
+    error: {
+      code: 'SMART_TARGETING_CAPACITY_PENDING',
+      details: {
+        calculation_id: 42,
+        campaign_id: 7,
+        bundle_id: 3,
+        status: 'calculating',
+        is_current: false,
+        recalculation_required: false,
+        selected_score_classes: [],
+        selected_tag_count: 1,
+        created_at: '2026-12-05T00:00:00Z',
+      },
+    },
+  });
+  render(<CampaignCreationPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'common.next' }));
+  await waitFor(() =>
+    expect(updateLevel).toHaveBeenCalledWith(
+      expect.objectContaining({
+        smartTargetingScoreClasses: ['A', 'B', 'C'],
+        smartTargetingScoreClassesDirty: false,
+        smartTargetingCapacityCalculation: expect.objectContaining({
+          calculation_id: 42,
+        }),
+      })
+    )
+  );
   jest.restoreAllMocks();
 });

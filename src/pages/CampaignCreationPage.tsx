@@ -226,7 +226,9 @@ const CampaignCreationPage: React.FC = () => {
             smartTargetingExecutionReservation: null,
             smartTargetingCapacityCalculation: pendingCalculation,
             smartTargetingScoreClasses:
-              pendingCalculation.selected_score_classes,
+              pendingCalculation.selected_score_classes.length > 0
+                ? pendingCalculation.selected_score_classes
+                : ['A', 'B', 'C'],
             smartTargetingScoreClassesDirty: false,
             smartTargetingTestSamplingInputsDirty: false,
             smartTargetingExactCapacityRequired: true,
