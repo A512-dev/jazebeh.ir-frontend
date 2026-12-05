@@ -637,11 +637,12 @@ it('refreshes from page one without retaining old pages and preserves the active
 });
 
 it('refreshes selected-only results from the server when the result set shrinks', async () => {
-  const original = Array.from({ length: 25 }, (_, index) => tag(index + 1));
+  const original = Array.from({ length: 11 }, (_, index) => tag(index + 1));
   let refreshed = false;
   const list = jest
     .spyOn(apiService, 'listBundleSmartTargetingTags')
     .mockImplementation(async (_id, query) => {
+      if (!query.selected_campaign_uuid) return response([tag(99)]);
       const items = refreshed
         ? [{ ...tag(1), test_phase_avg_ctr: 0.88 }]
         : original;
@@ -662,10 +663,13 @@ it('refreshes selected-only results from the server when the result set shrinks'
       selectedTagIds={original.map(row => row.tag_id)}
     />
   );
+  fireEvent.change(screen.getByRole('combobox', { name: 'Rows per page' }), {
+    target: { value: '10' },
+  });
   await waitFor(() =>
     expect(list).toHaveBeenLastCalledWith(
       494,
-      expect.objectContaining({ search: '' }),
+      expect.objectContaining({ search: '', page_size: 10 }),
       expect.any(AbortSignal)
     )
   );
@@ -677,7 +681,7 @@ it('refreshes selected-only results from the server when the result set shrinks'
     ).toBe(false)
   );
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  await screen.findByRole('row', { name: /Tag 25/ });
+  await screen.findByRole('row', { name: /Tag 11/ });
   refreshed = true;
   const calls = list.mock.calls.length;
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -686,7 +690,7 @@ it('refreshes selected-only results from the server when the result set shrinks'
       within(screen.getByRole('row', { name: /Tag 1\b/ })).getByText('88%')
     ).toBeTruthy()
   );
-  expect(screen.queryByRole('row', { name: /Tag 25/ })).toBeNull();
+  expect(screen.queryByRole('row', { name: /Tag 11/ })).toBeNull();
   expect(
     (
       screen.getByRole('checkbox', {
@@ -702,7 +706,7 @@ it('refreshes selected-only results from the server when the result set shrinks'
     494,
     expect.objectContaining({
       page: 1,
-      page_size: 20,
+      page_size: 10,
       selected_campaign_uuid: 'campaign-uuid',
     }),
     expect.any(AbortSignal)
