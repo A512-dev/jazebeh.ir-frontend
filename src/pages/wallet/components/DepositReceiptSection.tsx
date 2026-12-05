@@ -17,7 +17,7 @@ import {
   UpdateDepositReceiptFileRequest,
 } from '../../../types/payments';
 import ConfirmationModal from '../../../components/ConfirmationModal';
-import { openProformaPreview } from '../utils/proforma';
+import { openProformaPreview, ProformaData } from '../utils/proforma';
 
 interface DepositReceiptSectionProps {
   accessToken: string | null | undefined;
@@ -61,7 +61,10 @@ const DepositReceiptSection: React.FC<DepositReceiptSectionProps> = ({
   const [lastProformaAmount, setLastProformaAmount] = useState<number | null>(
     null
   );
-  const lastProformaPayloadRef = useRef<any>(null);
+  const lastProformaPayloadRef = useRef<{
+    data: ProformaData;
+    lang: string;
+  } | null>(null);
   const [downloadLoadingId, setDownloadLoadingId] = useState<string | null>(
     null
   );
@@ -183,8 +186,11 @@ const DepositReceiptSection: React.FC<DepositReceiptSectionProps> = ({
       return;
     }
 
-    if (lastProformaAmount === taxedAmount && lastProformaPayloadRef.current) {
-      openProformaPreview(lastProformaPayloadRef.current, language);
+    if (
+      lastProformaAmount === taxedAmount &&
+      lastProformaPayloadRef.current?.lang === langCode
+    ) {
+      openProformaPreview(lastProformaPayloadRef.current.data, language);
       return;
     }
 
@@ -200,7 +206,7 @@ const DepositReceiptSection: React.FC<DepositReceiptSectionProps> = ({
         return;
       }
       const payload = (resp.data as ProformaPreviewResponse).data || resp.data;
-      lastProformaPayloadRef.current = payload;
+      lastProformaPayloadRef.current = { data: payload, lang: langCode };
       setLastProformaAmount(taxedAmount);
       openProformaPreview(payload, language);
     } catch (e) {
@@ -286,11 +292,7 @@ const DepositReceiptSection: React.FC<DepositReceiptSectionProps> = ({
         <Button
           variant='outline'
           onClick={handleProformaByAmount}
-          disabled={
-            proformaAmountLoading ||
-            !amountValid ||
-            (taxedAmount !== null && lastProformaAmount === taxedAmount)
-          }
+          disabled={proformaAmountLoading || !amountValid}
         >
           {proformaAmountLoading ? 'Loading…' : copy.depositProforma}
         </Button>

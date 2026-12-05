@@ -1,8 +1,3 @@
-import { getWalletCopy } from '../translations';
-
-// Proforma preview renderer for wallet deposit receipts.
-// It keeps the existing blob-preview flow and only swaps the generated HTML.
-
 export interface ProformaData {
   invoice_number?: string;
   date?: string;
@@ -11,519 +6,194 @@ export interface ProformaData {
   tax?: number;
   amount_with_tax?: number;
   notes?: string;
-  buyer?: Record<string, any>;
-  seller?: Record<string, any>;
+  buyer?: Record<string, unknown>;
+  seller?: Record<string, unknown>;
   lang?: string;
 }
 
-type LooseRecord = Record<string, any>;
-
-const DEFAULT_SELLER = {
-  name_fa: 'راه‌کارهای هدفمند خلاق',
-  name_en: 'Khalagh Targeted Solutions',
-  national_id: '14014229780',
-  registration_number: '646905',
-  address_fa:
-    'استان تهران، شهرستان تهران، بخش مرکزی، شهر تهران، امانیه، خیابان آرامش، خیابان نیلوفر، پلاک ۱۰، طبقه ۵، واحد جنوبی',
-  address_en:
-    'No. 10, 5th Floor, South Unit, Niloufar St., Aramesh St., Amanieh, Tehran, Iran',
-  postal_code: '1967758454',
-  phone: '02126213962',
-  bank_name_fa: 'اقتصادنوین',
-  bank_name_en: 'Eghtesad Novin',
-  branch_fa: 'شیراز شمالی',
-  branch_en: 'North Shiraz',
-  iban: 'IR770550011744507450752001',
-};
-
 const escapeHtml = (value: unknown) =>
-  String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  String(value ?? '').replace(
+    /[&<>"']/g,
+    character =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+        character
+      ]!
+  );
 
-const numberFmt = (n: unknown, language: string) =>
-  n === undefined || n === null || Number.isNaN(Number(n))
-    ? ''
-    : Number(n).toLocaleString(language === 'fa' ? 'fa-IR' : 'en-US');
+const available = (...values: unknown[]) =>
+  values.find(value => {
+    const text = String(value ?? '').trim();
+    return text && text !== '-' && text.toUpperCase() !== 'N/A';
+  });
 
-const moneyFmt = (n: unknown, language: string, currencyLabel: string) => {
-  const formatted = numberFmt(n, language);
-  return formatted ? `${formatted} ${currencyLabel}` : '-';
-};
-
-const valueOrDash = (value: unknown) => {
-  const normalized = String(value ?? '').trim();
-  return normalized ? escapeHtml(normalized) : '-';
-};
-
-const pick = (...values: unknown[]) =>
-  values.find(value => String(value ?? '').trim().length > 0);
-
-const pickFrom = (record: LooseRecord, ...keys: string[]) =>
-  pick(...keys.map(key => record?.[key]));
-
-const isLegalBuyer = (buyer: Record<string, any>) =>
-  Boolean(
-    pick(
-      buyer.company_name,
-      buyer.registration_number,
-      buyer.economic_code,
-      buyer.company_phone
+export const buildProformaHtml = (
+  input: ProformaData | { data?: ProformaData } | null | undefined,
+  language: string
+) => {
+  const nested =
+    input && typeof input === 'object' && 'data' in input
+      ? input.data
+      : undefined;
+  const data: ProformaData =
+    nested && typeof nested === 'object'
+      ? nested
+      : ((input || {}) as ProformaData);
+  const fa = (language || data.lang || 'en').toLowerCase() === 'fa';
+  const buyer = data.buyer || {};
+  const seller = data.seller || {};
+  const text = fa
+    ? {
+        title: 'پیش‌فاکتور فروش کالا و خدمات',
+        company: 'شرکت راه‌کارهای هدفمند خلاق (سهامی خاص)',
+        number: 'شماره پیش‌فاکتور',
+        date: 'تاریخ',
+        seller: 'مشخصات فروشنده',
+        buyer: 'مشخصات خریدار',
+        name: 'نام شخص / شرکت',
+        national: 'شناسه ملی / کد ملی',
+        registration: 'شماره ثبت',
+        economic: 'شماره اقتصادی',
+        postal: 'کد پستی',
+        website: 'وب‌سایت',
+        phone: 'تلفن',
+        address: 'نشانی',
+        row: 'ردیف',
+        code: 'کد خدمت',
+        description: 'شرح کالا / خدمت',
+        unit: 'واحد',
+        quantity: 'تعداد',
+        unitPrice: 'مبلغ واحد',
+        total: 'مبلغ کل',
+        discount: 'تخفیف',
+        final: 'مبلغ نهایی',
+        payment: 'اطلاعات پرداخت',
+        bank: 'بانک',
+        iban: 'شماره شبا',
+        account: 'شماره حساب',
+        accountName: 'به نام',
+        subtotal: 'جمع مبلغ خدمات',
+        tax: 'مالیات و عوارض',
+        payable: 'مبلغ قابل پرداخت',
+        notes: 'توضیحات',
+        sellerSign: 'مهر و امضای فروشنده',
+        buyerSign: 'مهر و امضای خریدار',
+        currency: 'مبالغ به تومان',
+        print: 'چاپ / ذخیره PDF',
+      }
+    : {
+        title: 'Pro Forma Invoice',
+        company: 'Khalagh Targeted Solutions Co.',
+        number: 'Pro forma number',
+        date: 'Date',
+        seller: 'Seller details',
+        buyer: 'Buyer details',
+        name: 'Person / company',
+        national: 'National ID',
+        registration: 'Registration number',
+        economic: 'Economic code',
+        postal: 'Postal code',
+        website: 'Website',
+        phone: 'Phone',
+        address: 'Address',
+        row: 'No.',
+        code: 'Service code',
+        description: 'Goods / service',
+        unit: 'Unit',
+        quantity: 'Quantity',
+        unitPrice: 'Unit price',
+        total: 'Total',
+        discount: 'Discount',
+        final: 'Final amount',
+        payment: 'Payment details',
+        bank: 'Bank',
+        iban: 'IBAN',
+        account: 'Account number',
+        accountName: 'Account name',
+        subtotal: 'Services subtotal',
+        tax: 'Tax and duties',
+        payable: 'Amount payable',
+        notes: 'Notes',
+        sellerSign: 'Seller signature and stamp',
+        buyerSign: 'Buyer signature and stamp',
+        currency: 'Amounts in toman',
+        print: 'Print / save PDF',
+      };
+  const display = (value: unknown) => escapeHtml(available(value) ?? '—');
+  const money = (value: unknown) =>
+    typeof value === 'number' && Number.isFinite(value)
+      ? value.toLocaleString(fa ? 'fa-IR' : 'en-US')
+      : '—';
+  const cell = (label: string, value: unknown, className = '') =>
+    `<div class="info-cell ${className}"><div class="label">${label}</div><div class="value">${display(value)}</div></div>`;
+  const date = new Intl.DateTimeFormat(
+    fa ? 'fa-IR-u-ca-persian' : 'en-US-u-ca-persian',
+    {
+      timeZone: 'Asia/Tehran',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }
+  ).format(new Date());
+  const asset = `${window.location.origin}/assets`;
+  const sellerName = available(seller.name, text.company);
+  const legalSellerName =
+    seller.name === 'پلتفرم جاذبه' || seller.name === 'Jazebeh Platform'
+      ? text.company
+      : sellerName;
+  return `<!doctype html><html lang="${fa ? 'fa' : 'en'}" dir="${fa ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${text.title}</title>
+<style>
+@font-face{font-family:Invoice;src:url('${asset}/invoice-font.otf') format('opentype');font-display:block}
+*{box-sizing:border-box}html,body{margin:0;background:#eaf1f5;color:#17313f;font-family:Invoice,Tahoma,sans-serif} .toolbar{position:sticky;top:0;z-index:1;text-align:center;padding:8px;background:#fff;border-bottom:1px solid #dbe6ec}button{font:inherit;border:0;border-radius:8px;padding:7px 14px;background:#0a76b7;color:white;cursor:pointer}.sheet{width:297mm;min-height:210mm;margin:12px auto;background:white;padding:7mm 8mm 5mm;box-shadow:0 8px 28px #27404f22;border-top:3mm solid #0a76b7}.header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:4mm;padding-bottom:2mm;border-bottom:1.6px solid #0a76b7}.logo{width:25mm}.title{text-align:center}.title h1{margin:0;font-size:15pt;font-weight:400}.title .sub{font-size:7.5pt;color:#657985}.invoice-meta{justify-self:end;font-size:8pt}.invoice-meta div{margin:1mm 0}.invoice-meta span{display:inline-block;min-width:24mm;border-bottom:1px solid #678796;margin-inline-start:2mm}.section{margin-top:2.4mm;border:1px solid #b9cbd5;border-radius:2.5mm;overflow:hidden}.section-head{padding:1.2mm 2.5mm;background:#eaf7fc;color:#0d5d82;border-bottom:1px solid #b9cbd5;font-size:9pt}.info-grid{display:grid;grid-template-columns:repeat(3,1fr)}.info-cell{min-height:10mm;padding:1.4mm 2mm;border-inline-end:1px solid #dce6eb;border-bottom:1px solid #dce6eb}.info-cell.full{grid-column:1/-1}.label{font-size:6.3pt;color:#657985}.value{font-size:7.6pt;overflow-wrap:anywhere}.table-wrap{margin-top:2.4mm;border:1px solid #b9cbd5;border-radius:2.5mm;overflow:hidden}table{width:100%;border-collapse:collapse;table-layout:fixed}th{background:#145f82;color:white;font-weight:400;font-size:6.9pt;padding:1.2mm .75mm}td{border:1px solid #d4e0e6;padding:.85mm .75mm;text-align:center;font-size:7.1pt;overflow-wrap:anywhere}.total-area{display:grid;grid-template-columns:1.15fr .85fr;gap:2.5mm;margin-top:2.4mm}.bank-card,.totals{border:1px solid #b9cbd5;border-radius:2.5mm;overflow:hidden}.bank-card{padding:1.9mm;background:#f4fafd}.bank-title{font-size:8.4pt;color:#0d688f}.bank-line{display:flex;gap:2mm;margin:.45mm 0;font-size:7.15pt}.bank-line span{color:#657985;min-width:25mm}.totals .row{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #dbe5ea}.totals .row:last-child{background:#eaf7fc;border:0}.totals .row div{padding:1.4mm;font-size:7.4pt}.note{margin-top:2.3mm;padding:1.35mm 2.2mm;border:1px dashed #b8cad4;border-radius:2mm;font-size:7pt}.signatures{display:grid;grid-template-columns:1fr 1fr;gap:10mm;margin-top:3mm;text-align:center}.sign{min-height:19mm;position:relative;border-top:1px solid #ccd8de;font-size:7.4pt}.stamp{position:absolute;width:23mm;left:50%;transform:translateX(-50%);top:3.8mm}.footer{margin-top:2mm;padding-top:1mm;border-top:1px solid #d8e3e8;display:flex;justify-content:space-between;color:#657985;font-size:6.2pt}.money{direction:ltr;unicode-bidi:plaintext}@page{size:A4 landscape;margin:0}@media print{html,body{background:white}.toolbar{display:none}.sheet{width:297mm;min-height:210mm;margin:0;box-shadow:none;break-after:avoid-page}}
+</style></head><body><div class="toolbar"><button onclick="window.print()">${text.print}</button></div><main class="sheet"><header class="header"><img class="logo" src="${asset}/invoice-logo.png" alt="Jazebeh"><div class="title"><h1>${text.title}</h1><div class="sub">${text.company}</div></div><div class="invoice-meta"><div>${text.number}<span>${display(data.invoice_number)}</span></div><div>${text.date}<span>${display(date)}</span></div></div></header>
+<section class="section"><div class="section-head">${text.seller}</div><div class="info-grid">${cell(text.name, legalSellerName)}${cell(text.national, available(seller.national_id, '14014229780'))}${cell(text.registration, available(seller.registration_number, '646905'))}${cell(text.economic, available(seller.economic_code, '03611393430'))}${cell(text.postal, available(seller.postal_code, '1967758454'))}${cell(text.website, 'jazebeh.ir')}${cell(text.address, available(seller.address, fa ? 'تهران، بلوار نلسون ماندلا، کوچه نیلوفر، پلاک ۱۰، طبقه ۵، واحد ۱۱' : 'No. 10, floor 5, unit 11, Niloufar St., Nelson Mandela Blvd., Tehran'), 'full')}</div></section>
+<section class="section"><div class="section-head">${text.buyer}</div><div class="info-grid">${cell(text.name, available(buyer.company_name, buyer.name))}${cell(text.national, buyer.national_id)}${cell(text.economic, buyer.economic_code)}${cell(text.postal, buyer.postal_code)}${cell(text.phone, available(buyer.company_phone, buyer.mobile))}${cell(text.address, buyer.address, 'full')}</div></section>
+<div class="table-wrap"><table><colgroup><col style="width:5%"><col style="width:9%"><col style="width:31%"><col style="width:7%"><col style="width:9%"><col style="width:12%"><col style="width:10%"><col style="width:8%"><col style="width:9%"></colgroup><thead><tr>${[text.row, text.code, text.description, text.unit, text.quantity, text.unitPrice, text.total, text.discount, text.final].map(label => `<th>${label}</th>`).join('')}</tr></thead><tbody><tr><td>1</td><td>—</td><td>${display(data.service?.description)}</td><td>—</td><td>${display(data.service?.quantity)}</td><td>—</td><td class="money">${money(data.amount)}</td><td>—</td><td class="money">${money(data.amount)}</td></tr></tbody></table></div>
+<div class="total-area"><div class="bank-card"><div class="bank-title">${text.payment}</div>${[
+    [
+      text.bank,
+      available(
+        seller.bank_name,
+        fa ? 'اقتصادنوین' : 'Eghtesad Novin'
+      ),
+    ],
+    [
+      text.iban,
+      available(seller.iban, seller.sheba, 'IR770550011744507450752001'),
+    ],
+    [text.account, available(seller.account_number)],
+    [text.accountName, legalSellerName],
+  ]
+    .map(
+      ([label, value]) =>
+        `<div class="bank-line"><span>${label}</span><b>${display(value)}</b></div>`
     )
-  );
-
-export const buildProformaHtml = (raw: ProformaData, language: string) => {
-  const data = (raw as any)?.data ? (raw as any).data : raw;
-  const locale =
-    (language || data?.lang || 'en').toLowerCase() === 'fa' ? 'fa' : 'en';
-  const isFa = locale === 'fa';
-  const copy = getWalletCopy(locale).proforma;
-  const dir = isFa ? 'rtl' : 'ltr';
-  const displayDate = isFa ? toJalaliTehran(data?.date) : data?.date || '';
-  const buyer: LooseRecord = data?.buyer || {};
-  const seller: LooseRecord = data?.seller || {};
-  const buyerIsLegal = isLegalBuyer(buyer);
-  const currencyLabel = getWalletCopy(locale).currency;
-  const quantity = pick(data?.service?.quantity, (data as any)?.quantity, 1);
-  const serviceDescription = pick(
-    data?.service?.description,
-    (data as any)?.service_description,
-    copy.defaultServiceDescription
-  );
-  const logoUrl = `${window.location.origin}/Jazebeh.png`;
-
-  const sellerName = pick(
-    pickFrom(seller, 'name', 'company_name', 'companyName'),
-    isFa ? DEFAULT_SELLER.name_fa : DEFAULT_SELLER.name_en
-  );
-  const sellerAddress = pick(
-    pickFrom(seller, 'address', 'company_address', 'companyAddress'),
-    isFa ? DEFAULT_SELLER.address_fa : DEFAULT_SELLER.address_en
-  );
-  const sellerNationalId = pick(
-    pickFrom(seller, 'national_id', 'nationalId'),
-    DEFAULT_SELLER.national_id
-  );
-  const sellerRegistrationNumber = pick(
-    pickFrom(seller, 'registration_number', 'registrationNumber'),
-    DEFAULT_SELLER.registration_number
-  );
-  const sellerPostalCode = pick(
-    pickFrom(seller, 'postal_code', 'postalCode'),
-    DEFAULT_SELLER.postal_code
-  );
-  const sellerPhone = pick(
-    pickFrom(seller, 'phone', 'landline', 'company_phone', 'companyPhone'),
-    DEFAULT_SELLER.phone
-  );
-  const sellerBankName = pick(
-    pickFrom(
-      seller,
-      'bank_name',
-      'bankName',
-      isFa ? 'bank_name_fa' : 'bank_name_en'
-    ),
-    isFa ? DEFAULT_SELLER.bank_name_fa : DEFAULT_SELLER.bank_name_en
-  );
-  const sellerBranchName = pick(
-    pickFrom(seller, 'branch_name', 'branchName', 'bank_branch', 'bankBranch'),
-    isFa ? DEFAULT_SELLER.branch_fa : DEFAULT_SELLER.branch_en
-  );
-  const sellerIban = pick(
-    pickFrom(seller, 'iban', 'sheba', 'sheba_number', 'shebaNumber'),
-    DEFAULT_SELLER.iban
-  );
-
-  const buyerFullName = pick(
-    buyer.full_name,
-    buyer.name,
-    [buyer.representative_first_name, buyer.representative_last_name]
-      .filter(Boolean)
-      .join(' '),
-    buyer.company_name
-  );
-
-  const sellerRows = [
-    [copy.sellerCompanyName, sellerName],
-    [copy.sellerNationalId, sellerNationalId],
-    [copy.sellerRegistrationNumber, sellerRegistrationNumber],
-    [copy.sellerAddress, sellerAddress],
-    [copy.sellerPostalCode, sellerPostalCode],
-    [copy.sellerPhone, sellerPhone],
-  ];
-
-  const legalBuyerRows = [
-    [copy.buyerCompanyName, pick(buyer.company_name, buyer.name)],
-    [copy.buyerNationalId, buyer.national_id],
-    [copy.buyerRegistrationNumber, buyer.registration_number],
-    [copy.buyerEconomicCode, buyer.economic_code],
-    [copy.buyerRepresentativeName, buyerFullName],
-    [copy.buyerPhone, pick(buyer.phone, buyer.mobile, buyer.company_phone)],
-    [copy.buyerAddress, pick(buyer.address, buyer.company_address)],
-    [copy.buyerPostalCode, buyer.postal_code],
-  ];
-
-  const individualBuyerRows = [
-    [copy.buyerFullName, buyerFullName],
-    [copy.buyerNationalCode, pick(buyer.national_code, buyer.national_id)],
-    [copy.buyerMobile, pick(buyer.mobile, buyer.phone, buyer.company_phone)],
-    [copy.buyerAddress, pick(buyer.address, buyer.company_address)],
-    [copy.buyerPostalCode, buyer.postal_code],
-    [copy.buyerEmail, buyer.email],
-  ];
-
-  const buyerRows = buyerIsLegal ? legalBuyerRows : individualBuyerRows;
-  const footerNotes = data?.notes
-    ? `<div class="notes">${escapeHtml(data.notes)}</div>`
-    : '';
-
-  return `<!doctype html>
-<html lang="${locale}" dir="${dir}">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(copy.documentTitle)}${data?.invoice_number ? ` | ${escapeHtml(data.invoice_number)}` : ''}</title>
-  <style>
-    :root {
-      --jazebeh-blue: #005ae1;
-      --jazebeh-blue-deep: #234b9b;
-      --jazebeh-red: #ff2332;
-      --surface: #f6f8fc;
-      --card: #ffffff;
-      --ink: #101828;
-      --muted: #667085;
-      --line: #e4e7ec;
-      --radius-lg: 24px;
-      --radius-md: 18px;
-      --shadow: 0 18px 50px rgba(16, 24, 40, 0.08);
-      --shadow-soft: 0 10px 30px rgba(16, 24, 40, 0.06);
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: 'Inter', 'Helvetica', sans-serif;
-      background:
-        radial-gradient(circle at top right, rgba(0, 90, 225, 0.13), transparent 34%),
-        radial-gradient(circle at top left, rgba(255, 35, 50, 0.10), transparent 28%),
-        var(--surface);
-      color: var(--ink);
-      line-height: 1.8;
-    }
-    html[lang='fa'] body { font-family: 'Vazirmatn', 'IRANSans', 'Tahoma', sans-serif; }
-    .page-shell { width: min(1180px, calc(100% - 40px)); margin: 32px auto; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 20px; }
-    .brand { display: flex; align-items: center; gap: 14px; }
-    .brand-logo { width: 62px; height: 62px; object-fit: contain; display: block; }
-    .brand-title { display: flex; flex-direction: column; gap: 2px; }
-    .brand-title strong { font-size: 22px; font-weight: 900; letter-spacing: -0.5px; }
-    .brand-title span { color: var(--muted); font-size: 13px; }
-    .btn {
-      border: 0;
-      border-radius: 14px;
-      padding: 11px 16px;
-      font-family: inherit;
-      font-weight: 800;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      color: #fff;
-      background: linear-gradient(135deg, var(--jazebeh-blue), var(--jazebeh-blue-deep));
-      box-shadow: 0 12px 24px rgba(0, 90, 225, 0.22);
-      white-space: nowrap;
-      cursor: pointer;
-    }
-    .invoice-card {
-      background: rgba(255, 255, 255, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.72);
-      border-radius: 32px;
-      box-shadow: var(--shadow);
-      overflow: hidden;
-      backdrop-filter: blur(16px);
-    }
-    .invoice-hero {
-      position: relative;
-      padding: 34px 34px 28px;
-      background: linear-gradient(135deg, rgba(0, 90, 225, 0.10), rgba(255, 35, 50, 0.05)), #fff;
-      border-bottom: 1px solid var(--line);
-      overflow: hidden;
-    }
-    .invoice-hero::before {
-      content: "";
-      position: absolute;
-      inset-inline-start: -90px;
-      top: 28px;
-      width: 330px;
-      height: 92px;
-      background: linear-gradient(90deg, rgba(0, 90, 225, 0.14), rgba(255, 35, 50, 0.11));
-      border-radius: 999px;
-      transform: rotate(-18deg);
-    }
-    .hero-content {
-      position: relative;
-      display: grid;
-      grid-template-columns: 1.2fr 0.8fr;
-      gap: 24px;
-      align-items: end;
-      z-index: 1;
-    }
-    h1 { margin: 0 0 8px; font-size: clamp(28px, 4vw, 42px); font-weight: 950; letter-spacing: -1.4px; }
-    .hero-copy { margin: 0; color: var(--muted); max-width: 620px; font-size: 15px; }
-    .invoice-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .meta-item {
-      background: #fff;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-md);
-      padding: 14px 16px;
-      box-shadow: var(--shadow-soft);
-    }
-    .meta-item span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
-    .meta-item strong { font-size: 16px; font-weight: 900; }
-    .invoice-body { padding: 28px 34px 34px; }
-    .section-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-bottom: 20px; }
-    .info-box, .service-box, .summary-box, .bank-box {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-lg);
-      box-shadow: var(--shadow-soft);
-    }
-    .box-header, .bank-box-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 18px 20px;
-      border-bottom: 1px solid var(--line);
-    }
-    .box-header h2, .bank-box-header h2 { margin: 0; font-size: 17px; font-weight: 950; letter-spacing: -0.3px; }
-    .info-list { padding: 14px 20px 20px; display: grid; gap: 9px; }
-    .info-row { display: grid; grid-template-columns: 150px 1fr; gap: 14px; align-items: start; min-height: 30px; }
-    .label { color: var(--muted); font-size: 13px; font-weight: 700; }
-    .value { color: var(--ink); font-size: 14px; font-weight: 800; word-break: break-word; }
-    .service-box { overflow: hidden; margin-bottom: 20px; }
-    .table-wrap { width: 100%; overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 820px; background: #fff; }
-    th, td {
-      padding: 16px 18px;
-      border-bottom: 1px solid var(--line);
-      text-align: left;
-      vertical-align: middle;
-      font-size: 14px;
-    }
-    html[dir='rtl'] th, html[dir='rtl'] td { text-align: right; }
-    th { color: var(--muted); background: #f9fafb; font-size: 12px; font-weight: 900; white-space: nowrap; }
-    td { font-weight: 800; }
-    .money { white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .summary-area { display: grid; grid-template-columns: 1fr 380px; gap: 18px; align-items: start; }
-    .summary-box { overflow: hidden; margin-inline-start: auto; width: 100%; max-width: 380px; }
-    .summary-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 18px; border-bottom: 1px solid var(--line); font-weight: 850; }
-    .summary-row span:first-child { color: var(--muted); font-size: 13px; }
-    .summary-row span:last-child { font-size: 15px; }
-    .summary-row.total { background: linear-gradient(135deg, var(--jazebeh-blue), var(--jazebeh-blue-deep)); color: #fff; border-bottom: 0; padding: 20px 18px; }
-    .summary-row.total span { color: #fff; }
-    .summary-row.total span:last-child { font-size: 22px; font-weight: 950; }
-    .bank-box {
-      margin-top: 22px;
-      background: linear-gradient(135deg, rgba(0, 90, 225, 0.08), rgba(255, 35, 50, 0.04)), #fff;
-      border-color: #d6e4ff;
-      overflow: hidden;
-    }
-    .bank-info { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; padding: 22px 20px; align-items: center; }
-    .iban-card { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 18px 20px; }
-    .iban-label { display: block; color: var(--muted); font-size: 13px; font-weight: 800; margin-bottom: 8px; }
-    .iban-value {
-      direction: ltr;
-      text-align: left;
-      display: block;
-      color: var(--jazebeh-blue-deep);
-      font-size: clamp(22px, 3vw, 32px);
-      font-weight: 950;
-      letter-spacing: 1px;
-      line-height: 1.4;
-      word-break: break-all;
-    }
-    .bank-detail-list { display: grid; gap: 10px; }
-    .bank-detail-row { display: grid; grid-template-columns: 90px 1fr; gap: 10px; align-items: start; }
-    .bank-detail-row .value { font-size: 15px; font-weight: 900; }
-    .footer-strip { margin-top: 22px; color: var(--muted); font-size: 12px; border-top: 1px dashed var(--line); padding-top: 18px; }
-    .footer-strip strong { color: var(--ink); }
-    .notes { margin-top: 20px; color: var(--ink); font-size: 13px; }
-    @media (max-width: 920px) {
-      .hero-content, .section-grid, .summary-area, .bank-info { grid-template-columns: 1fr; }
-      .topbar { align-items: flex-start; flex-direction: column; }
-      .summary-box { max-width: 100%; }
-    }
-    @media (max-width: 620px) {
-      .page-shell { width: min(100% - 24px, 1180px); margin: 18px auto; }
-      .invoice-hero, .invoice-body { padding: 22px 18px; }
-      .invoice-meta { grid-template-columns: 1fr; }
-      .info-row { grid-template-columns: 1fr; gap: 2px; }
-    }
-    @media print {
-      body { background: #fff; }
-      .page-shell { width: 100%; margin: 0; }
-      .topbar .actions { display: none; }
-      .invoice-card, .info-box, .service-box, .summary-box, .bank-box, .meta-item { box-shadow: none; }
-      .invoice-card { border-radius: 0; border: 0; }
-      .invoice-hero::before { display: none; }
-    }
-  </style>
-</head>
-<body>
-  <main class="page-shell">
-    <header class="topbar">
-      <div class="brand" aria-label="${escapeHtml(copy.brandName)}">
-        <img class="brand-logo" src="${escapeHtml(logoUrl)}" alt="${escapeHtml(copy.logoAlt)}" />
-        <div class="brand-title">
-          <strong>${escapeHtml(copy.brandName)}</strong>
-          <span>${escapeHtml(copy.brandSubtitle)}</span>
-        </div>
-      </div>
-      <nav class="actions" aria-label="${escapeHtml(copy.actionsLabel)}">
-        <button class="btn" type="button" onclick="window.print()">${escapeHtml(copy.downloadPdf)}</button>
-      </nav>
-    </header>
-
-    <section class="invoice-card" aria-label="${escapeHtml(copy.documentTitle)}">
-      <div class="invoice-hero">
-        <div class="hero-content">
-          <div>
-            <h1>${escapeHtml(copy.documentTitle)}</h1>
-            <p class="hero-copy">${escapeHtml(copy.heroCopy)}</p>
-          </div>
-          <div class="invoice-meta">
-            <div class="meta-item">
-              <span>${escapeHtml(copy.proformaNumber)}</span>
-              <strong>${valueOrDash(data?.invoice_number)}</strong>
-            </div>
-            <div class="meta-item">
-              <span>${escapeHtml(copy.issueDate)}</span>
-              <strong>${valueOrDash(displayDate)}</strong>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="invoice-body">
-        <div class="section-grid">
-          <article class="info-box" aria-label="${escapeHtml(copy.sellerInfo)}">
-            <div class="box-header"><h2>${escapeHtml(copy.sellerInfo)}</h2></div>
-            <div class="info-list">
-              ${sellerRows
-                .map(
-                  ([label, value]) =>
-                    `<div class="info-row"><span class="label">${escapeHtml(label)}</span><span class="value">${valueOrDash(value)}</span></div>`
-                )
-                .join('')}
-            </div>
-          </article>
-
-          <article class="info-box" aria-label="${escapeHtml(copy.buyerInfo)}">
-            <div class="box-header"><h2>${escapeHtml(copy.buyerInfo)}</h2></div>
-            <div class="info-list">
-              ${buyerRows
-                .map(
-                  ([label, value]) =>
-                    `<div class="info-row"><span class="label">${escapeHtml(label)}</span><span class="value">${valueOrDash(value)}</span></div>`
-                )
-                .join('')}
-            </div>
-          </article>
-        </div>
-
-        <section class="service-box" aria-label="${escapeHtml(copy.serviceAndAmounts)}">
-          <div class="box-header"><h2>${escapeHtml(copy.serviceHeader)}</h2></div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>${escapeHtml(copy.row)}</th>
-                  <th>${escapeHtml(copy.serviceDescription)}</th>
-                  <th>${escapeHtml(copy.quantity)}</th>
-                  <th>${escapeHtml(copy.netAmount)}</th>
-                  <th>${escapeHtml(copy.taxAmount)}</th>
-                  <th>${escapeHtml(copy.totalAmount)}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>${numberFmt(1, locale)}</td>
-                  <td>${valueOrDash(serviceDescription)}</td>
-                  <td>${numberFmt(quantity, locale) || '1'}</td>
-                  <td class="money">${moneyFmt(data?.amount, locale, currencyLabel)}</td>
-                  <td class="money">${moneyFmt(data?.tax, locale, currencyLabel)}</td>
-                  <td class="money">${moneyFmt(data?.amount_with_tax, locale, currencyLabel)}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <div class="summary-area">
-          <div></div>
-          <section class="summary-box" aria-label="${escapeHtml(copy.summaryTitle)}">
-            <div class="summary-row"><span>${escapeHtml(copy.netAmount)}</span><span class="money">${moneyFmt(data?.amount, locale, currencyLabel)}</span></div>
-            <div class="summary-row"><span>${escapeHtml(copy.taxAmount)}</span><span class="money">${moneyFmt(data?.tax, locale, currencyLabel)}</span></div>
-            <div class="summary-row total"><span>${escapeHtml(copy.payableAmount)}</span><span class="money">${moneyFmt(data?.amount_with_tax, locale, currencyLabel)}</span></div>
-          </section>
-        </div>
-
-        <section class="bank-box" aria-label="${escapeHtml(copy.paymentInfo)}">
-          <div class="bank-box-header"><h2>${escapeHtml(copy.paymentInfo)}</h2></div>
-          <div class="bank-info">
-            <div class="iban-card">
-              <span class="iban-label">${escapeHtml(copy.iban)}</span>
-              <strong class="iban-value">${valueOrDash(sellerIban)}</strong>
-            </div>
-            <div class="bank-detail-list">
-              <div class="bank-detail-row"><span class="label">${escapeHtml(copy.bank)}</span><span class="value">${valueOrDash(sellerBankName)}</span></div>
-              <div class="bank-detail-row"><span class="label">${escapeHtml(copy.branch)}</span><span class="value">${valueOrDash(sellerBranchName)}</span></div>
-            </div>
-          </div>
-        </section>
-
-        ${footerNotes}
-        <footer class="footer-strip"><strong>${escapeHtml(copy.brandName)}</strong></footer>
-      </div>
-    </section>
-  </main>
-</body>
-</html>`;
+    .join('')}</div><div class="totals">${[
+    [text.subtotal, data.amount],
+    [text.tax, data.tax],
+    [text.payable, data.amount_with_tax],
+  ]
+    .map(
+      ([label, value]) =>
+        `<div class="row"><div>${label}</div><div class="money">${money(value)}</div></div>`
+    )
+    .join('')}</div></div>
+<div class="note">${text.notes} ${display(data.notes)}</div><div class="signatures"><div class="sign">${text.sellerSign}<img class="stamp" src="${asset}/invoice-stamp.png" alt=""></div><div class="sign">${text.buyerSign}</div></div><footer class="footer"><span>Jazebeh</span><span>jazebeh.ir</span><span>${text.currency}</span></footer></main></body></html>`;
 };
 
 export const openProformaPreview = (data: ProformaData, language: string) => {
-  const html = buildProformaHtml(data, language);
-  const blob = new Blob([html], { type: 'text/html' });
+  const blob = new Blob([buildProformaHtml(data, language)], {
+    type: 'text/html',
+  });
   const url = URL.createObjectURL(blob);
   const win = window.open(url, '_blank');
   if (!win) {
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `proforma-${data.invoice_number || 'preview'}.html`;
-    a.click();
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `proforma-${data.invoice_number || 'preview'}.html`;
+    link.click();
     URL.revokeObjectURL(url);
   } else {
     win.focus();
     win.onload = () => URL.revokeObjectURL(url);
   }
 };
-
-function toJalaliTehran(iso?: string) {
-  try {
-    if (!iso) return '';
-    const date = new Date(iso);
-    const fmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-      timeZone: 'Asia/Tehran',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    });
-    return fmt.format(date);
-  } catch {
-    return iso || '';
-  }
-}
