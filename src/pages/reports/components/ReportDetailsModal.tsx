@@ -496,14 +496,14 @@ const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
             label={copy.modal.audienceGrades}
             value={audienceGrades}
           />
-          <ReportField
+          {/* <ReportField
             label={copy.modal.sex}
             value={formatDisplayValue(campaign.sex)}
           />
           <ReportField
             label={copy.modal.cities}
             value={joinValues(campaign.city)}
-          />
+          /> */}
           {/*
           <ReportField
             label={copy.modal.bundleCategory}
