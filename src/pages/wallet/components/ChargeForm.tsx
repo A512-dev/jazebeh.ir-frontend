@@ -1,7 +1,11 @@
 import React from 'react';
 import Button from '../../../components/ui/Button';
 import { WalletCopy } from '../translations';
-import { formatChargeDescription, normalizeAmountDigits } from '../utils';
+import {
+  formatChargeDescription,
+  formatWalletAmountInput,
+  normalizeAmountDigits,
+} from '../utils';
 import { MAX_WALLET_CHARGE } from '../constants';
 
 interface ChargeFormProps {
@@ -36,15 +40,25 @@ const ChargeForm: React.FC<ChargeFormProps> = ({
   const updateInput = (
     input: HTMLInputElement,
     value: string,
-    cursor: number
+    cursor: number,
+    editingFormattedDigits = false
   ) => {
-    const digits = normalizeAmountDigits(value);
-    const digitsBeforeCursor = normalizeAmountDigits(
-      value.slice(0, cursor)
-    ).length;
+    // Digit edits can temporarily disturb commas inserted by our formatter.
+    // Pasted/replacement values use strict grouping validation instead.
+    const digits = normalizeAmountDigits(
+      editingFormattedDigits ? value.replace(/[,٬]/g, '') : value
+    );
+    const prefix = value.slice(0, cursor);
+    const digitsBeforeCursor = (
+      /^\d*$/.test(digits) ? prefix.replace(/[,٬]/g, '') : prefix
+    ).trimStart().length;
     onAmountChange(digits);
     requestAnimationFrame(() => {
       if (document.activeElement !== input) return;
+      if (!/^\d*$/.test(digits)) {
+        input.setSelectionRange(digitsBeforeCursor, digitsBeforeCursor);
+        return;
+      }
       let position = 0;
       let seen = 0;
       while (position < input.value.length && seen < digitsBeforeCursor) {
@@ -70,16 +84,43 @@ const ChargeForm: React.FC<ChargeFormProps> = ({
           inputMode='numeric'
           dir='ltr'
           id='chargeAmount'
-          value={inputValue.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-          onChange={event =>
+          value={formatWalletAmountInput(inputValue)}
+          onChange={event => {
+            const nativeEvent = event.nativeEvent as InputEvent;
+            const editingFormattedDigits =
+              /^\d*$/.test(inputValue) &&
+              (nativeEvent.inputType?.startsWith('delete') ||
+                (['insertText', 'insertCompositionText'].includes(
+                  nativeEvent.inputType
+                ) &&
+                  /^[0-9۰-۹٠-٩]+$/.test(nativeEvent.data || '')));
             updateInput(
               event.currentTarget,
               event.currentTarget.value,
-              event.currentTarget.selectionStart ?? 0
-            )
-          }
+              event.currentTarget.selectionStart ?? 0,
+              editingFormattedDigits
+            );
+          }}
+          onPaste={event => {
+            const pasted = normalizeAmountDigits(
+              event.clipboardData.getData('text/plain')
+            );
+            if (!/^\d+$/.test(pasted) || !/^\d*$/.test(inputValue)) return;
+            event.preventDefault();
+            const input = event.currentTarget;
+            const start = input.selectionStart ?? input.value.length;
+            const end = input.selectionEnd ?? start;
+            const prefix = input.value.slice(0, start).replace(/,/g, '');
+            const suffix = input.value.slice(end).replace(/,/g, '');
+            updateInput(
+              input,
+              prefix + pasted + suffix,
+              prefix.length + pasted.length
+            );
+          }}
           onKeyDown={event => {
             const input = event.currentTarget;
+            if (!/^\d*$/.test(inputValue)) return;
             const start = input.selectionStart ?? 0;
             const end = input.selectionEnd ?? 0;
             if (start !== end) return;
@@ -88,14 +129,16 @@ const ChargeForm: React.FC<ChargeFormProps> = ({
               updateInput(
                 input,
                 input.value.slice(0, start - 2) + input.value.slice(start),
-                start - 2
+                start - 2,
+                true
               );
             } else if (event.key === 'Delete' && input.value[start] === ',') {
               event.preventDefault();
               updateInput(
                 input,
                 input.value.slice(0, start) + input.value.slice(start + 2),
-                start
+                start,
+                true
               );
             }
           }}

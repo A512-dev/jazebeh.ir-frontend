@@ -4,6 +4,7 @@ import Button from '../../../components/ui/Button';
 import { campaignLevelI18n } from '../../../components/campaign/segment/segmentTranslations';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { apiService } from '../../../services/api';
+import { parseCapacityInput } from '../utils/parseCapacityInput';
 import type {
   ListSmartTargetingTagsParams,
   ListSmartTargetingTagsResponse,
@@ -22,7 +23,7 @@ const reportCopy = {
     selectionError:
       'The campaign’s tag selection could not be loaded. Selection indicators are unavailable.',
     selectionUnavailable: 'Selection unavailable',
-    capacityError: 'Enter a finite whole number for capacity.',
+    capacityError: 'Enter a whole number between 0 and {maximum} for capacity.',
     noResults: 'No tags match these filters.',
     selectedOnly: 'Selected tags only',
     noSelectedResults: 'No selected tags match these filters.',
@@ -51,7 +52,7 @@ const reportCopy = {
     selectionError:
       'بارگذاری برچسب‌های انتخاب‌شده این ارسال ناموفق بود. وضعیت انتخاب در دسترس نیست.',
     selectionUnavailable: 'وضعیت انتخاب در دسترس نیست',
-    capacityError: 'برای ظرفیت، یک عدد صحیح و متناهی وارد کنید.',
+    capacityError: 'برای ظرفیت، عدد صحیحی بین ۰ و {maximum} وارد کنید.',
     noResults: 'هیچ برچسبی با این فیلترها پیدا نشد.',
     selectedOnly: 'فقط برچسب‌های انتخاب‌شده',
     noSelectedResults: 'هیچ برچسب انتخاب‌شده‌ای با این فیلترها پیدا نشد.',
@@ -100,6 +101,7 @@ const metrics = [
 ] as const;
 
 interface Props {
+  campaignUuid: string;
   bundleId?: number | null;
   accessToken: string | null;
   selectedTagIds: number[] | null;
@@ -108,6 +110,7 @@ interface Props {
 }
 
 const ReportSmartTargetingTagsTable: React.FC<Props> = ({
+  campaignUuid,
   bundleId,
   accessToken,
   selectedTagIds,
@@ -126,10 +129,6 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
     selectedTagIds === null
       ? null
       : [...new Set(selectedTagIds)].sort((a, b) => a - b).join(',');
-  const selectedCacheRef = useRef<{
-    key: string;
-    data: ListSmartTargetingTagsResponse;
-  } | null>(null);
   const [capacity, setCapacity] = useState('');
   const [query, setQuery] = useState<ListSmartTargetingTagsParams>({
     page: 1,
@@ -143,9 +142,8 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
   const [refresh, setRefresh] = useState(0);
   const pendingRef = useRef(false);
   const pagesRef = useRef(new Map<number, SmartTargetingTagItem[]>());
-  const validCapacity =
-    capacity.trim() === '' ||
-    (Number.isFinite(Number(capacity)) && Number.isInteger(Number(capacity)));
+  const parsedCapacity = parseCapacityInput(capacity);
+  const validCapacity = capacity.trim() === '' || parsedCapacity !== null;
   const validBundle = Number.isInteger(bundleId) && Number(bundleId) > 0;
 
   useEffect(() => {
@@ -153,7 +151,7 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
     const timer = window.setTimeout(() => {
       const nextSearch = search.trim();
       const nextCapacity =
-        capacity.trim() === '' ? undefined : Number(capacity);
+        capacity.trim() === '' ? undefined : (parsedCapacity ?? undefined);
       setQuery(current =>
         current.search === nextSearch && current.capacity === nextCapacity
           ? current
@@ -161,11 +159,14 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
       );
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [search, capacity, validCapacity]);
+  }, [search, capacity, parsedCapacity, validCapacity]);
 
   useEffect(() => {
     if (!validBundle || !accessToken) return;
-    if (selectedOnly && (selectionKey === null || selectionError)) {
+    if (
+      selectedOnly &&
+      (selectionKey === null || selectionError || !campaignUuid.trim())
+    ) {
       setRows([]);
       setPagination(null);
       setLoading(false);
@@ -180,85 +181,26 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
     void (async () => {
       try {
         let data: ListSmartTargetingTagsResponse;
-        if (selectedOnly) {
-          const ids = new Set(
-            (selectionKey || '').split(',').filter(Boolean).map(Number)
-          );
-          // The bundle API has no selected-only filter. Walk its filtered,
-          // sorted pages so selections beyond the visible page are included.
-          const cacheKey = JSON.stringify([
-            bundleId,
-            accessToken,
-            query.search,
-            query.capacity,
-            query.sort_by,
-            query.sort_direction,
-            selectionKey,
-            refresh,
-          ]);
-          if (selectedCacheRef.current?.key === cacheKey) {
-            data = selectedCacheRef.current.data;
-          } else {
-            const matches = new Map<number, SmartTargetingTagItem>();
-            let firstData: ListSmartTargetingTagsResponse | undefined;
-            if (ids.size > 0) {
-              for (let page = 1; ; page += 1) {
-                const response = await apiService.listBundleSmartTargetingTags(
-                  bundleId as number,
-                  { ...query, page, page_size: 100 },
-                  controller.signal
-                );
-                if (controller.signal.aborted) return;
-                if (!response.success || !response.data)
-                  throw new Error('Tag request failed');
-                firstData = firstData || response.data;
-                response.data.items.forEach(row => {
-                  if (ids.has(row.tag_id)) matches.set(row.tag_id, row);
-                });
-                if (
-                  page >= response.data.pagination.total_pages ||
-                  matches.size === ids.size
-                )
-                  break;
-              }
-            }
-            data = {
-              items: [...matches.values()],
-              pagination: {
-                page: 1,
-                limit: 100,
-                total_items: matches.size,
-                total_pages: 1,
-              },
-              selected_tag_ids: [],
-              summary: {
-                selected_tag_count: ids.size,
-                selected_raw_capacity: 0,
-              },
-              evaluation_available: firstData?.evaluation_available === true,
-            };
-            selectedCacheRef.current = { key: cacheKey, data };
-          }
+        if (selectedOnly && selectionKey === '') {
           data = {
-            ...data,
-            items: data.items.slice(
-              (query.page - 1) * query.page_size,
-              query.page * query.page_size
-            ),
+            items: [],
             pagination: {
-              page: query.page,
+              page: 1,
               limit: query.page_size,
-              total_items: data.items.length,
-              total_pages: Math.max(
-                1,
-                Math.ceil(data.items.length / query.page_size)
-              ),
+              total_items: 0,
+              total_pages: 0,
             },
+            selected_tag_ids: [],
+            summary: { selected_tag_count: 0, selected_raw_capacity: 0 },
+            evaluation_available: false,
           };
         } else {
           const response = await apiService.listBundleSmartTargetingTags(
             bundleId as number,
-            query,
+            {
+              ...query,
+              ...(selectedOnly ? { selected_campaign_uuid: campaignUuid } : {}),
+            },
             controller.signal
           );
           if (controller.signal.aborted) return;
@@ -293,6 +235,7 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
     return () => controller.abort();
   }, [
     accessToken,
+    campaignUuid,
     bundleId,
     validBundle,
     query,
@@ -357,7 +300,14 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
             variant='outline'
             size='sm'
             disabled={loading || !validBundle || !accessToken}
-            onClick={() => setRefresh(value => value + 1)}
+            onClick={() => {
+              pendingRef.current = true;
+              pagesRef.current.clear();
+              setRows([]);
+              setPagination(null);
+              setQuery(current => ({ ...current, page: 1 }));
+              setRefresh(value => value + 1);
+            }}
           >
             {loading ? labels.refreshing : labels.retry}
           </Button>
@@ -378,6 +328,8 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
             {labels.capacityLabel}
             <input
               type='number'
+              min={0}
+              max={Number.MAX_SAFE_INTEGER}
               step={1}
               value={capacity}
               onChange={event => setCapacity(event.target.value)}
@@ -434,7 +386,10 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
             type='checkbox'
             checked={selectedOnly}
             disabled={
-              !selectedOnly && (selectedTagIds === null || selectionError)
+              !selectedOnly &&
+              (selectedTagIds === null ||
+                selectionError ||
+                !campaignUuid.trim())
             }
             onChange={event => {
               setSelectedOnly(event.target.checked);
@@ -449,7 +404,10 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
         </label>
         {!validCapacity ? (
           <p role='alert' className='text-sm text-red-600'>
-            {copy.capacityError}
+            {copy.capacityError.replace(
+              '{maximum}',
+              Number.MAX_SAFE_INTEGER.toLocaleString(locale)
+            )}
           </p>
         ) : null}
         {selectionError ? (

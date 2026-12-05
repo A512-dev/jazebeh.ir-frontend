@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { CampaignData, CampaignSegment } from '../../../types/campaign';
 import { serializeCampaignPayload } from '../../../utils/campaignUtils';
 import { apiService } from '../../../services/api';
+import { hasValidSmartTargetingScoreClasses } from '../../../utils/smartTargetingCapacity';
 
 interface SmartTargetingTestSamplingSyncOptions {
   campaignData: CampaignData;
@@ -35,6 +36,9 @@ export const useSmartTargetingTestSamplingSync = ({
 
     if (
       !enabled ||
+      !hasValidSmartTargetingScoreClasses(
+        campaignData.segment.smartTargetingScoreClasses
+      ) ||
       !campaignData.uuid.trim() ||
       campaignData.segment.smartTargetingTestSamplingInputsDirty !== true ||
       campaignData.segment.smartTargetingSelectionOrderPending === true

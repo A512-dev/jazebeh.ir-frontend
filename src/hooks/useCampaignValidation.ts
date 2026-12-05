@@ -6,7 +6,10 @@ import {
   MAX_CAMPAIGN_STRING_LENGTH,
   validateCampaignContent,
 } from '../utils/campaignUtils';
-import { isCurrentUsableSmartTargetingCapacity } from '../utils/smartTargetingCapacity';
+import {
+  hasValidSmartTargetingScoreClasses,
+  isCurrentUsableSmartTargetingCapacity,
+} from '../utils/smartTargetingCapacity';
 import { getSmartTargetingExactCapacityInputKey } from '../utils/smartTargetingExecutionCalculation';
 import {
   hasUsableSmartTargetingTestPreview,
@@ -50,16 +53,9 @@ export const useCampaignValidation = (
       Number.isSafeInteger(
         (segment.sampleSizePerTag ?? 0) * (segment.selectedTagIds?.length ?? 0)
       );
-    const smartTargetingTestScoreClassesValid =
-      Array.isArray(segment.smartTargetingScoreClasses) &&
-      segment.smartTargetingScoreClasses.length > 0 &&
-      segment.smartTargetingScoreClasses.length <= 3 &&
-      segment.smartTargetingScoreClasses.every(
-        scoreClass =>
-          scoreClass === 'A' || scoreClass === 'B' || scoreClass === 'C'
-      ) &&
-      new Set(segment.smartTargetingScoreClasses).size ===
-        segment.smartTargetingScoreClasses.length;
+    const smartTargetingScoreClassesValid = hasValidSmartTargetingScoreClasses(
+      segment.smartTargetingScoreClasses
+    );
     const audienceGradesValid =
       (segment.audienceGrades?.length ?? 0) <= 3 &&
       (segment.audienceGrades ?? []).every(
@@ -88,7 +84,7 @@ export const useCampaignValidation = (
       (!isTargetAudienceExcelFileMode || excelFileUploaded) &&
       (!isSmartTargetingMode || hasSmartTargetingSelection) &&
       (!isSmartTargetingTest || sampleSizePerTagValid) &&
-      (!isSmartTargetingTest || smartTargetingTestScoreClassesValid) &&
+      (!isSmartTargetingMode || smartTargetingScoreClassesValid) &&
       (!isSmartTargetingTest ||
         segment.smartTargetingSelectionOrderPending !== true) &&
       (isTargetAudienceExcelFileMode ||
@@ -348,16 +344,10 @@ export const useCampaignValidation = (
             errors.push('Sample Size per Tag must be a positive whole number');
           }
           if (
-            isSmartTargetingTest &&
-            (!Array.isArray(campaignData.segment.smartTargetingScoreClasses) ||
-              campaignData.segment.smartTargetingScoreClasses.length === 0 ||
-              campaignData.segment.smartTargetingScoreClasses.length > 3 ||
-              !campaignData.segment.smartTargetingScoreClasses.every(
-                scoreClass =>
-                  scoreClass === 'A' || scoreClass === 'B' || scoreClass === 'C'
-              ) ||
-              new Set(campaignData.segment.smartTargetingScoreClasses).size !==
-                campaignData.segment.smartTargetingScoreClasses.length)
+            isSmartTargetingMode &&
+            !hasValidSmartTargetingScoreClasses(
+              campaignData.segment.smartTargetingScoreClasses
+            )
           ) {
             errors.push('Please select at least one audience score class');
           }

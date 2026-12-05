@@ -19,6 +19,7 @@ import {
   AutoSelectSmartTargetingTagsRequest,
   CampaignActionMetric,
   ListSmartTargetingTagsParams,
+  ListBundleSmartTargetingTagsParams,
   ExportCampaignAudienceReportRequest,
   ListSmartTargetingTagsResponse,
   ListSMSCampaignsParams,
@@ -1278,7 +1279,7 @@ class ApiService {
 
   async listBundleSmartTargetingTags(
     bundleId: number,
-    params: ListSmartTargetingTagsParams,
+    params: ListBundleSmartTargetingTagsParams,
     signal?: AbortSignal
   ): Promise<ApiResponse<ListSmartTargetingTagsResponse>> {
     if (!Number.isInteger(bundleId) || bundleId <= 0) {
@@ -1308,6 +1309,10 @@ class ApiService {
     if (params.sort_by) query.set('sort_by', params.sort_by);
     if (params.sort_direction) {
       query.set('sort_direction', params.sort_direction);
+    }
+
+    if (params.selected_campaign_uuid?.trim()) {
+      query.set('selected_campaign_uuid', params.selected_campaign_uuid.trim());
     }
 
     const path = config.endpoints.bundles.smartTargetingTags.replace(
@@ -1436,6 +1441,7 @@ class ApiService {
         )
       : [];
     if (
+      scoreClasses.length === 0 ||
       scoreClasses.length > 3 ||
       scoreClasses.some(value => !['A', 'B', 'C'].includes(value))
     ) {
@@ -1450,11 +1456,8 @@ class ApiService {
 
     return this.request<SmartTargetingCapacityCalculationResponse>(endpoint, {
       method: 'POST',
-      // The backend interprets an omitted field as "reuse persisted grades".
-      // The UI interprets no checked class as all classes, so make that intent
-      // explicit and independent of older Campaign state.
       body: JSON.stringify({
-        score_classes: scoreClasses.length > 0 ? scoreClasses : ['A', 'B', 'C'],
+        score_classes: scoreClasses,
       }),
       signal,
     });

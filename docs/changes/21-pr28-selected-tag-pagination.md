@@ -1,0 +1,7 @@
+# PR #28 review correction (finding 7)
+
+Selected-only report tags are now filtered and paginated by the backend using the optional `selected_campaign_uuid` query parameter on the existing bundle tag endpoint. The report passes its campaign UUID with the configured page size and current search, capacity, and sorting filters. The catalog scan and complete-result cache are removed; each page needs one request. A known empty selection still needs no request. Refresh restarts at page one and discards old displayed pages.
+
+The backend checks bundle ownership, campaign ownership, and campaign-to-bundle membership before querying. A parameterized selection predicate filters both count and row queries before pagination, preserving existing bundle metrics and sorting defaults. Unfiltered calls pass a zero selection-filter ID and retain their prior behavior. No selection data is changed and no migration is needed. Deploy the backend before the frontend.
+
+Verification: all 348 frontend tests passed across 56 suites. TypeScript and formatting checks passed; changed-file ESLint reported no errors and the existing unused getBundleCategoryValue import warning in ReportDetailsModal.tsx. Backend business-flow, repository, and handler tests passed against an isolated copy with the prior count response fix included. Current unrelated campaign_flow.go edits still prevent business-flow and handler compilation in the shared backend working tree. Graphify refresh could not run because its CLI is not installed. No unrelated edits were overwritten and no commits were made.
