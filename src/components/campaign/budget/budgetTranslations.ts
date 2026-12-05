@@ -108,7 +108,7 @@ const budgetEn = {
   testMessageRequirementContent: 'Content',
   testMessageRequirementAdlink:
     'Link',
-  testMessageRequirementPlatformOrLineNumber: 'Platform/Line number',
+  testMessageRequirementPlatformOrLineNumber: 'Service/Line number',
   reset: 'Reset',
 };
 
@@ -220,7 +220,7 @@ const budgetFa = {
   testMessageRequirementContent: 'محتوا',
   testMessageRequirementAdlink:
     'لینک',
-  testMessageRequirementPlatformOrLineNumber: 'سرشماره/پلتفرم',
+  testMessageRequirementPlatformOrLineNumber: 'سرشماره/سرویس',
   reset: 'بازنشانی',
 };
 
