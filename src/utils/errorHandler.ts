@@ -1,5 +1,10 @@
 // Error handling utility for mapping backend error codes to user-friendly messages
 
+import {
+  CAMPAIGN_CREATION_STEP_KEY,
+  removeLegacyLevelSelection,
+} from './campaignCreationDraft';
+
 export interface ErrorMessage {
   en: string;
   fa: string;
@@ -699,7 +704,8 @@ export function clearAllUserData(): void {
 export function clearCampaignData(): void {
   // Clear campaign-specific items
   localStorage.removeItem('campaign_creation_data');
-  localStorage.removeItem('campaign_creation_step');
+  localStorage.removeItem(CAMPAIGN_CREATION_STEP_KEY);
+  removeLegacyLevelSelection();
 }
 
 /**

@@ -71,7 +71,7 @@ const BundlesPage: React.FC = () => {
     const jobCategory = isAgency ? getBundleJobCategory(bundle) : '';
     const job = isAgency ? getBundleJob(bundle) : '';
 
-    prepareCampaignCreationDraft(
+    const persisted = prepareCampaignCreationDraft(
       createCampaignCreationDraft({
         segment: {
           campaignTitle: '',
@@ -92,6 +92,16 @@ const BundlesPage: React.FC = () => {
         },
       })
     );
+
+    if (persisted === false) {
+      showError(
+        language === 'fa'
+          ? 'ذخیره پیش‌نویس کمپین ناموفق بود.'
+          : 'Failed to save the campaign draft.',
+        BUNDLE_TOAST_DURATION_MS
+      );
+      return;
+    }
 
     showInfo(
       copy.messages.creatingCampaignFromBundle,

@@ -71,6 +71,8 @@ const CampaignRow: React.FC<CampaignRowProps> = ({
         <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1'>
           <dt>{copy.table.headers.customerFullName}</dt>
           <dd>{campaign.customer_full_name || copy.common.notAvailable}</dd>
+          <dt>{copy.table.headers.bundleTitle}</dt>
+          <dd>{campaign.bundle_title || copy.common.notAvailable}</dd>
           <dt>{copy.table.headers.platform}</dt>
           <dd>{campaign.platform || copy.common.notAvailable}</dd>
           <dt>{copy.table.headers.scheduleAt}</dt>
@@ -149,6 +151,11 @@ const CampaignRow: React.FC<CampaignRowProps> = ({
       </td>
       <TruncatedTableCell
         value={campaign.customer_full_name}
+        emptyLabel={copy.common.notAvailable}
+        alignClass={columnAlignClass}
+      />
+      <TruncatedTableCell
+        value={campaign.bundle_title}
         emptyLabel={copy.common.notAvailable}
         alignClass={columnAlignClass}
       />

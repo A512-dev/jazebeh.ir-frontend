@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { isInaccessible } from '@testing-library/react';
 import { describe, expect, it, jest as jestGlobals } from '@jest/globals';
 import { AdminGetCampaignResponse } from '../../../types/admin';
 import { getAdminCampaignManagementCopy } from '../translations';
@@ -45,10 +46,15 @@ const CampaignRowHarness: React.FC = () => {
 
 describe('CampaignRow mobile fields', () => {
   it('keeps permitted actions visible and reveals secondary fields on demand', () => {
-    const { container } = render(<CampaignRowHarness />);
+    render(<CampaignRowHarness />);
 
-    const fields = container.querySelector('#campaign-fields-campaign-row-42');
-    expect(fields?.hasAttribute('hidden')).toBe(true);
+    expect(
+      isInaccessible(
+        screen.getAllByText(
+          'A long message body lives in the secondary section.'
+        )[0]
+      )
+    ).toBe(true);
     expect(
       screen.getAllByRole('button', { name: copy.table.actions.approve }).length
     ).toBeGreaterThan(0);
@@ -57,11 +63,12 @@ describe('CampaignRow mobile fields', () => {
     ).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('button', { name: copy.common.showMore }));
-    expect(fields?.hasAttribute('hidden')).toBe(false);
     expect(
-      within(fields as HTMLElement).getByText(
-        'A long message body lives in the secondary section.'
+      isInaccessible(
+        screen.getAllByText(
+          'A long message body lives in the secondary section.'
+        )[0]
       )
-    ).not.toBeNull();
+    ).toBe(false);
   });
 });

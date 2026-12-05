@@ -53,13 +53,40 @@ const defaultProps = () => ({
   selectedTagIds: [10],
   selectedRawCapacity: 1500,
   selectionIsDirty: false,
-  selectedScoreClasses: [],
+  selectedScoreClasses: ['A', 'B', 'C'] as ('A' | 'B' | 'C')[],
   scoreClassesAreDirty: false,
   initialCalculation: null,
   onSelectionPersisted: jestGlobals.fn(),
   onScoreClassesChange: jestGlobals.fn(),
   onCalculationChange: jestGlobals.fn(),
   copy,
+});
+
+describe('score class selection', () => {
+  it('requires a score class before calculating', async () => {
+    mockedApiService.getCurrentSmartTargetingCapacityCalculation
+      .mockReset()
+      .mockResolvedValue({ success: false } as any);
+    const props = defaultProps();
+    const { rerender } = render(
+      <SmartTargetingExactCapacity {...props} selectedScoreClasses={[]} />
+    );
+    const button = screen.getByRole('button', { name: copy.calculate });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      screen.getAllByText(copy.scoreClassesRequired).length
+    ).toBeGreaterThan(0);
+    fireEvent.click(button);
+    expect(
+      mockedApiService.startSmartTargetingCapacityCalculation
+    ).not.toHaveBeenCalled();
+    rerender(
+      <SmartTargetingExactCapacity {...props} selectedScoreClasses={['A']} />
+    );
+    await waitFor(() =>
+      expect((button as HTMLButtonElement).disabled).toBe(false)
+    );
+  });
 });
 
 describe('capacity input provenance', () => {
@@ -98,7 +125,6 @@ describe('capacity input provenance', () => {
         initialCalculation={null}
         inputKey='sender-two'
         inputsArePersisted={false}
-        calculationRequiredByServer
       />
     );
     expect(screen.queryAllByText(copy.calculated)).toHaveLength(0);
@@ -208,6 +234,137 @@ describe('SmartTargetingExactCapacity', () => {
 
   afterEach(() => {
     jestGlobals.useRealTimers();
+  });
+
+  it('waits for the current-capacity lookup and does not start over an active job', async () => {
+    let resolveLookup!: (response: any) => void;
+    mockedApiService.getCurrentSmartTargetingCapacityCalculation.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveLookup = resolve;
+        })
+    );
+    const ensureCampaignCreated = jestGlobals.fn();
+    render(
+      <SmartTargetingExactCapacity
+        {...defaultProps()}
+        ensureCampaignCreated={ensureCampaignCreated as any}
+      />
+    );
+    const button = screen.getByRole('button', { name: copy.calculate });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(button);
+    expect(ensureCampaignCreated).not.toHaveBeenCalled();
+    expect(
+      mockedApiService.replaceCampaignSmartTargetingSelection
+    ).not.toHaveBeenCalled();
+    expect(
+      mockedApiService.startSmartTargetingCapacityCalculation
+    ).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveLookup({
+        success: true,
+        data: calculation({ status: 'calculating' }),
+      });
+    });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId('smart-targeting-capacity-spinner')).toBeTruthy();
+    expect(ensureCampaignCreated).not.toHaveBeenCalled();
+  });
+
+  it('keeps calculation locked after a failed lookup until a retry confirms status', async () => {
+    mockedApiService.getCurrentSmartTargetingCapacityCalculation
+      .mockResolvedValueOnce({
+        success: false,
+        error: { code: 'FORBIDDEN' },
+      } as any)
+      .mockResolvedValueOnce({
+        success: true,
+        data: calculation({ status: 'calculating' }),
+      } as any);
+    const ensureCampaignCreated = jestGlobals.fn();
+    render(
+      <SmartTargetingExactCapacity
+        {...defaultProps()}
+        ensureCampaignCreated={ensureCampaignCreated as any}
+      />
+    );
+    const button = screen.getByRole('button', { name: copy.calculate });
+    const retry = await screen.findByRole('button', {
+      name: 'Retry status lookup',
+    });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(button);
+    expect(ensureCampaignCreated).not.toHaveBeenCalled();
+    fireEvent.click(retry);
+    await waitFor(() =>
+      expect(
+        mockedApiService.getCurrentSmartTargetingCapacityCalculation
+      ).toHaveBeenCalledTimes(2)
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('smart-targeting-capacity-spinner')
+      ).toBeTruthy()
+    );
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(ensureCampaignCreated).not.toHaveBeenCalled();
+  });
+
+  it('does not abort the initial lookup when the input context changes', async () => {
+    let resolveLookup!: (response: any) => void;
+    let signal: AbortSignal | undefined;
+    mockedApiService.getCurrentSmartTargetingCapacityCalculation.mockImplementation(
+      (_uuid, requestSignal) => {
+        signal = requestSignal;
+        return new Promise(resolve => {
+          resolveLookup = resolve;
+        });
+      }
+    );
+    const props = defaultProps();
+    const view = render(
+      <SmartTargetingExactCapacity {...props} inputKey='first' />
+    );
+    view.rerender(<SmartTargetingExactCapacity {...props} inputKey='second' />);
+    expect(signal?.aborted).toBe(false);
+    await act(async () =>
+      resolveLookup({
+        success: true,
+        data: calculation({ status: 'calculating' }),
+      })
+    );
+    expect(
+      (
+        screen.getByRole('button', {
+          name: copy.calculating,
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(true);
+    expect(screen.getByTestId('smart-targeting-capacity-spinner')).toBeTruthy();
+  });
+
+  it('unlocks calculation when a retry confirms that no job exists', async () => {
+    mockedApiService.getCurrentSmartTargetingCapacityCalculation
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce({
+        success: false,
+        error: { code: 'NOT_FOUND' },
+      } as any);
+    render(<SmartTargetingExactCapacity {...defaultProps()} />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Retry status lookup' })
+    );
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole('button', {
+            name: copy.calculate,
+          }) as HTMLButtonElement
+        ).disabled
+      ).toBe(false)
+    );
   });
 
   it('persists the full dirty selection before starting a calculation', async () => {

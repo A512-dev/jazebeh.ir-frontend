@@ -30,6 +30,7 @@ const HEADERS: Array<keyof AdminCampaignManagementCopy['table']['headers']> = [
   'row',
   'id',
   'customerFullName',
+  'bundleTitle',
   'scheduleAt',
   'status',
   'actions',
@@ -98,6 +99,7 @@ const CampaignsTable: React.FC<CampaignsTableProps> = ({
         <colgroup className='hidden lg:table-column-group'>
           <col className='w-[70px]' />
           <col className='w-[110px]' />
+          <col className='w-[220px]' />
           <col className='w-[220px]' />
           <col className='w-[180px]' />
           <col className='w-[150px]' />

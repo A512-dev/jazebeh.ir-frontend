@@ -10,6 +10,12 @@ import { useNavigation } from '../../../contexts/NavigationContext';
 import { ROUTES } from '../../../config/routes';
 import { adminPaymentsApi } from '../api';
 import { adminPaymentsTranslations } from '../translations';
+import { getAdminChargeError } from '../chargeErrors';
+import {
+  ADMIN_CHARGE_MIN_AMOUNT,
+  ADMIN_CHARGE_MAX_AMOUNT,
+  ADMIN_CHARGE_INCREMENT,
+} from '../constants';
 import { useLanguage } from '../../../hooks/useLanguage';
 import {
   AdminChargeWalletResponse,
@@ -22,10 +28,8 @@ import {
   sanitizeAdminPaymentsAmountInput,
 } from '../utils';
 
-const MIN_AMOUNT = 1000;
-const MAX_AMOUNT = 1000000000;
 const TAX_RATE = 0.1;
-const MAX_AMOUNT_DIGITS = String(MAX_AMOUNT).length;
+const MAX_AMOUNT_DIGITS = String(ADMIN_CHARGE_MAX_AMOUNT).length;
 const MAX_ADMIN_NOTE_LENGTH = 1000;
 
 const createIdempotencyKey = (): string => {
@@ -63,7 +67,9 @@ const AdminChargeWalletSection: React.FC = () => {
   const [chargeResult, setChargeResult] =
     useState<AdminChargeWalletResponse | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
-  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<{ code?: string } | null>(
+    null
+  );
   const [previewData, setPreviewData] =
     useState<AdminPreviewWalletChargeImpactResponse | null>(null);
 
@@ -73,14 +79,19 @@ const AdminChargeWalletSection: React.FC = () => {
     setLoadingCustomers(false);
 
     if (!res.success) {
-      const msg = res.message || copy.errors.listCustomersFailed;
+      const msg = getAdminChargeError(
+        res.error?.code,
+        language,
+        copy,
+        copy.errors.listCustomersFailed
+      );
       showError(msg);
       setCustomers([]);
       return;
     }
 
     setCustomers(res.data?.items || []);
-  }, [copy.errors.listCustomersFailed, showError]);
+  }, [copy, language, showError]);
 
   useEffect(() => {
     if (didInitRef.current) return;
@@ -129,8 +140,8 @@ const AdminChargeWalletSection: React.FC = () => {
   const amountIsValid =
     amountIsNumeric &&
     Number.isInteger(parsedBaseAmount) &&
-    parsedBaseAmount >= MIN_AMOUNT &&
-    parsedBaseAmount <= MAX_AMOUNT;
+    parsedBaseAmount >= ADMIN_CHARGE_MIN_AMOUNT &&
+    parsedBaseAmount <= ADMIN_CHARGE_MAX_AMOUNT;
   const taxAmount = amountIsValid
     ? Math.round(parsedBaseAmount * TAX_RATE)
     : null;
@@ -165,6 +176,11 @@ const AdminChargeWalletSection: React.FC = () => {
       return false;
     }
 
+    if (parsedBaseAmount % ADMIN_CHARGE_INCREMENT !== 0) {
+      showError(copy.errors.amountNotMultiple);
+      return false;
+    }
+
     return true;
   }, [
     amount,
@@ -175,6 +191,8 @@ const AdminChargeWalletSection: React.FC = () => {
     copy.validation.amountRange,
     copy.validation.amountRequired,
     copy.validation.customerRequired,
+    copy.errors.amountNotMultiple,
+    parsedBaseAmount,
     selectedCustomerId,
     showError,
   ]);
@@ -201,6 +219,11 @@ const AdminChargeWalletSection: React.FC = () => {
       return false;
     }
 
+    if (parsedBaseAmount % ADMIN_CHARGE_INCREMENT !== 0) {
+      showError(copy.errors.amountNotMultiple);
+      return false;
+    }
+
     if (!trimmedAdminNote) {
       showError(copy.validation.adminNoteRequired);
       return false;
@@ -223,6 +246,8 @@ const AdminChargeWalletSection: React.FC = () => {
     copy.validation.amountRange,
     copy.validation.amountRequired,
     copy.validation.customerRequired,
+    copy.errors.amountNotMultiple,
+    parsedBaseAmount,
     selectedCustomerId,
     showError,
     trimmedAdminNote,
@@ -249,8 +274,13 @@ const AdminChargeWalletSection: React.FC = () => {
     setPreviewLoading(false);
 
     if (!res.success || !res.data) {
-      const msg = res.message || copy.errors.previewFailed;
-      setPreviewError(msg);
+      const msg = getAdminChargeError(
+        res.error?.code,
+        language,
+        copy,
+        copy.errors.previewFailed
+      );
+      setPreviewError({ code: res.error?.code });
       setPreviewData(null);
       showError(msg);
       return;
@@ -273,7 +303,12 @@ const AdminChargeWalletSection: React.FC = () => {
     setSubmitting(false);
 
     if (!res.success || !res.data) {
-      const msg = res.message || copy.errors.chargeFailed;
+      const msg = getAdminChargeError(
+        res.error?.code,
+        language,
+        copy,
+        copy.errors.chargeFailed
+      );
       showError(msg);
       return;
     }
@@ -418,7 +453,12 @@ const AdminChargeWalletSection: React.FC = () => {
         </h2>
         {previewError && (
           <div className='mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700'>
-            {previewError}
+            {getAdminChargeError(
+              previewError.code,
+              language,
+              copy,
+              copy.errors.previewFailed
+            )}
           </div>
         )}
         {!previewError && !previewData ? (

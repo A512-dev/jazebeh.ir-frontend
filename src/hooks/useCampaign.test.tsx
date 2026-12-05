@@ -16,12 +16,58 @@ import {
 } from '@jest/globals';
 import { CampaignProvider, useCampaign } from './useCampaign';
 import { useCampaignValidation } from './useCampaignValidation';
-import { LEVEL_SELECTION_KEY } from '../types/segment';
+import { LEGACY_LEVEL_SELECTION_KEY } from '../utils/campaignCreationDraft';
 import { getSmartTargetingTestPreviewInputKey } from '../utils/smartTargetingTestPreview';
 import {
   getSmartTargetingCapacityContextKey,
   getSmartTargetingExecutionCalculationInputKey,
 } from '../utils/smartTargetingExecutionCalculation';
+
+it('preserves budget and payment calculations during selection order synchronization', () => {
+  const { result } = renderHook(() => useCampaign(), {
+    wrapper: CampaignProvider,
+  });
+  act(() => {
+    result.current.updateBudget({ estimatedMessages: 123 });
+    result.current.updatePayment({
+      hasEnoughBalance: true,
+      finalCost: 456,
+      total: 456,
+    });
+  });
+  const budget = result.current.campaignData.budget;
+  const payment = result.current.campaignData.payment;
+  act(() =>
+    result.current.updateLevel({ smartTargetingSelectionOrderPending: true })
+  );
+  expect(result.current.campaignData.budget).toEqual(budget);
+  expect(result.current.campaignData.payment).toEqual(payment);
+  act(() =>
+    result.current.updateLevel({ smartTargetingSelectionOrderPending: false })
+  );
+  const previous = result.current.campaignData;
+  act(() =>
+    result.current.updateLevel({ smartTargetingSelectionOrderPending: false })
+  );
+  expect(result.current.campaignData).toBe(previous);
+  expect(result.current.campaignData.budget).toEqual(budget);
+  expect(result.current.campaignData.payment).toEqual(payment);
+  act(() =>
+    result.current.updateLevel({ smartTargetingCapacityCalculation: null })
+  );
+  expect(result.current.campaignData.budget).toEqual(budget);
+  expect(result.current.campaignData.payment).toEqual(payment);
+  act(() => {
+    result.current.updateLevel({
+      selectedTagIds: [1, 2],
+      smartTargetingSelectionOrderPending: true,
+    });
+    result.current.updateLevel({ smartTargetingSelectionOrderPending: false });
+  });
+  expect(
+    result.current.campaignData.segment.smartTargetingSelectionOrderPending
+  ).toBe(false);
+});
 
 const CampaignProbe = () => {
   const { campaignData, currentStep } = useCampaign();
@@ -318,20 +364,20 @@ describe('CampaignProvider draft hydration', () => {
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <CampaignProvider>{children}</CampaignProvider>
     );
-    const first = renderHook(() => useCampaign(), { wrapper });
+    const view = renderHook(() => useCampaign(), { wrapper });
     act(() => {
-      first.result.current.setCampaignUuid('uuid');
-      first.result.current.updateLevel({
+      view.result.current.setCampaignUuid('uuid');
+      view.result.current.updateLevel({
         audienceTargetingMethod: 'smart_targeting',
         selectedTagIds: [1],
         smartTargetingScoreClasses: ['A'],
       });
-      first.result.current.updateContent({ lineNumber: '111' });
+      view.result.current.updateContent({ lineNumber: '111' });
     });
     const saved = {
       campaignUuid: 'uuid',
       contextKey: getSmartTargetingCapacityContextKey(
-        first.result.current.campaignData
+        view.result.current.campaignData
       ),
     };
     const active = {
@@ -346,28 +392,28 @@ describe('CampaignProvider draft hydration', () => {
       created_at: '2026-11-30T00:00:00Z',
     } as any;
     act(() =>
-      first.result.current.updateLevel({
+      view.result.current.updateLevel({
         smartTargetingCapacitySavedInputs: saved,
         smartTargetingCapacityCalculation: active,
       })
     );
-    first.unmount();
-    const restored = renderHook(() => useCampaign(), { wrapper });
+    view.unmount();
+    const utils = renderHook(() => useCampaign(), { wrapper });
     expect(
-      restored.result.current.campaignData.segment
+      utils.result.current.campaignData.segment
         .smartTargetingCapacitySavedInputs
     ).toEqual(saved);
-    act(() => restored.result.current.updateBudget({ totalBudget: 200000 }));
+    act(() => utils.result.current.updateBudget({ totalBudget: 200000 }));
     expect(
-      restored.result.current.campaignData.segment
+      utils.result.current.campaignData.segment
         .smartTargetingCapacitySavedInputs
     ).toBeNull();
     expect(
-      restored.result.current.campaignData.segment
+      utils.result.current.campaignData.segment
         .smartTargetingCapacityCalculation?.status
     ).toBe('calculating');
     expect(
-      restored.result.current.campaignData.segment
+      utils.result.current.campaignData.segment
         .smartTargetingExactCapacityRequired
     ).toBe(true);
   });
@@ -612,7 +658,10 @@ describe('CampaignProvider draft hydration', () => {
         },
       })
     );
-    localStorage.setItem(LEVEL_SELECTION_KEY, '{"campaignTitle":"Draft"}');
+    localStorage.setItem(
+      LEGACY_LEVEL_SELECTION_KEY,
+      '{"campaignTitle":"Draft"}'
+    );
 
     render(
       <CampaignProvider>
@@ -633,7 +682,7 @@ describe('CampaignProvider draft hydration', () => {
     expect(state.campaignData.uuid).toBe('');
     expect(state.campaignData.segment.campaignTitle).toBe('');
     expect(localStorage.getItem('campaign_creation_step')).toBeNull();
-    expect(localStorage.getItem(LEVEL_SELECTION_KEY)).toBeNull();
+    expect(localStorage.getItem(LEGACY_LEVEL_SELECTION_KEY)).toBeNull();
   });
 
   it('shares concurrent campaign creation attempts and stores one identity', async () => {
@@ -911,5 +960,213 @@ describe('CampaignProvider draft hydration', () => {
         smartTargetingExactCapacityInvalidatedCalculationId: 42,
       })
     );
+  });
+});
+
+describe('CampaignProvider consolidated draft storage', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('migrates a legacy-only selection into the campaign draft and removes the legacy key', () => {
+    localStorage.setItem('campaign_creation_step', '4');
+    localStorage.setItem(
+      LEGACY_LEVEL_SELECTION_KEY,
+      JSON.stringify({
+        campaignTitle: 'Legacy',
+        level1s: ['Consumers'],
+        level2s: ['Retail'],
+        level3s: ['Online'],
+        tags: ['buyer'],
+        count: 600,
+      })
+    );
+
+    render(
+      <CampaignProvider>
+        <CampaignProbe />
+      </CampaignProvider>
+    );
+
+    const state = JSON.parse(
+      screen.getByTestId('campaign-state').textContent || '{}'
+    );
+    expect(state.campaignData.segment).toMatchObject({
+      campaignTitle: 'Legacy',
+      level1: 'Consumers',
+      level2s: ['Retail'],
+      level3s: ['Online'],
+      tags: ['buyer'],
+      capacity: 600,
+      audienceTargetingMethod: 'standard',
+    });
+    expect(state.currentStep).toBe(1);
+    expect(localStorage.getItem(LEGACY_LEVEL_SELECTION_KEY)).toBeNull();
+    expect(
+      JSON.parse(localStorage.getItem('campaign_creation_data') || '{}').segment
+        .campaignTitle
+    ).toBe('Legacy');
+  });
+
+  it('treats the campaign draft as authoritative over a conflicting legacy selection', () => {
+    localStorage.setItem(
+      'campaign_creation_data',
+      JSON.stringify({
+        uuid: 'campaign-uuid',
+        segment: {
+          campaignTitle: 'Authoritative',
+          audienceTargetingMethod: 'standard',
+          level1: 'Consumers',
+        },
+      })
+    );
+    localStorage.setItem(
+      LEGACY_LEVEL_SELECTION_KEY,
+      JSON.stringify({
+        campaignTitle: 'Stale',
+        audienceTargetingMethod: 'smart_targeting',
+        selectedTagIds: [1],
+        smartTargetingSelectedRawCapacity: 500,
+      })
+    );
+
+    render(
+      <CampaignProvider>
+        <CampaignProbe />
+      </CampaignProvider>
+    );
+
+    const state = JSON.parse(
+      screen.getByTestId('campaign-state').textContent || '{}'
+    );
+    expect(state.campaignData.segment).toMatchObject({
+      campaignTitle: 'Authoritative',
+      audienceTargetingMethod: 'standard',
+      selectedTagIds: [],
+    });
+    expect(localStorage.getItem(LEGACY_LEVEL_SELECTION_KEY)).toBeNull();
+  });
+
+  it('loads the campaign draft even when the legacy selection is corrupt', () => {
+    localStorage.setItem(LEGACY_LEVEL_SELECTION_KEY, '{oops');
+    localStorage.setItem(
+      'campaign_creation_data',
+      JSON.stringify({
+        uuid: 'campaign-uuid',
+        segment: { campaignTitle: 'Fresh' },
+      })
+    );
+
+    render(
+      <CampaignProvider>
+        <CampaignProbe />
+      </CampaignProvider>
+    );
+
+    const state = JSON.parse(
+      screen.getByTestId('campaign-state').textContent || '{}'
+    );
+    expect(state.campaignData.segment.campaignTitle).toBe('Fresh');
+    expect(state.campaignData.uuid).toBe('campaign-uuid');
+    expect(localStorage.getItem(LEGACY_LEVEL_SELECTION_KEY)).toBeNull();
+  });
+
+  it('recovers from malformed campaign data using the legacy selection', () => {
+    localStorage.setItem('campaign_creation_data', '{oops');
+    localStorage.setItem(
+      LEGACY_LEVEL_SELECTION_KEY,
+      JSON.stringify({
+        audienceTargetingMethod: 'smart_targeting',
+        selectedTagIds: [3, 1],
+        smartTargetingSelectedRawCapacity: 800,
+        smartTargetingScoreClasses: ['A'],
+      })
+    );
+
+    render(
+      <CampaignProvider>
+        <CampaignProbe />
+      </CampaignProvider>
+    );
+
+    const state = JSON.parse(
+      screen.getByTestId('campaign-state').textContent || '{}'
+    );
+    expect(state.campaignData.segment).toMatchObject({
+      audienceTargetingMethod: 'smart_targeting',
+      selectedTagIds: [3, 1],
+      smartTargetingSelectedRawCapacity: 800,
+      smartTargetingScoreClasses: ['A'],
+    });
+    expect(localStorage.getItem(LEGACY_LEVEL_SELECTION_KEY)).toBeNull();
+    expect(
+      JSON.parse(localStorage.getItem('campaign_creation_data') || '{}').segment
+        .selectedTagIds
+    ).toEqual([3, 1]);
+  });
+
+  it('loads migrated legacy data in memory and keeps the legacy key when storage fails', () => {
+    localStorage.setItem(
+      LEGACY_LEVEL_SELECTION_KEY,
+      JSON.stringify({
+        campaignTitle: 'Legacy',
+        level1s: ['Consumers'],
+        level2s: ['Retail'],
+        level3s: ['Online'],
+      })
+    );
+    const setItem = jestGlobals
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('Storage full');
+      });
+    try {
+      render(
+        <CampaignProvider>
+          <CampaignProbe />
+        </CampaignProvider>
+      );
+
+      const state = JSON.parse(
+        screen.getByTestId('campaign-state').textContent || '{}'
+      );
+      expect(state.campaignData.segment.campaignTitle).toBe('Legacy');
+      expect(state.campaignData.segment.level1).toBe('Consumers');
+      expect(localStorage.getItem(LEGACY_LEVEL_SELECTION_KEY)).toContain(
+        'Legacy'
+      );
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
+  it('never recreates the legacy selection key while editing or resetting', () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <CampaignProvider>{children}</CampaignProvider>
+    );
+    const view = renderHook(() => useCampaign(), { wrapper });
+
+    act(() => {
+      view.result.current.updateLevel({
+        campaignTitle: 'Title',
+        audienceTargetingMethod: 'smart_targeting',
+        selectedTagIds: [1, 2],
+        smartTargetingSelectedRawCapacity: 700,
+        smartTargetingScoreClasses: ['A'],
+      });
+    });
+    expect(localStorage.getItem(LEGACY_LEVEL_SELECTION_KEY)).toBeNull();
+
+    act(() => {
+      view.result.current.updateLevel({ level1: 'Consumers' });
+      view.result.current.updateContent({ text: 'Content' });
+      view.result.current.updateBudget({ totalBudget: 1000 });
+    });
+    expect(localStorage.getItem(LEGACY_LEVEL_SELECTION_KEY)).toBeNull();
+
+    act(() => {
+      view.result.current.resetCampaign();
+    });
+    expect(localStorage.getItem(LEGACY_LEVEL_SELECTION_KEY)).toBeNull();
   });
 });

@@ -109,44 +109,6 @@ const PlatformSettingsPage: React.FC = () => {
             />
           </div>
 
-          <PlatformSettingsTable
-            items={filteredItems}
-            accessToken={accessToken}
-            onEdit={openEdit}
-            onError={showError}
-            labels={{
-              id: t.settings.table.id,
-              name: t.settings.table.name,
-              description: t.settings.table.description,
-              website: t.settings.table.website,
-              multimediaPreview: t.settings.table.preview,
-              download: t.settings.table.download,
-              downloading: t.settings.table.downloading,
-              downloadFailed: t.settings.api.downloadFailed,
-              previewFailed: t.settings.api.previewFailed,
-              notAuthenticated: t.settings.validation.notAuthenticated,
-              fallbackFileName: t.settings.table.fallbackFileName,
-              businessLicense: t.settings.table.businessLicense,
-              status: t.settings.table.status,
-              statusInitialized: t.settings.status.initialized,
-              statusInProgress: t.settings.status.inProgress,
-              statusActive: t.settings.status.active,
-              statusInactive: t.settings.status.inactive,
-              actions: t.settings.table.actions,
-              edit: t.settings.table.edit,
-              empty: t.settings.table.empty,
-              notAvailable: t.settings.common.notAvailable,
-            }}
-          />
-          {state.listLoading && (
-            <div className='text-xs text-gray-500'>
-              {t.settings.common.loading}
-            </div>
-          )}
-          {state.listError && (
-            <div className='text-xs text-red-600'>{state.listError}</div>
-          )}
-
           <PlatformSettingsForm
             name={state.form.name}
             description={state.form.description}
@@ -214,6 +176,44 @@ const PlatformSettingsPage: React.FC = () => {
             }}
             onSubmit={handleSubmit}
           />
+
+          <PlatformSettingsTable
+            items={filteredItems}
+            accessToken={accessToken}
+            onEdit={openEdit}
+            onError={showError}
+            labels={{
+              id: t.settings.table.id,
+              name: t.settings.table.name,
+              description: t.settings.table.description,
+              website: t.settings.table.website,
+              multimediaPreview: t.settings.table.preview,
+              download: t.settings.table.download,
+              downloading: t.settings.table.downloading,
+              downloadFailed: t.settings.api.downloadFailed,
+              previewFailed: t.settings.api.previewFailed,
+              notAuthenticated: t.settings.validation.notAuthenticated,
+              fallbackFileName: t.settings.table.fallbackFileName,
+              businessLicense: t.settings.table.businessLicense,
+              status: t.settings.table.status,
+              statusInitialized: t.settings.status.initialized,
+              statusInProgress: t.settings.status.inProgress,
+              statusActive: t.settings.status.active,
+              statusInactive: t.settings.status.inactive,
+              actions: t.settings.table.actions,
+              edit: t.settings.table.edit,
+              empty: t.settings.table.empty,
+              notAvailable: t.settings.common.notAvailable,
+            }}
+          />
+          {state.listLoading && (
+            <div className='text-xs text-gray-500'>
+              {t.settings.common.loading}
+            </div>
+          )}
+          {state.listError && (
+            <div className='text-xs text-red-600'>{state.listError}</div>
+          )}
         </div>
       </div>
 

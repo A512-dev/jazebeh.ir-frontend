@@ -4,6 +4,7 @@ import { useLanguage } from '../hooks/useLanguage';
 import { useAuth } from '../hooks/useAuth';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useCampaign } from '../hooks/useCampaign';
+import { hasStoredCampaignCreationDraft } from '../utils/campaignCreationDraft';
 import LanguageSwitcher from './LanguageSwitcher';
 import {
   LayoutDashboard,
@@ -79,22 +80,11 @@ const Sidebar: React.FC = () => {
   const navigateToPage = (path: string) => navigate(path);
 
   const handleTargetedSend = () => {
-    const existingData = localStorage.getItem('campaign_creation_data');
-    if (existingData) {
-      try {
-        const parsed = JSON.parse(existingData);
-        if (!parsed.segment && parsed.level) {
-          const { level, ...currentData } = parsed;
-          localStorage.setItem(
-            'campaign_creation_data',
-            JSON.stringify({ ...currentData, segment: level })
-          );
-        }
-        navigate('/campaign-creation');
-        return;
-      } catch {
-        // fallthrough
-      }
+    // A stored draft is the single source of truth. Navigate with it intact,
+    // and only reset when no persisted draft exists.
+    if (hasStoredCampaignCreationDraft()) {
+      navigate('/campaign-creation');
+      return;
     }
     resetCampaign();
     navigate('/campaign-creation');
@@ -220,14 +210,26 @@ const Sidebar: React.FC = () => {
                   currentPath === item.href ||
                   (!item.exactMatch && currentPath.startsWith(`${item.href}/`));
                 return (
-                  <button
+                  <a
                     key={item.id}
-                    onClick={item.onClick}
+                    href={item.href}
+                    onClick={event => {
+                      if (
+                        event.button !== 0 ||
+                        event.metaKey ||
+                        event.ctrlKey ||
+                        event.shiftKey ||
+                        event.altKey
+                      )
+                        return;
+                      event.preventDefault();
+                      item.onClick?.();
+                    }}
                     className={`flex items-center w-full px-4 py-3 text-sm font-medium rounded-lg transition-colors ${isRTL ? 'space-x-reverse space-x-3' : 'space-x-3'} ${isActive ? 'bg-primary-100 text-primary-700' : 'text-gray-700 hover:bg-gray-100'}`}
                   >
                     {item.icon}
                     <span>{t(item.translationKey)}</span>
-                  </button>
+                  </a>
                 );
               })}
             </nav>

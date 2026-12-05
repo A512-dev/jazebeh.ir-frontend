@@ -228,6 +228,32 @@ describe('SmartTargetingTestSamplingPreview', () => {
     ).toHaveBeenCalledWith('campaign-uuid', expect.any(AbortSignal));
   });
 
+  it('explains a stale result returned by the automatic replacement and allows a retry', async () => {
+    const stale = calculation({
+      status: 'stale',
+      is_current: false,
+      recalculation_required: true,
+    });
+    mockedApiService.getCurrentSmartTargetingTestSamplingCalculation.mockResolvedValue(
+      { success: true, message: 'ok', data: stale as any }
+    );
+    mockedApiService.startSmartTargetingTestSamplingCalculation.mockResolvedValue(
+      { success: true, message: 'ok', data: stale as any }
+    );
+    render(<SmartTargetingTestSamplingPreview {...defaultProps()} />);
+    expect(await screen.findByText(copy.calculationStale)).toBeTruthy();
+    expect(
+      mockedApiService.startSmartTargetingTestSamplingCalculation
+    ).toHaveBeenCalledTimes(1);
+    expect(
+      (
+        screen.getByRole('button', {
+          name: copy.checkAvailability,
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(false);
+  });
+
   it('starts a calculation for a minimal not-calculated response', async () => {
     mockedApiService.getCurrentSmartTargetingTestSamplingCalculation.mockResolvedValue(
       {

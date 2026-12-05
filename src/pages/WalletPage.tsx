@@ -10,9 +10,26 @@ import PaymentSummaryModal from './wallet/components/PaymentSummaryModal';
 import { useWalletBalance } from './wallet/hooks/useWalletBalance';
 import { useWalletHistory } from './wallet/hooks/useWalletHistory';
 import { formatWalletDatetime, recommendedAmounts } from './wallet/utils';
-import { WalletCopy, getWalletCopy } from './wallet/translations';
+import {
+  WalletCopy,
+  formatWalletAmountMessage,
+  getWalletCopy,
+} from './wallet/translations';
+import {
+  MIN_WALLET_CHARGE,
+  MAX_WALLET_CHARGE,
+  WALLET_CHARGE_STEP,
+  DEPOSIT_CHARGE_STEP,
+} from './wallet/constants';
 import DepositReceiptSection from './wallet/components/DepositReceiptSection';
 import { X } from 'lucide-react';
+
+type WalletError =
+  | {
+      kind:
+        'invalidNumber' | 'maximum' | 'minimum' | 'increment' | 'missingAmount';
+    }
+  | { kind: 'external'; message: string };
 
 const WalletPage: React.FC = () => {
   const { language } = useLanguage();
@@ -39,37 +56,68 @@ const WalletPage: React.FC = () => {
     goPrev: prevHistory,
   } = useWalletHistory(accessToken);
 
-  const MIN_CHARGE = 1_000_000;
-  const STEP_CHARGE = 1_000;
-  const MAX_CHARGE = 1_000_000_000;
-
   const [chargeAmount, setChargeAmount] = useState<number | ''>('');
-  const [error, setError] = useState<string>('');
+  const [chargeInput, setChargeInput] = useState('');
+  const [errorState, setError] = useState<WalletError | null>(null);
+  const error = (() => {
+    switch (errorState?.kind) {
+      case 'invalidNumber':
+        return walletCopy.errorInvalidNumber;
+      case 'maximum':
+        return formatWalletAmountMessage(
+          walletCopy.errorMaxAmount,
+          MAX_WALLET_CHARGE,
+          language
+        );
+      case 'minimum':
+        return formatWalletAmountMessage(
+          walletCopy.errorMinAmount,
+          MIN_WALLET_CHARGE,
+          language
+        );
+      case 'increment':
+        return formatWalletAmountMessage(
+          walletCopy.errorMultipleOf,
+          WALLET_CHARGE_STEP,
+          language
+        );
+      case 'missingAmount':
+        return walletCopy.depositNeedAmount;
+      case 'external':
+        return errorState.message;
+      default:
+        return '';
+    }
+  })();
+  const [depositError, setDepositError] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showDepositModal, setShowDepositModal] = useState(false);
   const [paymentSubmitting, setPaymentSubmitting] = useState<boolean>(false);
 
-  const handleChargeAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
+  const handleChargeAmountChange = (value: string) => {
+    setChargeInput(value);
+    setDepositError(false);
     if (value === '') {
       setChargeAmount('');
-      setError('');
+      setError(null);
       return;
     }
 
-    const numValue = Math.min(parseInt(value, 10), MAX_CHARGE);
-    if (isNaN(numValue)) {
-      setError(walletCopy.errorInvalidNumber);
+    const numValue = Number(value);
+    if (Number.isNaN(numValue)) {
+      setError({ kind: 'invalidNumber' });
       return;
     }
 
     const minBypass = (window as any).__disableMinCharge === true;
-    if (!minBypass && numValue < MIN_CHARGE) {
-      setError(walletCopy.errorMinAmount);
-    } else if (numValue % STEP_CHARGE !== 0) {
-      setError(walletCopy.errorMultipleOf);
+    if (numValue > MAX_WALLET_CHARGE) {
+      setError({ kind: 'maximum' });
+    } else if (!minBypass && numValue < MIN_WALLET_CHARGE) {
+      setError({ kind: 'minimum' });
+    } else if (numValue % WALLET_CHARGE_STEP !== 0) {
+      setError({ kind: 'increment' });
     } else {
-      setError('');
+      setError(null);
     }
 
     setChargeAmount(numValue);
@@ -77,7 +125,9 @@ const WalletPage: React.FC = () => {
 
   const handleRecommendedAmountClick = (amount: number) => {
     setChargeAmount(amount);
-    setError('');
+    setChargeInput(String(amount));
+    setDepositError(false);
+    setError(null);
   };
 
   const handlePayClick = () => {
@@ -87,10 +137,16 @@ const WalletPage: React.FC = () => {
   };
 
   const handleDepositPayClick = () => {
-    if (!error && chargeAmount !== '') {
+    if (
+      !error &&
+      chargeAmount !== '' &&
+      chargeAmount % DEPOSIT_CHARGE_STEP !== 0
+    ) {
+      setDepositError(true);
+    } else if (!error && chargeAmount !== '') {
       setShowDepositModal(true);
     } else {
-      setError(walletCopy.depositNeedAmount);
+      setError({ kind: 'missingAmount' });
     }
   };
 
@@ -119,11 +175,17 @@ const WalletPage: React.FC = () => {
         form.submit();
       } else {
         setShowPaymentModal(false);
-        setError(resp.message || 'Failed to start payment');
+        setError({
+          kind: 'external',
+          message: resp.message || 'Failed to start payment',
+        });
       }
     } catch (e) {
       setShowPaymentModal(false);
-      setError(e instanceof Error ? e.message : 'Network error');
+      setError({
+        kind: 'external',
+        message: e instanceof Error ? e.message : 'Network error',
+      });
     } finally {
       setPaymentSubmitting(false);
     }
@@ -151,7 +213,17 @@ const WalletPage: React.FC = () => {
 
             <ChargeForm
               amount={chargeAmount}
+              inputValue={chargeInput}
               error={error}
+              depositError={
+                depositError
+                  ? formatWalletAmountMessage(
+                      walletCopy.errorDepositMultipleOf,
+                      DEPOSIT_CHARGE_STEP,
+                      language
+                    )
+                  : ''
+              }
               onAmountChange={handleChargeAmountChange}
               onSelectRecommended={handleRecommendedAmountClick}
               onPay={handlePayClick}
@@ -159,6 +231,7 @@ const WalletPage: React.FC = () => {
               recommendedAmounts={recommendedAmounts}
               currencyLabel={currencyLabel}
               copy={walletCopy}
+              language={language}
             />
 
             <HistoryTable

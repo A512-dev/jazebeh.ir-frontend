@@ -76,7 +76,7 @@ beforeEach(() => {
   ).mockResolvedValue({ success: true, data: { items: [] } } as any);
 });
 
-function setup() {
+async function setup() {
   const context = {
     campaignData: {
       uuid: 'uuid',
@@ -113,13 +113,21 @@ function setup() {
     isCampaignCreationPending: false,
   };
   useCampaignMock.mockReturnValue(context as any);
-  const view = render(<SegmentStep />);
+  let view!: ReturnType<typeof render>;
+  view = render(<SegmentStep />);
+  await act(async () => {
+    await (
+      apiService.listLatestSegmentPriceFactors as MockedFunction<
+        typeof apiService.listLatestSegmentPriceFactors
+      >
+    ).mock.results[0].value;
+  });
   return { context, ...view };
 }
 
 it('omits an unset budget when creating or saving a campaign for capacity', async () => {
   save.mockResolvedValue({ success: true } as any);
-  const { context, rerender } = setup();
+  const { context, rerender } = await setup();
   context.campaignData = {
     ...context.campaignData,
     budget: { totalBudget: 0 },
@@ -151,7 +159,7 @@ it('omits an unset budget when creating or saving a campaign for capacity', asyn
 
 it('saves the current sender and budget before every recalculation and rejects responses for earlier inputs', async () => {
   save.mockResolvedValue({ success: true } as any);
-  const { context, rerender } = setup();
+  const { context, rerender } = await setup();
   await act(async () => {
     expect((await mockCapacityProps.ensureCampaignCreated!()).success).toBe(
       true
@@ -212,7 +220,7 @@ it('does not certify a backend result for inputs that failed to save', async () 
     success: false,
     error: { code: 'NETWORK_ERROR' },
   } as any);
-  const { context } = setup();
+  const { context } = await setup();
   await act(async () => {
     expect((await mockCapacityProps.ensureCampaignCreated!()).success).toBe(
       false
@@ -237,7 +245,7 @@ it('does not certify a backend result for inputs that failed to save', async () 
 
 it('retains saved inputs across a step remount while capacity is still running', async () => {
   save.mockResolvedValue({ success: true } as any);
-  const { context, unmount } = setup();
+  const { context, unmount } = await setup();
   await act(async () => {
     await mockCapacityProps.ensureCampaignCreated!();
   });
@@ -266,6 +274,14 @@ it('retains saved inputs across a step remount while capacity is still running',
   };
   unmount();
   render(<SegmentStep />);
+  await act(async () => {
+    const calls = (
+      apiService.listLatestSegmentPriceFactors as MockedFunction<
+        typeof apiService.listLatestSegmentPriceFactors
+      >
+    ).mock.results;
+    await calls[calls.length - 1].value;
+  });
   expect(mockCapacityProps.inputKey).toBe(key);
   expect(mockCapacityProps.inputsArePersisted).toBe(true);
   act(() => mockCapacityProps.onCalculationChange(result as any, 'poll', key));

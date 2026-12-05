@@ -62,6 +62,9 @@ const SMART_TARGETING_CAPACITY_PENDING_MAX_RETRIES = 12;
 
 const CampaignCreationPage: React.FC = () => {
   const [capacityStartPending, setCapacityStartPending] = React.useState(false);
+  const [capacityRecoveryError, setCapacityRecoveryError] = React.useState<
+    string | null
+  >(null);
   const [autoSelectionRunning, setAutoSelectionPending] = React.useState(false);
   const { t } = useTranslation();
   const { isRTL, language } = useLanguage();
@@ -285,7 +288,14 @@ const CampaignCreationPage: React.FC = () => {
   );
 
   const handleNextStep = async () => {
-    if (isNavigationLocked) return;
+    if (
+      isNavigationLocked ||
+      capacityStartPending ||
+      isSmartTargetingCapacityActive(
+        campaignData.segment.smartTargetingCapacityCalculation
+      )
+    )
+      return;
     if (advancingRef.current) return;
     const liveContentValidation =
       currentStep >= 2
@@ -462,8 +472,6 @@ const CampaignCreationPage: React.FC = () => {
   };
 
   const completeCampaignSuccessfully = React.useCallback(() => {
-    localStorage.removeItem('campaign_creation_data');
-    localStorage.removeItem('campaign_creation_step');
     resetCampaign();
     showSuccess(
       language === 'fa'
@@ -1441,14 +1449,47 @@ const CampaignCreationPage: React.FC = () => {
 
         {/* Step Content */}
         <div className='mb-8'>
+          {currentStep !== 1 && capacityRecoveryError && (
+            <div
+              role='alert'
+              className='mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700'
+            >
+              <p>{getErrorMessage(capacityRecoveryError, language)}</p>
+              <Button
+                variant='outline'
+                className='mt-3'
+                onClick={() => goToStep(1)}
+              >
+                {language === 'fa'
+                  ? 'بازگشت به بخش مخاطبان برای رفع مشکل'
+                  : 'Go to Segment to resolve this issue'}
+              </Button>
+            </div>
+          )}
+          {currentStep !== 1 &&
+            !capacityRecoveryError &&
+            (capacityStartPending ||
+              isSmartTargetingCapacityActive(
+                campaignData.segment.smartTargetingCapacityCalculation
+              )) && (
+              <p role='status' className='mb-4 text-sm text-primary-700'>
+                {language === 'fa'
+                  ? 'محاسبه ظرفیت دقیق در حال انجام است. پس از پایان آن می‌توانید ادامه دهید.'
+                  : 'Exact capacity is being calculated. You can continue when it finishes.'}
+              </p>
+            )}
           {(currentStep === 1 ||
             capacityStartPending ||
+            isSmartTargetingCapacityActive(
+              campaignData.segment.smartTargetingCapacityCalculation
+            ) ||
             autoSelectionPending) && (
             <div hidden={currentStep !== 1}>
               <CampaignSegmentStep
                 capacityStartPending={capacityStartPending}
                 onCapacityStartPending={setCapacityStartPending}
                 onAutoSelectingChange={setAutoSelectionPending}
+                onCapacityRecoveryErrorChange={setCapacityRecoveryError}
               />
             </div>
           )}
@@ -1479,6 +1520,10 @@ const CampaignCreationPage: React.FC = () => {
                 onClick={handleNextStep}
                 disabled={
                   isNavigationLocked ||
+                  capacityStartPending ||
+                  isSmartTargetingCapacityActive(
+                    campaignData.segment.smartTargetingCapacityCalculation
+                  ) ||
                   isAdvancing ||
                   !validation.canProceedToNextStep(currentStep)
                 }

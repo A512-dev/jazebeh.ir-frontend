@@ -44,6 +44,7 @@ export interface AdminCampaignManagementCopy {
       row: string;
       id: string;
       customerFullName: string;
+      bundleTitle: string;
       scheduleAt: string;
       status: string;
       platform: string;
@@ -190,8 +191,9 @@ const en: AdminCampaignManagementCopy = {
     noData: 'No campaigns found',
     headers: {
       row: '#',
-      id: 'Campaign ID',
+      id: 'Targeted Send ID',
       customerFullName: 'Customer Full Name',
+      bundleTitle: 'Bundle Title',
       scheduleAt: 'Schedule At',
       status: 'Status',
       platform: 'Platform',
@@ -316,10 +318,10 @@ const fa: AdminCampaignManagementCopy = {
     showLess: 'نمایش کمتر',
   },
   filters: {
-    campaignTitleLabel: 'عنوان کمپین',
-    campaignTitlePlaceholder: 'جستجو بر اساس عنوان کمپین',
-    bundleTitleLabel: 'عنوان بسته',
-    bundleTitlePlaceholder: 'جستجو بر اساس عنوان بسته',
+    campaignTitleLabel: 'عنوان ارسال',
+    campaignTitlePlaceholder: 'جستجو بر اساس عنوان ارسال',
+    bundleTitleLabel: 'عنوان کمپین',
+    bundleTitlePlaceholder: 'جستجو بر اساس عنوان کمپین',
     customerNameLabel: 'نام مشتری',
     customerNamePlaceholder: 'جستجو بر اساس نام مشتری',
     statusLabel: 'وضعیت',
@@ -344,8 +346,9 @@ const fa: AdminCampaignManagementCopy = {
     noData: 'کمپینی یافت نشد',
     headers: {
       row: '#',
-      id: 'شناسه کمپین',
+      id: 'شناسه ارسال',
       customerFullName: 'نام کامل مشتری',
+      bundleTitle: 'عنوان کمپین',
       scheduleAt: 'زمان‌بندی',
       status: 'وضعیت',
       platform: 'پلتفرم',

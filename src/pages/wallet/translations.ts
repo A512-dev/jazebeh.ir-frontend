@@ -82,11 +82,14 @@ export interface WalletTranslations {
   amountPlaceholder: string;
   errorInvalidNumber: string;
   errorMinAmount: string;
+  errorMaxAmount: string;
   errorMultipleOf: string;
+  errorDepositMultipleOf: string;
   pay: string;
   payByDeposit: string;
   depositTitle: string;
   depositAmountLabel: string;
+  depositTransferTotal: string;
   depositUploadLabel: string;
   depositSelectFile: string;
   depositSubmit: string;
@@ -166,12 +169,16 @@ export const walletTranslations: Record<'en' | 'fa', WalletTranslations> = {
     amountLabel: 'Amount (Toman)',
     amountPlaceholder: 'Enter amount',
     errorInvalidNumber: 'Please enter a valid number',
-    errorMinAmount: 'Amount must be at least 1,000,000 Toman',
-    errorMultipleOf: 'Amount must be a multiple of 1,000 Toman',
+    errorMinAmount: 'Amount must be at least {amount} Toman',
+    errorMaxAmount: 'Amount must be at most {amount} Toman',
+    errorMultipleOf: 'Amount must be a multiple of {amount} Toman',
+    errorDepositMultipleOf:
+      'Deposit amount must be a multiple of {amount} Toman',
     pay: 'Pay (Gateway)',
     payByDeposit: 'Pay via Deposit Receipt',
     depositTitle: 'Pay With Deposit Receipt',
     depositAmountLabel: 'Amount (Toman)',
+    depositTransferTotal: 'Total to transfer:',
     depositUploadLabel: 'Receipt file (JPG, PNG, PDF)',
     depositSelectFile: 'Choose file',
     depositSubmit: 'Submit',
@@ -344,12 +351,16 @@ export const walletTranslations: Record<'en' | 'fa', WalletTranslations> = {
     amountLabel: 'مبلغ (تومان)',
     amountPlaceholder: 'مبلغ را وارد کنید',
     errorInvalidNumber: 'لطفاً یک عدد معتبر وارد کنید',
-    errorMinAmount: 'مبلغ باید حداقل ۱،۰۰۰،۰۰۰ تومان باشد',
-    errorMultipleOf: 'مبلغ باید مضربی از ۱،۰۰۰ تومان باشد',
+    errorMinAmount: 'مبلغ باید حداقل {amount} تومان باشد',
+    errorMaxAmount: 'مبلغ باید حداکثر {amount} تومان باشد',
+    errorMultipleOf: 'مبلغ باید مضربی از {amount} تومان باشد',
+    errorDepositMultipleOf:
+      'مبلغ پرداخت با فیش باید مضربی از {amount} تومان باشد',
     pay: 'پرداخت از طریق درگاه پرداخت',
     payByDeposit: 'پرداخت از طریق فیش واریزی',
     depositTitle: 'پرداخت از طریق فیش واریزی',
     depositAmountLabel: 'مبلغ (تومان)',
+    depositTransferTotal: 'مبلغ قابل واریز:',
     depositUploadLabel: 'فایل رسید (JPG, PNG, PDF)',
     depositSelectFile: 'بارگذاری فیش واریز',
     depositSubmit: 'ثبت',
@@ -511,3 +522,13 @@ export const getWalletCopy = (language: string): WalletTranslations =>
   walletTranslations[language as WalletLocale] || walletTranslations.en;
 
 export type WalletCopy = WalletTranslations;
+
+export const formatWalletAmountMessage = (
+  template: string,
+  amount: number,
+  language: string
+): string =>
+  template.replace(
+    '{amount}',
+    amount.toLocaleString(language.toLowerCase() === 'fa' ? 'fa-IR' : 'en-US')
+  );

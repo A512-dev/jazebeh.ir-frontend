@@ -80,6 +80,7 @@ const BundleInfoSection: React.FC<BundleInfoSectionProps> = ({
           value={values.targetAudiencePersona}
           onChange={onPersonaChange}
           placeholder={copy.createPage.placeholders.persona}
+          selectablePlaceholder
           required
           error={errors.targetAudiencePersona}
         />

@@ -54,6 +54,11 @@ export interface BundlesCopy {
     actionTodo: string;
     creatingCampaignFromBundle: string;
     createSuccess: string;
+    createdDraftSaveFailed: string;
+    retryDraft: string;
+    confirmRetryDraftReplacement: string;
+    recoveryNotSaved: string;
+    dismissRecovery: string;
     updateSuccessWarning: string;
     authRequired: string;
     missingBundleId: string;
@@ -296,6 +301,14 @@ const bundlesEn: BundlesCopy = {
     creatingCampaignFromBundle:
       'Opening a new campaign draft for this bundle...',
     createSuccess: 'Bundle created successfully.',
+    createdDraftSaveFailed:
+      'The bundle was created, but the campaign draft could not be saved. Retry opening it without creating another bundle.',
+    retryDraft: 'Retry opening campaign',
+    confirmRetryDraftReplacement:
+      'Opening the recovered campaign will replace your current draft. Continue?',
+    recoveryNotSaved:
+      'Recovery could not be saved in this tab. Keep this page open to retry.',
+    dismissRecovery: 'Dismiss and create a new bundle',
     updateSuccessWarning:
       'Warning: Editing campaign information may make previous delivery data suitable only for analytical reference. Please consider this in your analysis.',
     authRequired: 'Please sign in again to continue.',
@@ -546,6 +559,14 @@ const bundlesFa: BundlesCopy = {
     creatingCampaignFromBundle:
       'پیش‌نویس یک ارسال جدید بر اساس این کمپین در حال باز شدن است...',
     createSuccess: 'کمپین با موفقیت ایجاد شد.',
+    createdDraftSaveFailed:
+      'کمپین ایجاد شد، اما ذخیره پیش‌نویس ارسال ناموفق بود. بدون ایجاد کمپین جدید، باز کردن را دوباره امتحان کنید.',
+    retryDraft: 'تلاش مجدد برای باز کردن ارسال',
+    confirmRetryDraftReplacement:
+      'باز کردن ارسال بازیابی‌شده پیش‌نویس فعلی شما را جایگزین می‌کند. ادامه می‌دهید؟',
+    recoveryNotSaved:
+      'بازیابی در این زبانه ذخیره نشد. برای تلاش مجدد این صفحه را باز نگه دارید.',
+    dismissRecovery: 'بستن بازیابی و ایجاد کمپین جدید',
     updateSuccessWarning:
       'هشدار: ویرایش اطلاعات کمپین می‌تواند باعث شود فقط از لحاظ تحلیلی اطلاعات ارسال‌های پیشین قابل استناد نباشد. این نکته را در تحلیل‌های خود در نظر بگیرید',
     authRequired: 'برای ادامه لطفاً دوباره وارد شوید.',

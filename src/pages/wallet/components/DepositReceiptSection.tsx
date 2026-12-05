@@ -1,3 +1,8 @@
+import {
+  MIN_WALLET_CHARGE,
+  MAX_WALLET_CHARGE,
+  DEPOSIT_CHARGE_STEP,
+} from '../constants';
 import React, { useMemo, useRef, useState } from 'react';
 import Button from '../../../components/ui/Button';
 import { Download } from 'lucide-react';
@@ -23,16 +28,12 @@ interface DepositReceiptSectionProps {
 
 type FilePayload = UpdateDepositReceiptFileRequest & { file?: File };
 
-const MIN_DEPOSIT = 1_000_000;
-const MAX_DEPOSIT = 1_000_000_000;
-const DEPOSIT_STEP = 100_000;
-
 const isValidDepositAmount = (amount: number | ''): amount is number => {
   return (
     typeof amount === 'number' &&
-    amount >= MIN_DEPOSIT &&
-    amount <= MAX_DEPOSIT &&
-    amount % DEPOSIT_STEP === 0
+    amount >= MIN_WALLET_CHARGE &&
+    amount <= MAX_WALLET_CHARGE &&
+    amount % DEPOSIT_CHARGE_STEP === 0
   );
 };
 
@@ -217,12 +218,31 @@ const DepositReceiptSection: React.FC<DepositReceiptSectionProps> = ({
             {copy.depositTitle}
           </h3>
           <p className='text-xs text-gray-500'>{copy.depositSizeHint}</p>
-          <p className='text-sm text-gray-700'>
-            {copy.amountLabel}:{' '}
-            {amountValid
-              ? `${amount.toLocaleString()} ${currencyLabel}`
-              : copy.depositNeedAmount}
-          </p>
+          {amountValid && taxedAmount !== null ? (
+            <div className='space-y-1 text-sm text-gray-700'>
+              <p>
+                {copy.modalChargeAmount}{' '}
+                {amount.toLocaleString(language === 'fa' ? 'fa-IR' : 'en-US')}{' '}
+                {currencyLabel}
+              </p>
+              <p>
+                {copy.modalTax}{' '}
+                {(taxedAmount - amount).toLocaleString(
+                  language === 'fa' ? 'fa-IR' : 'en-US'
+                )}{' '}
+                {currencyLabel}
+              </p>
+              <p className='font-semibold text-gray-900'>
+                {copy.depositTransferTotal}{' '}
+                {taxedAmount.toLocaleString(
+                  language === 'fa' ? 'fa-IR' : 'en-US'
+                )}{' '}
+                {currencyLabel}
+              </p>
+            </div>
+          ) : (
+            <p className='text-sm text-gray-700'>{copy.depositNeedAmount}</p>
+          )}
         </div>
         <div className='flex items-center gap-3'>
           <Button

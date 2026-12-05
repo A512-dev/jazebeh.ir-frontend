@@ -149,7 +149,7 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
         <h1 className='text-2xl font-bold text-gray-900'>{copy.title}</h1>
       </div>
 
-      <div className='flex flex-wrap items-end gap-3'>
+      <div className='relative z-0 flex flex-wrap items-end gap-3'>
         <div className={fieldCls}>
           <label className='text-sm font-medium text-gray-700'>
             {copy.filterByBundle}

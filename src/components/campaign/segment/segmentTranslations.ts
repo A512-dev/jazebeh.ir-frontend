@@ -217,14 +217,13 @@ const campaignLevelEn = {
       exactUsableCapacity: 'Exact Usable Capacity',
       audiences: 'audiences',
       selectTags: 'Select at least one tag before calculating exact capacity.',
+      scoreClassesRequired: 'Select at least one audience score class.',
       completeCampaignDataFirst:
         'Complete the required Campaign data before calculating exact capacity.',
       campaignWillBeCreated:
         'This Campaign will be created before the exact-capacity calculation starts.',
       campaignCreationFailed:
         'The Campaign could not be created. No capacity calculation was started.',
-      serverRequiresCalculation:
-        'The Campaign could not proceed because its exact capacity is missing or stale. Calculate it before continuing.',
       calculationInProgress: 'Exact-capacity calculation is in progress.',
       recalculationMessage:
         'The selected tags or audience score classes have changed. Recalculate the exact capacity to view the current exact usable capacity.',
@@ -240,8 +239,6 @@ const campaignLevelEn = {
         'The latest status could not be loaded. Retrying automatically...',
       pollingStopped:
         'Status updates are delayed after repeated connection failures. Retrying automatically...',
-      selectionChangedDuringRequest:
-        'The tag or score-class selection changed during the request. Calculate again with the current selection.',
       unknownStatus:
         'The server returned an unsupported calculation status. Please try again.',
     },
@@ -543,7 +540,7 @@ const campaignLevelFa = {
     autoSelectError:
       'انتخاب خودکار برچسب‌های هدف‌گیری هوشمند ناموفق بود. لطفاً دوباره تلاش کنید.',
     unavailable: '—',
-    usedInBundleTooltip: 'در این بسته استفاده شده است',
+    usedInBundleTooltip: 'در این کمپین استفاده شده است',
     pagination: {
       showing: 'نمایش {from} تا {to} از {total} برچسب',
       rowsPerPage: 'ردیف در صفحه',
@@ -579,13 +576,12 @@ const campaignLevelFa = {
       exactUsableCapacity: 'ظرفیت دقیق قابل استفاده',
       audiences: 'مخاطب',
       selectTags: 'برای محاسبه ظرفیت دقیق، ابتدا حداقل یک برچسب انتخاب کنید.',
+      scoreClassesRequired: 'حداقل یک کلاس نمره مخاطب انتخاب کنید.',
       completeCampaignDataFirst:
         'پیش از محاسبه ظرفیت دقیق، اطلاعات الزامی ارسال را تکمیل کنید.',
       campaignWillBeCreated:
         'پیش از شروع محاسبه ظرفیت دقیق، این ارسال ایجاد خواهد شد.',
       campaignCreationFailed: 'ایجاد ارسال ناموفق بود و محاسبه ظرفیت آغاز نشد.',
-      serverRequiresCalculation:
-        'ادامه ارسال به‌دلیل نبودن یا قدیمی بودن ظرفیت دقیق ممکن نیست. پیش از ادامه، ظرفیت را محاسبه کنید.',
       calculationInProgress: 'محاسبه ظرفیت دقیق در حال انجام است.',
       recalculationMessage:
         'انتخاب برچسب‌ها یا کلاس نمره مخاطب تغییر کرده است. برای مشاهده ظرفیت دقیق قابل استفاده، دوباره محاسبه را انجام دهید.',
@@ -602,8 +598,6 @@ const campaignLevelFa = {
         'دریافت آخرین وضعیت ناموفق بود. تلاش مجدد به‌صورت خودکار انجام می‌شود...',
       pollingStopped:
         'پس از چند خطای ارتباطی، به‌روزرسانی وضعیت با تأخیر مواجه شده است و تلاش مجدد به‌صورت خودکار انجام می‌شود.',
-      selectionChangedDuringRequest:
-        'انتخاب برچسب یا کلاس نمره هنگام درخواست تغییر کرد. محاسبه را برای انتخاب فعلی دوباره انجام دهید.',
       unknownStatus:
         'سرور وضعیت محاسبه پشتیبانی‌نشده‌ای برگرداند. لطفاً دوباره تلاش کنید.',
     },
