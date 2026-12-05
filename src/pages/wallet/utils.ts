@@ -34,6 +34,16 @@ export const normalizeAmountDigits = (value: string): string =>
     })
     .replace(/[^0-9]/g, '');
 
+export const formatWalletAmountInput = (value: string): string => {
+  if (!/^\d+$/.test(value)) return value;
+  const firstGroupLength = value.length % 3 || 3;
+  const groups = [value.slice(0, firstGroupLength)];
+  for (let index = firstGroupLength; index < value.length; index += 3) {
+    groups.push(value.slice(index, index + 3));
+  }
+  return groups.join(',');
+};
+
 export const formatChargeDescription = (
   amount: number,
   language: string

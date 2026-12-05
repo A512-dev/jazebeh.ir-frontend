@@ -1,7 +1,11 @@
 import React from 'react';
 import Button from '../../../components/ui/Button';
 import { WalletCopy } from '../translations';
-import { formatChargeDescription, normalizeAmountDigits } from '../utils';
+import {
+  formatChargeDescription,
+  formatWalletAmountInput,
+  normalizeAmountDigits,
+} from '../utils';
 import { MAX_WALLET_CHARGE } from '../constants';
 
 interface ChargeFormProps {
@@ -70,7 +74,7 @@ const ChargeForm: React.FC<ChargeFormProps> = ({
           inputMode='numeric'
           dir='ltr'
           id='chargeAmount'
-          value={inputValue.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+          value={formatWalletAmountInput(inputValue)}
           onChange={event =>
             updateInput(
               event.currentTarget,

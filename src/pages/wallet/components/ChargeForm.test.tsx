@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, jest } from '@jest/globals';
 import ChargeForm from './ChargeForm';
 import { getWalletCopy } from '../translations';
-import { formatChargeDescription } from '../utils';
+import { formatChargeDescription, formatWalletAmountInput } from '../utils';
 
 const Harness = ({ language = 'en' }: { language?: string }) => {
   const [inputValue, setInputValue] = useState('');
@@ -50,6 +50,14 @@ describe('wallet charge amount', () => {
     fireEvent.keyDown(input, { key: 'Backspace' });
     expect(input.value).toBe('234,567');
     jest.restoreAllMocks();
+  });
+
+  it('formats long digit strings without losing or truncating digits', () => {
+    const digits = '1'.repeat(100_000);
+    const formatted = formatWalletAmountInput(digits);
+    expect(formatted.replace(/,/g, '')).toBe(digits);
+    expect(formatted.split(',').length).toBe(Math.ceil(digits.length / 3));
+    expect(formatWalletAmountInput('1,00')).toBe('1,00');
   });
 
   it('describes exact mixed units in both languages', () => {
