@@ -145,6 +145,12 @@ export interface AdminPaymentsCopy {
       uploadAndAttach: string;
       attaching: string;
       cancel: string;
+      view: string;
+      delete: string;
+      mutuallyExclusive: string;
+      deleteTitle: string;
+      deleteMessage: string;
+      deleteUnavailable: string;
     };
     htmlInvoice: {
       openModal: string;
@@ -225,6 +231,7 @@ export interface AdminPaymentsCopy {
       unauthorized: string;
       network: string;
       fileRequired: string;
+      fileViewFailed: string;
     };
     success: {
       invoiceAttached: string;
@@ -376,6 +383,13 @@ const en: AdminPaymentsCopy = {
       uploadAndAttach: 'Upload & Attach',
       attaching: 'Attaching...',
       cancel: 'Cancel',
+      view: 'View invoice file',
+      delete: 'Delete invoice',
+      mutuallyExclusive: 'Another invoice is already saved',
+      deleteTitle: 'Delete saved invoice?',
+      deleteMessage:
+        'The backend deletion operation is not available yet. The saved invoice remains unchanged.',
+      deleteUnavailable: 'Deletion unavailable',
     },
     htmlInvoice: {
       openModal: 'Create HTML invoice',
@@ -458,6 +472,7 @@ const en: AdminPaymentsCopy = {
       unauthorized: 'Unauthorized request.',
       network: 'Network error occurred.',
       fileRequired: 'Please select an invoice file.',
+      fileViewFailed: 'Failed to view invoice file.',
     },
     success: {
       invoiceAttached: 'Invoice attached successfully.',
@@ -609,6 +624,13 @@ const fa: AdminPaymentsCopy = {
       uploadAndAttach: 'بارگذاری و ضمیمه شود',
       attaching: 'در حال ضمیمه کردن...',
       cancel: 'انصراف',
+      view: 'مشاهده فایل فاکتور',
+      delete: 'حذف فاکتور',
+      mutuallyExclusive: 'فاکتور دیگری قبلاً ذخیره شده است',
+      deleteTitle: 'فاکتور ذخیره‌شده حذف شود؟',
+      deleteMessage:
+        'عملیات حذف در API مدیریت هنوز در دسترس نیست و فاکتور ذخیره‌شده بدون تغییر باقی می‌ماند.',
+      deleteUnavailable: 'حذف در دسترس نیست',
     },
     htmlInvoice: {
       openModal: 'ایجاد فاکتور HTML',
@@ -690,6 +712,7 @@ const fa: AdminPaymentsCopy = {
       unauthorized: 'دسترسی غیرمجاز.',
       network: 'خطای شبکه رخ داد.',
       fileRequired: 'لطفا فایل فاکتور را انتخاب کنید.',
+      fileViewFailed: 'مشاهده فایل فاکتور ناموفق بود.',
     },
     success: {
       invoiceAttached: 'فاکتور با موفقیت متصل شد.',

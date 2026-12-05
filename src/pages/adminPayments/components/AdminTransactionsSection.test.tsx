@@ -37,6 +37,7 @@ jest.mock('../hooks/useAdminTransactions', () => ({
         amount: 100,
         currency: 'IRR',
         datetime: '2026-01-01T00:00:00Z',
+        customer_invoice_uuid: i === 1 ? 'file-invoice-uuid' : undefined,
       })),
       pagination: {
         current_page: 1,
@@ -152,5 +153,30 @@ describe('transaction mobile records', () => {
         }) as HTMLInputElement
       ).value
     ).toBe('250');
+  });
+
+  it('shows saved-file lifecycle controls and blocks HTML creation', () => {
+    render(<AdminTransactionsSection />);
+    const savedFile = screen.getAllByRole('article')[1];
+
+    expect(
+      (
+        within(savedFile).getByRole('button', {
+          name: 'Another invoice is already saved',
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(true);
+    fireEvent.click(
+      within(savedFile).getByRole('button', { name: 'Delete invoice' })
+    );
+
+    expect(screen.getByText('Delete saved invoice?')).toBeTruthy();
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Deletion unavailable',
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(true);
   });
 });

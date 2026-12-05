@@ -5,7 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { FileText, FileUp, Link2, UserCircle } from 'lucide-react';
+import { Download, FileText, FileUp, Trash2, UserCircle } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import MobileExpandableFields from '../../../components/admin/MobileExpandableFields';
 import SatrapDialog from '../../../components/admin/SatrapDialog';
@@ -17,6 +17,7 @@ import { useAdminTransactions } from '../hooks/useAdminTransactions';
 import { AdminTransactionItem } from '../../../types/payments';
 import { adminPaymentsApi } from '../api';
 import { formatAdminPaymentsDateTime } from '../utils';
+import { getAdminInvoiceLifecycleState } from '../utils/invoiceLifecycle';
 import AdminHtmlInvoiceEditor, {
   AdminHtmlInvoiceDraft,
 } from './AdminHtmlInvoiceEditor';
@@ -73,6 +74,11 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
     Map<string, AdminHtmlInvoiceDraft>
   >(() => new Map());
   const [attaching, setAttaching] = useState(false);
+  const [fileLoadingUuid, setFileLoadingUuid] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    transaction: AdminTransactionItem;
+    format: 'file' | 'html';
+  } | null>(null);
   const getErrorMessage = useCallback(
     (errorCode?: string) => {
       switch (errorCode) {
@@ -211,6 +217,46 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
     }
   };
 
+  const handleViewFileInvoice = async (item: AdminTransactionItem) => {
+    if (!item.customer_invoice_uuid || fileLoadingUuid) return;
+    setFileLoadingUuid(item.uuid);
+    try {
+      const response = await adminPaymentsApi.downloadMultimediaByAdmin(
+        item.customer_invoice_uuid
+      );
+      if (!response.success || !response.blob) {
+        showError(
+          response.message || copy.transactions.errors.fileViewFailed,
+          TOAST_DURATION_MS
+        );
+        return;
+      }
+      const url = URL.createObjectURL(response.blob);
+      const isPreviewable =
+        response.blob.type.startsWith('image/') ||
+        response.blob.type === 'application/pdf';
+      if (isPreviewable) {
+        const opened = window.open(url, '_blank', 'noopener,noreferrer');
+        if (opened) {
+          opened.focus();
+          window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+          return;
+        }
+      }
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = response.filename || `invoice-${item.uuid}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      showError(copy.transactions.errors.fileViewFailed, TOAST_DURATION_MS);
+    } finally {
+      setFileLoadingUuid(null);
+    }
+  };
+
   useEffect(() => {
     if (refreshSignal === undefined) return;
     refresh();
@@ -264,6 +310,12 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
       <div className='space-y-3 lg:hidden'>
         {data.items.map(item => {
           const alreadyAttached = Boolean(item.customer_invoice_uuid);
+          const lifecycle = getAdminInvoiceLifecycleState({
+            hasFile: alreadyAttached,
+            hasHtml: false,
+            hasDraft: htmlDrafts.has(item.uuid),
+            pending: attaching && selectedTx?.uuid === item.uuid,
+          });
           return (
             <article
               key={item.uuid}
@@ -332,19 +384,23 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                   size='sm'
                   variant='outline'
                   className='min-h-11'
-                  disabled={alreadyAttached}
-                  onClick={() => {
-                    setSelectedTx(item);
-                    setSelectedFile(null);
-                  }}
+                  disabled={
+                    (!alreadyAttached && !lifecycle.canCreateFile) ||
+                    fileLoadingUuid === item.uuid
+                  }
+                  onClick={() =>
+                    alreadyAttached
+                      ? handleViewFileInvoice(item)
+                      : (setSelectedTx(item), setSelectedFile(null))
+                  }
                   aria-label={
                     alreadyAttached
-                      ? copy.transactions.invoice.alreadyAttached
+                      ? copy.transactions.invoice.view
                       : copy.transactions.invoice.openModal
                   }
                 >
                   {alreadyAttached ? (
-                    <Link2 className='h-4 w-4' />
+                    <Download className='h-4 w-4' />
                   ) : (
                     <FileUp className='h-4 w-4' />
                   )}
@@ -353,11 +409,29 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                   size='sm'
                   variant='outline'
                   className='min-h-11'
+                  disabled={!lifecycle.canCreateHtml}
                   onClick={() => setSelectedHtmlTx(item)}
-                  aria-label={copy.transactions.htmlInvoice.openModal}
+                  aria-label={
+                    lifecycle.canCreateHtml
+                      ? copy.transactions.htmlInvoice.openModal
+                      : copy.transactions.invoice.mutuallyExclusive
+                  }
                 >
                   <FileText className='h-4 w-4' />
                 </Button>
+                {alreadyAttached && (
+                  <Button
+                    size='sm'
+                    variant='outline'
+                    className='min-h-11'
+                    onClick={() =>
+                      setDeleteTarget({ transaction: item, format: 'file' })
+                    }
+                    aria-label={copy.transactions.invoice.delete}
+                  >
+                    <Trash2 className='h-4 w-4' />
+                  </Button>
+                )}
               </div>
             </article>
           );
@@ -395,6 +469,12 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
           <tbody className='divide-y divide-gray-100'>
             {data.items.map(item => {
               const alreadyAttached = Boolean(item.customer_invoice_uuid);
+              const lifecycle = getAdminInvoiceLifecycleState({
+                hasFile: alreadyAttached,
+                hasHtml: false,
+                hasDraft: htmlDrafts.has(item.uuid),
+                pending: attaching && selectedTx?.uuid === item.uuid,
+              });
               return (
                 <tr key={item.uuid} className='bg-white'>
                   <td className='px-3 py-2'>
@@ -423,34 +503,65 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                   {/* <td className='px-3 py-2'>{item.source}</td> */}
                   {/* <td className='px-3 py-2'>{item.external_ref || '-'}</td> */}
                   <td className='px-3 py-2'>
-                    <Button
-                      size='sm'
-                      variant='outline'
-                      disabled={alreadyAttached}
-                      onClick={() => {
-                        setSelectedTx(item);
-                        setSelectedFile(null);
-                      }}
-                      title={
-                        alreadyAttached
-                          ? copy.transactions.invoice.alreadyAttached
-                          : copy.transactions.invoice.openModal
-                      }
-                    >
-                      {alreadyAttached ? (
-                        <Link2 className='h-4 w-4' />
-                      ) : (
-                        <FileUp className='h-4 w-4' />
+                    <div className='flex justify-center gap-2'>
+                      <Button
+                        size='sm'
+                        variant='outline'
+                        disabled={
+                          (!alreadyAttached && !lifecycle.canCreateFile) ||
+                          fileLoadingUuid === item.uuid
+                        }
+                        onClick={() =>
+                          alreadyAttached
+                            ? handleViewFileInvoice(item)
+                            : (setSelectedTx(item), setSelectedFile(null))
+                        }
+                        title={
+                          alreadyAttached
+                            ? copy.transactions.invoice.view
+                            : copy.transactions.invoice.openModal
+                        }
+                      >
+                        {alreadyAttached ? (
+                          <Download className='h-4 w-4' />
+                        ) : (
+                          <FileUp className='h-4 w-4' />
+                        )}
+                      </Button>
+                      {alreadyAttached && (
+                        <Button
+                          size='sm'
+                          variant='outline'
+                          onClick={() =>
+                            setDeleteTarget({
+                              transaction: item,
+                              format: 'file',
+                            })
+                          }
+                          title={copy.transactions.invoice.delete}
+                          aria-label={copy.transactions.invoice.delete}
+                        >
+                          <Trash2 className='h-4 w-4' />
+                        </Button>
                       )}
-                    </Button>
+                    </div>
                   </td>
                   <td className='px-3 py-2'>
                     <Button
                       size='sm'
                       variant='outline'
+                      disabled={!lifecycle.canCreateHtml}
                       onClick={() => setSelectedHtmlTx(item)}
-                      title={copy.transactions.htmlInvoice.openModal}
-                      aria-label={copy.transactions.htmlInvoice.openModal}
+                      title={
+                        lifecycle.canCreateHtml
+                          ? copy.transactions.htmlInvoice.openModal
+                          : copy.transactions.invoice.mutuallyExclusive
+                      }
+                      aria-label={
+                        lifecycle.canCreateHtml
+                          ? copy.transactions.htmlInvoice.openModal
+                          : copy.transactions.invoice.mutuallyExclusive
+                      }
                     >
                       <FileText className='h-4 w-4' />
                     </Button>
@@ -532,6 +643,17 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
           </div>
         </div>
       </ConfirmationModal>
+
+      <ConfirmationModal
+        isOpen={!!deleteTarget}
+        onConfirm={() => undefined}
+        onCancel={() => setDeleteTarget(null)}
+        title={copy.transactions.invoice.deleteTitle}
+        message={copy.transactions.invoice.deleteMessage}
+        confirmText={copy.transactions.invoice.deleteUnavailable}
+        cancelText={copy.transactions.invoice.cancel}
+        confirmDisabled
+      />
 
       {selectedCustomerTx && (
         <SatrapDialog

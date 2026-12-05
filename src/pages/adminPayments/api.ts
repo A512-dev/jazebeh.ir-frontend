@@ -56,4 +56,6 @@ export const adminPaymentsApi = {
     adminApi.addInvoiceToTransaction(payload) as Promise<
       ApiResponse<AdminMutationResponse>
     >,
+  downloadMultimediaByAdmin: (uuid: string) =>
+    adminApi.downloadMultimediaByAdmin(uuid),
 };
