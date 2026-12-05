@@ -84,3 +84,45 @@ it('starts capacity for saved changed execution targeting before calculating cos
   view.unmount();
   jest.restoreAllMocks();
 });
+
+it('does not start capacity or calculate cost for a restored empty class selection', async () => {
+  const campaign = createCampaignCreationDraft({
+    id: 7,
+    uuid: 'uuid',
+    segment: {
+      audienceTargetingMethod: 'smart_targeting',
+      phase: 'execution',
+      platform: 'sms',
+      bundleId: 3,
+      selectedTagIds: [1],
+      smartTargetingScoreClasses: [],
+      smartTargetingExactCapacityRequired: true,
+    },
+    content: { lineNumber: '111' },
+    budget: { totalBudget: 100000 },
+  });
+  campaign.segment.smartTargetingCapacitySavedInputs = {
+    campaignUuid: 'uuid',
+    contextKey: getSmartTargetingCapacityContextKey(campaign),
+  };
+  (useCampaign as MockedFunction<typeof useCampaign>).mockReturnValue({
+    campaignData: campaign,
+    updateLevel: jest.fn(),
+    updateBudget: jest.fn(),
+  } as any);
+  const start = jest.spyOn(
+    apiService,
+    'startSmartTargetingCapacityCalculation'
+  );
+  const cost = jest.spyOn(apiService, 'calculateCampaignCost');
+  const view = render(<BudgetStep />);
+  await waitFor(() =>
+    expect(
+      screen.queryByText('Exact-capacity calculation is in progress.')
+    ).toBeNull()
+  );
+  expect(start).not.toHaveBeenCalled();
+  expect(cost).not.toHaveBeenCalled();
+  view.unmount();
+  jest.restoreAllMocks();
+});

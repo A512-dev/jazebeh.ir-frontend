@@ -9,6 +9,7 @@ import { useAuth } from '../../../hooks/useAuth';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { budgetI18n } from './budgetTranslations';
 import {
+  hasValidSmartTargetingScoreClasses,
   isCurrentUsableSmartTargetingCapacity,
   isSmartTargetingCapacityActive,
   normalizeSmartTargetingCapacityCalculation,
@@ -66,7 +67,10 @@ export const useMessageCount = (
     async (_currentLineNumber?: string, currentBudget?: number) => {
       if (
         campaignData.segment.audienceTargetingMethod === 'smart_targeting' &&
-        campaignData.segment.phase === 'test'
+        (campaignData.segment.phase === 'test' ||
+          !hasValidSmartTargetingScoreClasses(
+            campaignData.segment.smartTargetingScoreClasses
+          ))
       ) {
         resetMessageCount();
         return;

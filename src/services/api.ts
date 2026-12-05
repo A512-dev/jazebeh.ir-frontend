@@ -1436,6 +1436,7 @@ class ApiService {
         )
       : [];
     if (
+      scoreClasses.length === 0 ||
       scoreClasses.length > 3 ||
       scoreClasses.some(value => !['A', 'B', 'C'].includes(value))
     ) {
@@ -1450,11 +1451,8 @@ class ApiService {
 
     return this.request<SmartTargetingCapacityCalculationResponse>(endpoint, {
       method: 'POST',
-      // The backend interprets an omitted field as "reuse persisted grades".
-      // The UI interprets no checked class as all classes, so make that intent
-      // explicit and independent of older Campaign state.
       body: JSON.stringify({
-        score_classes: scoreClasses.length > 0 ? scoreClasses : ['A', 'B', 'C'],
+        score_classes: scoreClasses,
       }),
       signal,
     });

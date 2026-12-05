@@ -473,7 +473,7 @@ export interface SmartTargetingSelectionResponse {
 }
 
 export interface StartSmartTargetingCapacityCalculationRequest {
-  /** An empty or omitted UI selection is serialized explicitly as A+B+C. */
+  /** At least one score class must be selected before requesting capacity. */
   score_classes?: AudienceGrade[];
 }
 
