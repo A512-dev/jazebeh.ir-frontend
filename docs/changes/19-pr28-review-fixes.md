@@ -1,0 +1,9 @@
+# PR #28 review corrections (findings 1–3)
+
+- Wallet input converts Persian/Arabic digits and strips recognized grouping separators only. Decimal points, signs, exponent notation, and other invalid syntax remain visible and are rejected; an invalid edit clears the numeric amount so payment and receipt actions cannot reuse an earlier value. Valid formatted amounts, recommendations, tax, and limits retain their behavior.
+- Smart-targeting Test and Execution require at least one valid class before progression. Automatic capacity, cost, and Test sampling paths reject empty local selections; the capacity API no longer expands an empty request into A+B+C. Legacy all-class server results remain usable with an explicit A+B+C local selection, and their provenance is based on those local inputs. An empty local selection stays dirty until corrected.
+- The adjacent Yamata-no-Orochi backend now returns the six missing report counts from its existing bundle-scoped summary joins. This additive contract change preserves null versus measured zero and needs no migration. Deploy the backend change to populate these columns; campaign-specific count fields are not substituted.
+
+Regression tests cover rejected wallet syntax, localized grouping, API requests, wizard progression, automatic calculations, Test sampling, and legacy capacity provenance. The existing unrelated Sidebar test failure remains outside this correction. Backend projection and JSON contract tests pass in an isolated copy; current unrelated campaign_flow.go edits prevent the backend business-flow package from compiling in the shared working tree. Graphify refresh is unavailable because its local CLI is not installed.
+
+Final frontend verification: TypeScript, changed-file ESLint, formatting checks, and git diff --check passed. The full suite reports 343 passed tests and the one previously identified Sidebar test failure (56 suites total). No other review findings were changed.
