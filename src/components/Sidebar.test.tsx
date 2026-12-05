@@ -95,8 +95,8 @@ describe('customer sidebar links', () => {
     );
     expect(mockNavigate).toHaveBeenCalledWith('/campaign-creation');
     expect(
-      JSON.parse(localStorage.getItem('campaign_creation_data') || '{}').segment
-    ).toEqual({ campaignTitle: 'Saved' });
+      JSON.parse(localStorage.getItem('campaign_creation_data') || '{}')
+    ).toEqual({ level: { campaignTitle: 'Saved' } });
     expect(mockResetCampaign).not.toHaveBeenCalled();
   });
 
