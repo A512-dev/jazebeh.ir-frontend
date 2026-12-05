@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 
 it.each(['CAMPAIGN_NOT_FOUND', 'UNAUTHORIZED', 'FORBIDDEN'])(
-  'releases an ambiguous capacity start after %s',
+  'allows retry after an ambiguous start and stops refreshing on %s',
   async errorCode => {
     jest.useFakeTimers();
     const current =
@@ -76,11 +76,9 @@ it.each(['CAMPAIGN_NOT_FOUND', 'UNAUTHORIZED', 'FORBIDDEN'])(
       await act(async () => {
         screen.getByRole('button', { name: copy.calculate }).click();
       });
-      await waitFor(() =>
-        expect(pending.mock.calls[pending.mock.calls.length - 1]).toEqual([
-          true,
-        ])
-      );
+      expect(pending.mock.calls[pending.mock.calls.length - 1]).toEqual([
+        false,
+      ]);
       await act(async () => {
         jest.advanceTimersByTime(10000);
       });

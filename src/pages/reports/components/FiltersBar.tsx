@@ -100,7 +100,7 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
 
   const selectCls =
     'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500';
-  const fieldCls = 'flex min-w-[170px] flex-1 flex-col gap-1';
+  const fieldCls = 'flex min-w-0 flex-col gap-1';
   const dateValueToPickerValue = (value: string) =>
     value ? new Date(value) : '';
 
@@ -149,7 +149,7 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
         <h1 className='text-2xl font-bold text-gray-900'>{copy.title}</h1>
       </div>
 
-      <div className='relative z-0 flex flex-wrap items-end gap-3'>
+      <div className='relative z-20 grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4'>
         <div className={fieldCls}>
           <label className='text-sm font-medium text-gray-700'>
             {copy.filterByBundle}
@@ -157,7 +157,7 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
           <div className='relative' ref={bundleMenuRef}>
             <button
               type='button'
-              className={`${selectCls} text-left`}
+              className={`${selectCls} text-start`}
               disabled={bundlesLoading && !bundleOptions.length}
               onClick={() => setBundleMenuOpen(open => !open)}
             >
@@ -212,7 +212,7 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
                   type='button'
                   role='option'
                   aria-selected={bundleIdFilter == null}
-                  className='block w-full px-3 py-2 text-left text-sm hover:bg-gray-50'
+                  className='block w-full px-3 py-2 text-start text-sm hover:bg-gray-50'
                   onClick={() => {
                     onBundleIdChange(null);
                     setBundleMenuOpen(false);
@@ -226,7 +226,7 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
                     type='button'
                     role='option'
                     aria-selected={Number(option.value) === bundleIdFilter}
-                    className='block w-full px-3 py-2 text-left text-sm hover:bg-gray-50'
+                    className='block w-full px-3 py-2 text-start text-sm hover:bg-gray-50'
                     onClick={() => {
                       onBundleIdChange(Number(option.value));
                       setBundleMenuOpen(false);

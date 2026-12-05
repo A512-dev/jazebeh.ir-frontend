@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import { createCampaignCreationDraft } from './campaignCreationDraft';
 import {
   getSmartTargetingExecutionCalculationInputKey,
+  getSmartTargetingExactCapacityInputKey,
   isNonRetryableSmartTargetingExecutionPollError,
   isSmartTargetingExecutionCalculationReady,
   isSmartTargetingExecutionCalculationStale,
@@ -83,6 +84,12 @@ describe('Smart Targeting execution calculations', () => {
       budget: { totalBudget: 100000 },
     });
     const key = getSmartTargetingExecutionCalculationInputKey(draft);
+    expect(
+      getSmartTargetingExactCapacityInputKey({
+        ...draft,
+        budget: { ...draft.budget, totalBudget: 100001 },
+      })
+    ).toBe(getSmartTargetingExactCapacityInputKey(draft));
     expect(
       getSmartTargetingExecutionCalculationInputKey({
         ...draft,

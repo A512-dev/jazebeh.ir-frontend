@@ -21,6 +21,7 @@ import { getSmartTargetingTestPreviewInputKey } from '../utils/smartTargetingTes
 import {
   getSmartTargetingCapacityContextKey,
   getSmartTargetingExecutionCalculationInputKey,
+  getSmartTargetingExactCapacityInputKey,
 } from '../utils/smartTargetingExecutionCalculation';
 
 it('preserves budget and payment calculations during selection order synchronization', () => {
@@ -265,8 +266,7 @@ const ExecutionReservationInvalidationProbe = () => {
     });
   };
   const applyExactCapacity = () => {
-    const inputKey =
-      getSmartTargetingExecutionCalculationInputKey(campaignData);
+    const inputKey = getSmartTargetingExactCapacityInputKey(campaignData);
     updateLevel({
       smartTargetingCapacityCalculation: {
         calculation_id: 42,
@@ -350,7 +350,11 @@ describe('CampaignProvider draft hydration', () => {
         audienceGrades: ['A'],
         capacity: 600,
       });
-      result.current.updateContent({ text: 'Hello', lineNumber: '' });
+      result.current.updateContent({
+        text: 'Hello',
+        lineNumber: '',
+        scheduleAt: '2099-01-01T08:00:00.000Z',
+      });
     });
     expect(result.current.validation.isStepCompleted(1)).toBe(false);
     expect(result.current.validation.isStepCompleted(2)).toBe(true);
@@ -360,7 +364,7 @@ describe('CampaignProvider draft hydration', () => {
     expect(result.current.getCampaignProgress().completedSteps).toBe(2);
   });
 
-  it('preserves saved capacity inputs through reload and invalidates them without dropping a running job', () => {
+  it('preserves saved capacity inputs through reload and budget changes', () => {
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <CampaignProvider>{children}</CampaignProvider>
     );
@@ -407,7 +411,7 @@ describe('CampaignProvider draft hydration', () => {
     expect(
       utils.result.current.campaignData.segment
         .smartTargetingCapacitySavedInputs
-    ).toBeNull();
+    ).toEqual(saved);
     expect(
       utils.result.current.campaignData.segment
         .smartTargetingCapacityCalculation?.status
@@ -924,7 +928,7 @@ describe('CampaignProvider draft hydration', () => {
     );
   });
 
-  it('invalidates exact capacity before the first execution reservation', async () => {
+  it('preserves exact capacity when the budget changes before reservation', async () => {
     render(
       <CampaignProvider>
         <ExecutionReservationInvalidationProbe />
@@ -954,10 +958,8 @@ describe('CampaignProvider draft hydration', () => {
           screen.getByTestId('execution-reservation-state').textContent || '{}'
         )
       ).toMatchObject({
-        smartTargetingCapacityCalculation: null,
-        smartTargetingExactCapacityInputKey: null,
-        smartTargetingExactCapacityForceFreshCalculation: true,
-        smartTargetingExactCapacityInvalidatedCalculationId: 42,
+        smartTargetingCapacityCalculation: { calculation_id: 42 },
+        smartTargetingExactCapacityInvalidatedCalculationId: null,
       })
     );
   });

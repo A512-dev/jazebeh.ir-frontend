@@ -273,7 +273,7 @@ describe('SmartTargetingExactCapacity', () => {
     expect(ensureCampaignCreated).not.toHaveBeenCalled();
   });
 
-  it('keeps calculation locked after a failed lookup until a retry confirms status', async () => {
+  it('re-enables calculation after a failed lookup so the user can retry', async () => {
     mockedApiService.getCurrentSmartTargetingCapacityCalculation
       .mockResolvedValueOnce({
         success: false,
@@ -291,25 +291,12 @@ describe('SmartTargetingExactCapacity', () => {
       />
     );
     const button = screen.getByRole('button', { name: copy.calculate });
-    const retry = await screen.findByRole('button', {
+    await screen.findByRole('button', {
       name: 'Retry status lookup',
     });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect((button as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(button);
-    expect(ensureCampaignCreated).not.toHaveBeenCalled();
-    fireEvent.click(retry);
-    await waitFor(() =>
-      expect(
-        mockedApiService.getCurrentSmartTargetingCapacityCalculation
-      ).toHaveBeenCalledTimes(2)
-    );
-    await waitFor(() =>
-      expect(
-        screen.getByTestId('smart-targeting-capacity-spinner')
-      ).toBeTruthy()
-    );
-    expect((button as HTMLButtonElement).disabled).toBe(true);
-    expect(ensureCampaignCreated).not.toHaveBeenCalled();
+    await waitFor(() => expect(ensureCampaignCreated).toHaveBeenCalledTimes(1));
   });
 
   it('does not abort the initial lookup when the input context changes', async () => {
@@ -712,7 +699,7 @@ describe('SmartTargetingExactCapacity', () => {
     expect(props.onSelectionPersisted).toHaveBeenCalledWith([10], 1500);
   });
 
-  it('polls every ten seconds and stops on completion', async () => {
+  it('polls every four seconds and stops on completion', async () => {
     jestGlobals.useFakeTimers();
     mockedApiService.getCurrentSmartTargetingCapacityCalculation
       .mockResolvedValueOnce({
@@ -748,7 +735,7 @@ describe('SmartTargetingExactCapacity', () => {
       await Promise.resolve();
     });
 
-    act(() => jestGlobals.advanceTimersByTime(9_999));
+    act(() => jestGlobals.advanceTimersByTime(3_999));
     expect(
       mockedApiService.getSmartTargetingCapacityCalculationById
     ).not.toHaveBeenCalled();
@@ -901,7 +888,7 @@ describe('SmartTargetingExactCapacity', () => {
     });
 
     await act(async () => {
-      jestGlobals.advanceTimersByTime(10_000);
+      jestGlobals.advanceTimersByTime(4_000);
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -909,6 +896,62 @@ describe('SmartTargetingExactCapacity', () => {
     const button = screen.getByRole('button', { name: copy.calculate });
     expect((button as HTMLButtonElement).disabled).toBe(false);
     expect(screen.queryByTestId('smart-targeting-capacity-spinner')).toBeNull();
+  });
+
+  it('allows a retry after a transient polling error and restores loading when polling recovers', async () => {
+    jestGlobals.useFakeTimers();
+    const pending = calculation({
+      status: 'calculating',
+      raw_audience_count: null,
+      eligible_unique_audience_count_before_approved_campaign_deduction: null,
+      approved_campaign_audience_deduction: null,
+      usable_unique_audience_count: null,
+    });
+    mockedApiService.getCurrentSmartTargetingCapacityCalculation.mockResolvedValue(
+      {
+        success: true,
+        message: 'ok',
+        data: pending as any,
+      }
+    );
+    mockedApiService.getSmartTargetingCapacityCalculationById
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({
+        success: true,
+        message: 'ok',
+        data: pending as any,
+      });
+
+    render(<SmartTargetingExactCapacity {...defaultProps()} />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      jestGlobals.advanceTimersByTime(4_000);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const button = screen.getByRole('button', { name: copy.calculate });
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByTestId('smart-targeting-capacity-spinner')).toBeNull();
+    expect(screen.getAllByText(copy.pollingRetry)).toHaveLength(2);
+    expect(screen.queryByText(copy.calculationInProgress)).toBeNull();
+
+    await act(async () => {
+      jestGlobals.advanceTimersByTime(4_000);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId('smart-targeting-capacity-spinner')).toBeTruthy();
+    expect(
+      (
+        screen.getByRole('button', {
+          name: copy.calculating,
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(true);
   });
 
   it('periodically refreshes a completed result and applies backend invalidation', async () => {
@@ -937,7 +980,7 @@ describe('SmartTargetingExactCapacity', () => {
     expect(screen.getByText(`800 ${copy.audiences}`)).toBeTruthy();
 
     await act(async () => {
-      jestGlobals.advanceTimersByTime(10_000);
+      jestGlobals.advanceTimersByTime(4_000);
       await Promise.resolve();
       await Promise.resolve();
     });

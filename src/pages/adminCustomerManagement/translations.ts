@@ -1,12 +1,6 @@
 export interface AdminCustomerManagementCopy {
   title: string;
   backToSardis: string;
-  filters: {
-    startDate: string;
-    endDate: string;
-    apply: string;
-    dateRangeRequired: string;
-  };
   table: {
     headers: {
       row: string;
@@ -162,12 +156,6 @@ export interface AdminCustomerManagementCopy {
 const adminCustomerManagementEn: AdminCustomerManagementCopy = {
   title: 'Customer Management',
   backToSardis: 'Back to Sardis',
-  filters: {
-    startDate: 'Start Date',
-    endDate: 'End Date',
-    apply: 'Apply',
-    dateRangeRequired: 'Start and end dates are required.',
-  },
   table: {
     headers: {
       row: '#',
@@ -323,12 +311,6 @@ const adminCustomerManagementEn: AdminCustomerManagementCopy = {
 const adminCustomerManagementFa: AdminCustomerManagementCopy = {
   title: 'مدیریت مشتریان',
   backToSardis: 'بازگشت به سردیس',
-  filters: {
-    startDate: 'تاریخ شروع',
-    endDate: 'تاریخ پایان',
-    apply: 'اعمال',
-    dateRangeRequired: 'تاریخ شروع و پایان الزامی است.',
-  },
   table: {
     headers: {
       row: '#',

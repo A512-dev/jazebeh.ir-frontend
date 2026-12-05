@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { DollarSign } from 'lucide-react';
 import { useCampaign } from '../../../hooks/useCampaign';
 import { useLanguage } from '../../../hooks/useLanguage';
@@ -21,6 +21,18 @@ import {
 import { apiService } from '../../../services/api';
 import { serializeCampaignPayload } from '../../../utils/campaignUtils';
 import { SmartTargetingTestSamplingPreviewResponse } from '../../../types/campaign';
+import {
+  getEffectiveScoreClassKey,
+  isCurrentUsableSmartTargetingCapacity,
+  isSmartTargetingCapacityActive,
+  isSmartTargetingCapacityFailed,
+  normalizeSmartTargetingCapacityCalculation,
+} from '../../../utils/smartTargetingCapacity';
+import {
+  getSmartTargetingCapacityContextKey,
+  getSmartTargetingExactCapacityInputKey,
+} from '../../../utils/smartTargetingExecutionCalculation';
+import { getErrorMessage } from '../../../utils/errorHandler';
 
 const BudgetStep: React.FC = () => {
   const { campaignData, updateBudget, updateLevel } = useCampaign();
@@ -37,6 +49,14 @@ const BudgetStep: React.FC = () => {
   const isSmartTargetingTest =
     audienceTargetingMethod === 'smart_targeting' &&
     campaignData.segment.phase === 'test';
+  const isSmartTargetingExecution =
+    audienceTargetingMethod === 'smart_targeting' &&
+    campaignData.segment.phase === 'execution';
+  const exactCapacityCalculation =
+    campaignData.segment.smartTargetingCapacityCalculation;
+  const isExactCapacityCalculating =
+    isSmartTargetingExecution &&
+    isSmartTargetingCapacityActive(exactCapacityCalculation);
   const { language } = useLanguage();
   const t = budgetI18n[language as keyof typeof budgetI18n] || budgetI18n.en;
   const segmentCopy =
@@ -56,6 +76,144 @@ const BudgetStep: React.FC = () => {
   const budgetDebounceRef = useRef<NodeJS.Timeout | null>(null);
   const campaignDataRef = useRef(campaignData);
   campaignDataRef.current = campaignData;
+  const [isStartingCapacity, setIsStartingCapacity] = useState(false);
+  const [capacityStartError, setCapacityStartError] = useState<string | null>(
+    null
+  );
+  const capacityAttemptRef = useRef<string | null>(null);
+  const capacityContextKey = getSmartTargetingCapacityContextKey(campaignData);
+  const savedCapacityInputs =
+    campaignData.segment.smartTargetingCapacitySavedInputs;
+  const canStartCapacity = Boolean(
+    isSmartTargetingExecution &&
+    accessToken &&
+    campaignData.uuid.trim() &&
+    campaignData.id &&
+    campaignData.segment.bundleId &&
+    (campaignData.segment.selectedTagIds?.length ?? 0) > 0 &&
+    savedCapacityInputs?.campaignUuid === campaignData.uuid &&
+    savedCapacityInputs.contextKey === capacityContextKey &&
+    !campaignData.segment.smartTargetingSelectionDirty &&
+    !campaignData.segment.smartTargetingScoreClassesDirty &&
+    !isExactCapacityCalculating &&
+    !isSmartTargetingCapacityFailed(exactCapacityCalculation) &&
+    (campaignData.segment.smartTargetingExactCapacityRequired === true ||
+      campaignData.segment.smartTargetingExactCapacityForceFreshCalculation ===
+        true ||
+      !isCurrentUsableSmartTargetingCapacity(
+        exactCapacityCalculation,
+        campaignData.segment.selectedTagIds,
+        campaignData.segment.smartTargetingScoreClasses
+      ))
+  );
+
+  useEffect(() => {
+    const uuid = campaignData.uuid.trim();
+    const attemptKey = `${uuid}|${capacityContextKey}`;
+    if (!canStartCapacity || capacityAttemptRef.current === attemptKey) return;
+    capacityAttemptRef.current = attemptKey;
+    const controller = new AbortController();
+    const requestCampaign = campaignDataRef.current;
+    setCapacityStartError(null);
+    setIsStartingCapacity(true);
+    apiService.setAccessToken(accessToken);
+    void apiService
+      .startSmartTargetingCapacityCalculation(
+        uuid,
+        {
+          score_classes:
+            requestCampaign.segment.smartTargetingScoreClasses || [],
+        },
+        controller.signal
+      )
+      .then(response => {
+        const current = campaignDataRef.current;
+        if (
+          controller.signal.aborted ||
+          current.uuid.trim() !== uuid ||
+          getSmartTargetingCapacityContextKey(current) !== capacityContextKey
+        )
+          return;
+        const result = normalizeSmartTargetingCapacityCalculation(
+          response.success
+            ? response.data
+            : response.error?.code === 'SMART_TARGETING_CAPACITY_PENDING'
+              ? response.error.details
+              : null
+        );
+        if (
+          !result ||
+          result.campaign_id !== current.id ||
+          result.bundle_id !== current.segment.bundleId ||
+          (!isSmartTargetingCapacityActive(result) &&
+            getEffectiveScoreClassKey(result.selected_score_classes) !==
+              getEffectiveScoreClassKey(
+                current.segment.smartTargetingScoreClasses
+              ))
+        ) {
+          setCapacityStartError(
+            getErrorMessage(
+              response.error?.code,
+              language,
+              segmentCopy.smartTargeting.exactCapacity.startError
+            )
+          );
+          return;
+        }
+        const usable = isCurrentUsableSmartTargetingCapacity(
+          result,
+          current.segment.selectedTagIds,
+          current.segment.smartTargetingScoreClasses
+        );
+        updateLevel(
+          {
+            smartTargetingCapacityCalculation: result,
+            ...(usable
+              ? {
+                  smartTargetingExactCapacityRequired: false,
+                  smartTargetingExactCapacityForceFreshCalculation: false,
+                  smartTargetingExactCapacityInvalidatedCalculationId: null,
+                  smartTargetingExactCapacityFreshCalculationId: null,
+                  smartTargetingExactCapacityInputKey:
+                    getSmartTargetingExactCapacityInputKey(current),
+                }
+              : {}),
+          },
+          uuid
+        );
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setCapacityStartError(
+            segmentCopy.smartTargeting.exactCapacity.startError
+          );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsStartingCapacity(false);
+      });
+    return () => {
+      controller.abort();
+      setIsStartingCapacity(false);
+    };
+  }, [
+    accessToken,
+    campaignData.uuid,
+    canStartCapacity,
+    capacityContextKey,
+    language,
+    segmentCopy.smartTargeting.exactCapacity.startError,
+    updateLevel,
+  ]);
+
+  const handleCapacityPending = useCallback(
+    (
+      calculation: NonNullable<typeof exactCapacityCalculation>,
+      uuid: string
+    ) => {
+      updateLevel({ smartTargetingCapacityCalculation: calculation }, uuid);
+    },
+    [updateLevel]
+  );
 
   // Calculate message count
   const {
@@ -66,7 +224,11 @@ const BudgetStep: React.FC = () => {
     error: messageCountError,
     calculateDebounced,
     resetMessageCount,
-  } = useMessageCount(campaignData);
+  } = useMessageCount(
+    campaignData,
+    handleCapacityPending,
+    isStartingCapacity || canStartCapacity
+  );
 
   useEffect(() => {
     if (isSmartTargetingTest) return;
@@ -292,11 +454,23 @@ const BudgetStep: React.FC = () => {
               <MessageCountCard
                 messageCount={messageCount}
                 maxMessageCount={maxMessageCount}
-                isLoading={isLoadingMessageCount}
+                isLoading={
+                  isLoadingMessageCount ||
+                  isExactCapacityCalculating ||
+                  isStartingCapacity ||
+                  (canStartCapacity && !capacityStartError)
+                }
                 isQueued={isQueuedMessageCount}
-                error={messageCountError}
+                error={capacityStartError || messageCountError}
                 title={t.estimatedMessages}
-                calculatingLabel={t.calculatingMessageCount}
+                calculatingLabel={
+                  isExactCapacityCalculating ||
+                  isStartingCapacity ||
+                  (canStartCapacity && !capacityStartError)
+                    ? segmentCopy.smartTargeting.exactCapacity
+                        .calculationInProgress
+                    : t.calculatingMessageCount
+                }
                 messagesLabel={t.messages}
                 enterBudgetText={t.enterBudgetToSee}
                 sentLabel={t.sentCountLabel}

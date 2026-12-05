@@ -307,9 +307,9 @@ const CampaignsTable: React.FC<CampaignsTableProps> = ({
 
   return (
     <div className='rounded-lg border border-gray-200 bg-white shadow-sm'>
-      <div className='p-6'>
-        <div className='h-[32rem] overflow-auto' onScroll={onTableScroll}>
-          <table className='min-w-full table-fixed divide-y divide-gray-200'>
+      <div className='p-3 sm:p-6'>
+        <div className='sm:h-[32rem] sm:overflow-auto' onScroll={onTableScroll}>
+          <table className='reports-responsive-table min-w-full table-fixed divide-y divide-gray-200'>
             <colgroup>
               {bulkSelectionMode ? <col className='w-16' /> : null}
               <col className='w-40' />
@@ -346,7 +346,7 @@ const CampaignsTable: React.FC<CampaignsTableProps> = ({
                     className='reports-campaign-row hover:bg-gray-50'
                   >
                     {bulkSelectionMode ? (
-                      <td className={td}>
+                      <td className={td} data-label={selectionColumnLabel}>
                         {campaign.id ? (
                           <input
                             type='checkbox'
@@ -377,7 +377,7 @@ const CampaignsTable: React.FC<CampaignsTableProps> = ({
                         )}
                       </td>
                     ) : null}
-                    <td className={td}>
+                    <td className={td} data-label={copy.table.bundleTitle}>
                       <span
                         className='block truncate'
                         title={campaign.bundle_title || '-'}
@@ -385,32 +385,45 @@ const CampaignsTable: React.FC<CampaignsTableProps> = ({
                         {campaign.bundle_title || '-'}
                       </span>
                     </td>
-                    <td className={td}>
+                    <td className={td} data-label={copy.table.campaignTitle}>
                       <span
                         className='block truncate font-medium text-gray-900'
                         title={campaign.title || '-'}
                       >
-                        {truncateText(campaign.title || '', TITLE_MAX_LENGTH)}
+                        <span className='sm:hidden'>
+                          {campaign.title || '-'}
+                        </span>
+                        <span className='hidden sm:inline'>
+                          {truncateText(campaign.title || '', TITLE_MAX_LENGTH)}
+                        </span>
                       </span>
                     </td>
-                    <td className={td}>
+                    <td className={td} data-label={copy.table.platform}>
                       {copy.platforms[campaign.platform ?? 'sms'] ??
                         campaign.platform ??
                         copy.platforms.sms}
                     </td>
-                    <td className={td}>{getAggregatedTotalSent(campaign)}</td>
-                    <td className={td}>
+                    <td
+                      className={td}
+                      data-label={copy.table.aggregatedTotalSent}
+                    >
+                      {getAggregatedTotalSent(campaign)}
+                    </td>
+                    <td className={td} data-label={copy.table.clickRate}>
                       {formatPercentValue(campaign.click_rate)}
                     </td>
-                    <td className={td}>
+                    <td className={td} data-label={copy.table.scheduledAt}>
                       {formatDateTime(campaign.scheduleat)}
                     </td>
-                    <td className={td}>
+                    <td className={td} data-label={copy.table.status}>
                       <span className='block font-medium text-gray-900'>
                         {statusLabel(campaign.status)}
                       </span>
                     </td>
-                    <td className='px-4 py-3 text-sm text-center align-top'>
+                    <td
+                      className='px-4 py-3 text-sm text-center align-top'
+                      data-label={copy.table.actions}
+                    >
                       <div className='flex flex-col gap-2'>
                         {(pendingClones[campaign.uuid] ||
                           pendingResumes[campaign.uuid]) && (
