@@ -356,17 +356,17 @@ const SupportPage: React.FC = () => {
                   <table className='min-w-full divide-y divide-gray-200'>
                     <thead className='bg-gray-50'>
                       <tr>
-                        <th className='px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider'>
+                        <th className='px-4 py-3 text-start text-xs font-medium text-gray-500 uppercase tracking-wider'>
                           {walletCopy.table.row || '#'}
                         </th>
-                        <th className='px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider'>
+                        <th className='px-4 py-3 text-start text-xs font-medium text-gray-500 uppercase tracking-wider'>
                           {t('dashboard.supportModal.titleLabel') || 'Title'}
                         </th>
-                        <th className='px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider'>
+                        <th className='px-4 py-3 text-start text-xs font-medium text-gray-500 uppercase tracking-wider'>
                           {t('dashboard.supportModal.contentLabel') ||
                             'Content'}
                         </th>
-                        <th className='px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider'>
+                        <th className='px-4 py-3 text-start text-xs font-medium text-gray-500 uppercase tracking-wider'>
                           {walletCopy.table.datetime || 'Created At'}
                         </th>
                         <th className='px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider'>
@@ -392,22 +392,22 @@ const SupportPage: React.FC = () => {
                               key={g.correlation_id}
                               className='hover:bg-gray-50'
                             >
-                              <td className='px-4 py-3 whitespace-nowrap text-sm text-gray-900'>
+                              <td className='px-4 py-3 whitespace-nowrap text-start text-sm text-gray-900'>
                                 {idx + 1}
                               </td>
                               <td
-                                className='px-4 py-3 whitespace-nowrap text-sm text-gray-900 max-w-[360px] truncate'
+                                className='px-4 py-3 whitespace-nowrap text-start text-sm text-gray-900 max-w-[360px] truncate'
                                 title={last?.title || ''}
                               >
                                 {last?.title || '-'}
                               </td>
                               <td
-                                className='px-4 py-3 text-sm text-gray-500 max-w-[600px] truncate'
+                                className='px-4 py-3 text-start text-sm text-gray-500 max-w-[600px] truncate'
                                 title={last?.content || ''}
                               >
                                 {last?.content || '-'}
                               </td>
-                              <td className='px-4 py-3 whitespace-nowrap text-sm text-gray-900'>
+                              <td className='px-4 py-3 whitespace-nowrap text-start text-sm text-gray-900'>
                                 {last?.created_at
                                   ? new Date(last.created_at).toLocaleString()
                                   : '-'}

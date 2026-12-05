@@ -125,8 +125,12 @@ const LevelStep: React.FC<{
       : null
   );
   const capacityInputsArePersisted =
-    persistedCapacityInputsRef.current?.uuid === campaignData.uuid &&
-    persistedCapacityInputsRef.current.key === capacityInputKey;
+    (persistedCapacityInputsRef.current?.uuid === campaignData.uuid &&
+      persistedCapacityInputsRef.current.key === capacityInputKey) ||
+    (campaignData.segment.smartTargetingCapacitySavedInputs?.campaignUuid ===
+      campaignData.uuid &&
+      campaignData.segment.smartTargetingCapacitySavedInputs.contextKey ===
+        capacityInputKey);
   const [autoSelecting, setAutoSelecting] = useState(false);
   const handleAutoSelecting = useCallback(
     (pending: boolean) => {
@@ -1086,8 +1090,12 @@ const LevelStep: React.FC<{
       const currentKey = getSmartTargetingCapacityContextKey(campaign);
       const inputsMatch =
         resultInputKey === currentKey &&
-        persistedCapacityInputsRef.current?.uuid === campaign.uuid &&
-        persistedCapacityInputsRef.current.key === currentKey &&
+        ((persistedCapacityInputsRef.current?.uuid === campaign.uuid &&
+          persistedCapacityInputsRef.current.key === currentKey) ||
+          (current.smartTargetingCapacitySavedInputs?.campaignUuid ===
+            campaign.uuid &&
+            current.smartTargetingCapacitySavedInputs.contextKey ===
+              currentKey)) &&
         (!calculation ||
           getEffectiveScoreClassKey(calculation.selected_score_classes) ===
             getEffectiveScoreClassKey(current.smartTargetingScoreClasses));

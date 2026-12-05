@@ -161,6 +161,46 @@ body {
 :root[data-theme='dark'] .reports-campaign-row:hover > td {
   background-color: #1f2937 !important;
 }
+
+@media (max-width: 639px) {
+  .reports-responsive-table,
+  .reports-responsive-table tbody,
+  .reports-responsive-table tr,
+  .reports-responsive-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .reports-responsive-table thead,
+  .reports-responsive-table colgroup {
+    display: none;
+  }
+
+  .reports-responsive-table tr {
+    margin-bottom: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+  }
+
+  .reports-responsive-table td {
+    text-align: start;
+    padding: 0.5rem 0.75rem;
+    overflow-wrap: anywhere;
+  }
+
+  .reports-responsive-table td::before {
+    content: attr(data-label);
+    display: block;
+    font-weight: 600;
+    color: var(--color-muted);
+    margin-bottom: 0.25rem;
+  }
+
+  .reports-responsive-table td .truncate {
+    overflow: visible;
+    white-space: normal;
+  }
+}
 :root[data-theme='dark'] .payment-cost-total,
 :root[data-theme='dark'] .payment-estimated-messages {
   background-color: #172554 !important;

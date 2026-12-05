@@ -807,8 +807,6 @@ class AdminApiService {
     ApiResponse<import('../types/admin').AdminCustomersSharesResponse>
   > {
     const qs = new URLSearchParams();
-    qs.set('start_date', params.start_date);
-    qs.set('end_date', params.end_date);
     qs.set('page', String(params.page));
     qs.set('page_size', String(params.page_size));
     const response = await this.requestJson<

@@ -262,8 +262,6 @@ export interface AdminListLevel3OptionsResponse {
 
 // Admin Customer Management - Customers Shares
 export interface AdminCustomersSharesRequest {
-  start_date: string; // RFC3339
-  end_date: string; // RFC3339
   page: number;
   page_size: number;
 }

@@ -25,13 +25,7 @@ const SCORE_CLASSES: AudienceGrade[] = ['A', 'B', 'C'];
 
 const SmartTargetingScoreClassSelector: React.FC<
   SmartTargetingScoreClassSelectorProps
-> = ({
-  value,
-  onChange,
-  copy,
-  required = false,
-  requiredMessage,
-}) => {
+> = ({ value, onChange, copy, required = false, requiredMessage }) => {
   const normalizedValue = useMemo(
     () => normalizeSmartTargetingScoreClasses(value),
     [value]
