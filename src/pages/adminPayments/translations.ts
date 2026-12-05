@@ -132,6 +132,7 @@ export interface AdminPaymentsCopy {
       operation: string;
       source: string;
       invoice: string;
+      htmlInvoice: string;
       externalRef: string;
     };
     invoice: {
@@ -144,6 +145,48 @@ export interface AdminPaymentsCopy {
       uploadAndAttach: string;
       attaching: string;
       cancel: string;
+    };
+    htmlInvoice: {
+      openModal: string;
+      editorTitle: string;
+      documentTitle: string;
+      invoiceNumber: string;
+      date: string;
+      seller: string;
+      buyer: string;
+      name: string;
+      nationalId: string;
+      registrationNumber: string;
+      economicCode: string;
+      postalCode: string;
+      website: string;
+      phone: string;
+      address: string;
+      row: string;
+      code: string;
+      description: string;
+      unit: string;
+      quantity: string;
+      unitPrice: string;
+      discount: string;
+      total: string;
+      subtotal: string;
+      tax: string;
+      payable: string;
+      payment: string;
+      bankName: string;
+      iban: string;
+      accountNumber: string;
+      accountName: string;
+      notes: string;
+      sellerSignature: string;
+      buyerSignature: string;
+      previewUnavailable: string;
+      unavailable: string;
+      submit: string;
+      close: string;
+      manualOverride: string;
+      useCalculated: string;
     };
     customerInfo: {
       openModal: string;
@@ -319,7 +362,8 @@ const en: AdminPaymentsCopy = {
       status: 'Status',
       operation: 'Operation',
       source: 'Source',
-      invoice: 'Invoice',
+      invoice: 'Invoice Attachment',
+      htmlInvoice: 'HTML Invoice',
       externalRef: 'External Ref',
     },
     invoice: {
@@ -332,6 +376,49 @@ const en: AdminPaymentsCopy = {
       uploadAndAttach: 'Upload & Attach',
       attaching: 'Attaching...',
       cancel: 'Cancel',
+    },
+    htmlInvoice: {
+      openModal: 'Create HTML invoice',
+      editorTitle: 'HTML Invoice',
+      documentTitle: 'Pro Forma Invoice',
+      invoiceNumber: 'Invoice number',
+      date: 'Date',
+      seller: 'Seller details',
+      buyer: 'Buyer details',
+      name: 'Person / company',
+      nationalId: 'National ID',
+      registrationNumber: 'Registration number',
+      economicCode: 'Economic code',
+      postalCode: 'Postal code',
+      website: 'Website',
+      phone: 'Phone',
+      address: 'Address',
+      row: 'No.',
+      code: 'Service code',
+      description: 'Goods / service',
+      unit: 'Unit',
+      quantity: 'Quantity',
+      unitPrice: 'Unit price',
+      discount: 'Discount',
+      total: 'Total',
+      subtotal: 'Services subtotal',
+      tax: 'Tax and duties',
+      payable: 'Amount payable',
+      payment: 'Payment details',
+      bankName: 'Bank',
+      iban: 'IBAN',
+      accountNumber: 'Account number',
+      accountName: 'Account name',
+      notes: 'Notes',
+      sellerSignature: 'Seller signature and stamp',
+      buyerSignature: 'Buyer signature and stamp',
+      previewUnavailable:
+        'Preview amounts are unavailable until the approved admin preview API is connected. Submission is disabled.',
+      unavailable: 'Unavailable',
+      submit: 'Submit HTML invoice',
+      close: 'Close',
+      manualOverride: 'Manual override',
+      useCalculated: 'Use calculated value',
     },
     customerInfo: {
       openModal: 'View customer details',
@@ -508,7 +595,8 @@ const fa: AdminPaymentsCopy = {
       status: 'وضعیت',
       operation: 'عملیات',
       source: 'منبع',
-      invoice: 'فاکتور',
+      invoice: 'فاکتور فایل',
+      htmlInvoice: 'فاکتور HTML',
       externalRef: 'مرجع خارجی',
     },
     invoice: {
@@ -521,6 +609,49 @@ const fa: AdminPaymentsCopy = {
       uploadAndAttach: 'بارگذاری و ضمیمه شود',
       attaching: 'در حال ضمیمه کردن...',
       cancel: 'انصراف',
+    },
+    htmlInvoice: {
+      openModal: 'ایجاد فاکتور HTML',
+      editorTitle: 'فاکتور HTML',
+      documentTitle: 'پیش‌فاکتور فروش کالا و خدمات',
+      invoiceNumber: 'شماره فاکتور',
+      date: 'تاریخ',
+      seller: 'مشخصات فروشنده',
+      buyer: 'مشخصات خریدار',
+      name: 'نام شخص / شرکت',
+      nationalId: 'شناسه ملی / کد ملی',
+      registrationNumber: 'شماره ثبت',
+      economicCode: 'شماره اقتصادی',
+      postalCode: 'کد پستی',
+      website: 'وب‌سایت',
+      phone: 'تلفن',
+      address: 'نشانی',
+      row: 'ردیف',
+      code: 'کد خدمت',
+      description: 'شرح کالا / خدمت',
+      unit: 'واحد',
+      quantity: 'تعداد',
+      unitPrice: 'مبلغ واحد',
+      discount: 'تخفیف',
+      total: 'مبلغ کل',
+      subtotal: 'جمع مبلغ خدمات',
+      tax: 'مالیات و عوارض',
+      payable: 'مبلغ قابل پرداخت',
+      payment: 'اطلاعات پرداخت',
+      bankName: 'بانک',
+      iban: 'شماره شبا',
+      accountNumber: 'شماره حساب',
+      accountName: 'به نام',
+      notes: 'توضیحات',
+      sellerSignature: 'مهر و امضای فروشنده',
+      buyerSignature: 'مهر و امضای خریدار',
+      previewUnavailable:
+        'مبالغ پیش‌نمایش تا زمان اتصال API تأییدشده مدیریت در دسترس نیستند. ثبت فاکتور غیرفعال است.',
+      unavailable: 'در دسترس نیست',
+      submit: 'ثبت فاکتور HTML',
+      close: 'بستن',
+      manualOverride: 'ورود دستی',
+      useCalculated: 'استفاده از مبلغ محاسبه‌شده',
     },
     customerInfo: {
       openModal: 'مشاهده اطلاعات مشتری',

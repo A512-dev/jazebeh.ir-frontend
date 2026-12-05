@@ -5,7 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { FileUp, Link2, UserCircle } from 'lucide-react';
+import { FileText, FileUp, Link2, UserCircle } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import MobileExpandableFields from '../../../components/admin/MobileExpandableFields';
 import SatrapDialog from '../../../components/admin/SatrapDialog';
@@ -17,6 +17,9 @@ import { useAdminTransactions } from '../hooks/useAdminTransactions';
 import { AdminTransactionItem } from '../../../types/payments';
 import { adminPaymentsApi } from '../api';
 import { formatAdminPaymentsDateTime } from '../utils';
+import AdminHtmlInvoiceEditor, {
+  AdminHtmlInvoiceDraft,
+} from './AdminHtmlInvoiceEditor';
 
 const DEFAULT_PAGE_SIZE = 20;
 const TOAST_DURATION_MS = 15_000;
@@ -64,6 +67,11 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
   const [selectedCustomerTx, setSelectedCustomerTx] =
     useState<AdminTransactionItem | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedHtmlTx, setSelectedHtmlTx] =
+    useState<AdminTransactionItem | null>(null);
+  const [htmlDrafts, setHtmlDrafts] = useState<
+    Map<string, AdminHtmlInvoiceDraft>
+  >(() => new Map());
   const [attaching, setAttaching] = useState(false);
   const getErrorMessage = useCallback(
     (errorCode?: string) => {
@@ -341,6 +349,15 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                     <FileUp className='h-4 w-4' />
                   )}
                 </Button>
+                <Button
+                  size='sm'
+                  variant='outline'
+                  className='min-h-11'
+                  onClick={() => setSelectedHtmlTx(item)}
+                  aria-label={copy.transactions.htmlInvoice.openModal}
+                >
+                  <FileText className='h-4 w-4' />
+                </Button>
               </div>
             </article>
           );
@@ -370,6 +387,9 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                 {copy.transactions.table.externalRef}
               </th> */}
               <th className='px-3 py-2'>{copy.transactions.table.invoice}</th>
+              <th className='px-3 py-2'>
+                {copy.transactions.table.htmlInvoice}
+              </th>
             </tr>
           </thead>
           <tbody className='divide-y divide-gray-100'>
@@ -424,12 +444,23 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                       )}
                     </Button>
                   </td>
+                  <td className='px-3 py-2'>
+                    <Button
+                      size='sm'
+                      variant='outline'
+                      onClick={() => setSelectedHtmlTx(item)}
+                      title={copy.transactions.htmlInvoice.openModal}
+                      aria-label={copy.transactions.htmlInvoice.openModal}
+                    >
+                      <FileText className='h-4 w-4' />
+                    </Button>
+                  </td>
                 </tr>
               );
             })}
             {data.items.length === 0 && !loading && (
               <tr>
-                <td className='px-3 py-4 text-center text-gray-500' colSpan={5}>
+                <td className='px-3 py-4 text-center text-gray-500' colSpan={6}>
                   {copy.transactions.errors.noData}
                 </td>
               </tr>
@@ -580,6 +611,23 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
             ))}
           </div>
         </SatrapDialog>
+      )}
+
+      {selectedHtmlTx && (
+        <AdminHtmlInvoiceEditor
+          transaction={selectedHtmlTx}
+          language={language === 'fa' ? 'fa' : 'en'}
+          copy={copy}
+          draft={htmlDrafts.get(selectedHtmlTx.uuid)}
+          onDraftChange={draft =>
+            setHtmlDrafts(previous => {
+              const next = new Map(previous);
+              next.set(selectedHtmlTx.uuid, draft);
+              return next;
+            })
+          }
+          onClose={() => setSelectedHtmlTx(null)}
+        />
       )}
     </div>
   );
