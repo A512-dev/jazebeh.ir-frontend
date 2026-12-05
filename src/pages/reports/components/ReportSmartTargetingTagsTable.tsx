@@ -4,6 +4,7 @@ import Button from '../../../components/ui/Button';
 import { campaignLevelI18n } from '../../../components/campaign/segment/segmentTranslations';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { apiService } from '../../../services/api';
+import { parseCapacityInput } from '../utils/parseCapacityInput';
 import type {
   ListSmartTargetingTagsParams,
   ListSmartTargetingTagsResponse,
@@ -141,9 +142,8 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
   const [refresh, setRefresh] = useState(0);
   const pendingRef = useRef(false);
   const pagesRef = useRef(new Map<number, SmartTargetingTagItem[]>());
-  const validCapacity =
-    capacity.trim() === '' ||
-    (Number.isSafeInteger(Number(capacity)) && Number(capacity) >= 0);
+  const parsedCapacity = parseCapacityInput(capacity);
+  const validCapacity = capacity.trim() === '' || parsedCapacity !== null;
   const validBundle = Number.isInteger(bundleId) && Number(bundleId) > 0;
 
   useEffect(() => {
@@ -151,7 +151,7 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
     const timer = window.setTimeout(() => {
       const nextSearch = search.trim();
       const nextCapacity =
-        capacity.trim() === '' ? undefined : Number(capacity);
+        capacity.trim() === '' ? undefined : (parsedCapacity ?? undefined);
       setQuery(current =>
         current.search === nextSearch && current.capacity === nextCapacity
           ? current
@@ -159,7 +159,7 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
       );
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [search, capacity, validCapacity]);
+  }, [search, capacity, parsedCapacity, validCapacity]);
 
   useEffect(() => {
     if (!validBundle || !accessToken) return;

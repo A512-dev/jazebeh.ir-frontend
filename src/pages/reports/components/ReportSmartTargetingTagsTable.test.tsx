@@ -722,7 +722,14 @@ it('rejects negative, fractional and unsafe capacities locally and recovers for 
   const input = screen.getByRole('spinbutton');
   expect(input.getAttribute('min')).toBe('0');
   expect(input.getAttribute('max')).toBe(String(Number.MAX_SAFE_INTEGER));
-  for (const value of ['-1', '0.5', '9007199254740992', '1e100']) {
+  for (const value of [
+    '-1',
+    '0.5',
+    '1.0000000000000001',
+    '9007199254740991.1',
+    '9007199254740992',
+    '1e100',
+  ]) {
     fireEvent.change(input, { target: { value } });
     await act(async () => {
       jest.advanceTimersByTime(350);
