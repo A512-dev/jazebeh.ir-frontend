@@ -4,7 +4,17 @@ import { describe, expect, it, jest } from '@jest/globals';
 import DepositReceiptSection from './DepositReceiptSection';
 import apiService from '../../../services/api';
 
-jest.mock('../../../components/ConfirmationModal', () => () => null);
+jest.mock(
+  '../../../components/ConfirmationModal',
+  () => (props: any) =>
+    props.isOpen ? (
+      <div>
+        {props.children}
+        <button onClick={props.onConfirm}>Confirm receipt</button>
+        <button onClick={props.onCancel}>Cancel receipt</button>
+      </div>
+    ) : null
+);
 jest.mock('../../../hooks/useToast', () => ({
   useToast: () => ({
     showError: () => undefined,
@@ -21,6 +31,43 @@ jest.mock('../hooks/useDepositReceipts', () => ({
 }));
 
 describe('deposit charge limit', () => {
+  it('submits an optional note with a 2,000 Unicode character limit', async () => {
+    jest
+      .spyOn(apiService, 'setAccessToken')
+      .mockImplementation(() => undefined);
+    const submit = jest
+      .spyOn(apiService, 'submitDepositReceipt')
+      .mockResolvedValue({
+        success: true,
+        message: '',
+      });
+    const { container } = render(
+      <DepositReceiptSection
+        accessToken='token'
+        language='fa'
+        currencyLabel='تومان'
+        amount={1_000_000}
+      />
+    );
+    const file = new File(['receipt'], 'receipt.pdf', {
+      type: 'application/pdf',
+    });
+    fireEvent.change(container.querySelector('input[type="file"]')!, {
+      target: { files: [file] },
+    });
+    await screen.findByText(/receipt\.pdf/);
+    fireEvent.click(screen.getByRole('button', { name: 'ثبت' }));
+    const note = screen.getByLabelText('یادداشت ضمیمه') as HTMLTextAreaElement;
+    fireEvent.change(note, { target: { value: '😀'.repeat(2001) } });
+    expect(Array.from(note.value)).toHaveLength(2000);
+    fireEvent.click(screen.getByText('Confirm receipt'));
+    await waitFor(() =>
+      expect(submit).toHaveBeenCalledWith(
+        expect.objectContaining({ note: '😀'.repeat(2000) })
+      )
+    );
+    jest.restoreAllMocks();
+  });
   it('rejects amounts that are not multiples of 100,000 Toman', () => {
     render(
       <DepositReceiptSection

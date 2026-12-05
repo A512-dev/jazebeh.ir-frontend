@@ -96,6 +96,7 @@ export interface AdminPaymentsCopy {
       approve: string;
       reject: string;
       reason: string;
+      note: string;
     };
     errors: {
       listFailed: string;
@@ -283,6 +284,7 @@ const en: AdminPaymentsCopy = {
       approve: 'Approve',
       reject: 'Reject',
       reason: 'Reason (optional)',
+      note: 'Attached note',
     },
     errors: {
       listFailed: 'Failed to load deposit receipts.',
@@ -471,6 +473,7 @@ const fa: AdminPaymentsCopy = {
       approve: 'تأیید',
       reject: 'رد',
       reason: 'دلیل (اختیاری)',
+      note: 'یادداشت ضمیمه',
     },
     errors: {
       listFailed: 'دریافت لیست رسیدها ناموفق بود.',

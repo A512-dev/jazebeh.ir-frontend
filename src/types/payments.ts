@@ -43,6 +43,7 @@ export interface GetTransactionHistoryParams {
 // Deposit receipt upload
 export interface SubmitDepositReceiptRequest {
   amount: number;
+  note?: string;
   lang?: 'FA' | 'EN';
   file_name: string;
   content_type: string;
@@ -65,6 +66,7 @@ export interface DepositReceiptItem {
   currency: string;
   status: string;
   status_reason?: string;
+  note?: string | null;
   rejection_note?: string | null;
   lang: string;
   file_name: string;

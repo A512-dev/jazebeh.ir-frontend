@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import MobileExpandableFields from '../../../components/admin/MobileExpandableFields';
+import SatrapDialog from '../../../components/admin/SatrapDialog';
 import { Download } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import { useToast } from '../../../hooks/useToast';
@@ -31,6 +32,7 @@ const AdminDepositReceiptsSection: React.FC<
   );
   const { showError, showSuccess } = useToast();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [selectedNote, setSelectedNote] = useState<string | null>(null);
   const appliedFilters = useRef(JSON.stringify(['', '', '']));
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [langFilter, setLangFilter] = useState<string>('');
@@ -50,6 +52,21 @@ const AdminDepositReceiptsSection: React.FC<
   const renderCustomerFullName = (receipt: DepositReceiptItem) => {
     const fullName = receipt.customer_full_name?.trim();
     return fullName || <span className='text-gray-400'>-</span>;
+  };
+  const renderNote = (note?: string | null) => {
+    if (!note?.trim()) return <span className='text-gray-400'>-</span>;
+    const characters = Array.from(note.replace(/\s+/g, ' ').trim());
+    const preview = characters.slice(0, 80).join('');
+    return (
+      <button
+        type='button'
+        onClick={() => setSelectedNote(note)}
+        className='max-w-full break-words text-start text-primary-700 underline hover:text-primary-900'
+      >
+        {preview}
+        {characters.length > 80 ? '…' : ''}
+      </button>
+    );
   };
 
   const handleRefresh = () => {
@@ -238,6 +255,12 @@ const AdminDepositReceiptsSection: React.FC<
                   </dd>
                 </div>
                 <div>
+                  <dt className='font-medium'>{copy.receipts.table.note}</dt>
+                  <dd className='whitespace-pre-wrap break-words'>
+                    {renderNote(item.note)}
+                  </dd>
+                </div>
+                <div>
                   <dt className='font-medium'>{copy.receipts.table.reason}</dt>
                   <dd>{item.rejection_note || item.status_reason || '-'}</dd>
                 </div>
@@ -294,6 +317,9 @@ const AdminDepositReceiptsSection: React.FC<
               <th className='px-3 py-2'>{copy.receipts.table.created}</th>
               <th className='px-3 py-2'>{copy.receipts.table.preview}</th>
               <th className='px-3 py-2 min-w-[200px]'>
+                {copy.receipts.table.note}
+              </th>
+              <th className='px-3 py-2 min-w-[200px]'>
                 {copy.receipts.table.reason}
               </th>
               <th className='px-3 py-2'>{copy.receipts.table.download}</th>
@@ -326,6 +352,9 @@ const AdminDepositReceiptsSection: React.FC<
                   ) : (
                     <span className='text-gray-400'>-</span>
                   )}
+                </td>
+                <td className='px-3 py-2 min-w-[200px] max-w-xs whitespace-pre-wrap break-words'>
+                  {renderNote(item.note)}
                 </td>
                 <td className='px-3 py-2 min-w-[200px]'>
                   {item.rejection_note || item.status_reason || (
@@ -376,6 +405,19 @@ const AdminDepositReceiptsSection: React.FC<
           </tbody>
         </table>
       </div>
+
+      <SatrapDialog
+        open={selectedNote !== null}
+        title={copy.receipts.table.note}
+        closeLabel={copy.receipts.cancel}
+        presentation='sheet'
+        desktopMaxWidthClassName='sm:max-w-md'
+        onClose={() => setSelectedNote(null)}
+      >
+        <p className='whitespace-pre-wrap break-words' dir='auto'>
+          {selectedNote}
+        </p>
+      </SatrapDialog>
 
       <ConfirmationModal
         isOpen={!!pendingAction}

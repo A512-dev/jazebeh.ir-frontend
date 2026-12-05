@@ -110,6 +110,7 @@ export interface WalletTranslations {
   depositRejectionReasons: Record<string, string>;
   depositConfirmTitle: string;
   depositConfirmBody: string;
+  depositNote: string;
   depositDownloadFile: string;
   depositUpdateFile: string;
   depositDeleteFile: string;
@@ -205,6 +206,7 @@ export const walletTranslations: Record<'en' | 'fa', WalletTranslations> = {
     depositConfirmTitle: 'Submit deposit receipt?',
     depositConfirmBody:
       'We will send your receipt for manual review. Continue?',
+    depositNote: 'Attached note (optional)',
     depositDownloadFile: 'Download file',
     depositUpdateFile: 'Update file',
     depositDeleteFile: 'Delete file',
@@ -386,6 +388,7 @@ export const walletTranslations: Record<'en' | 'fa', WalletTranslations> = {
     },
     depositConfirmTitle: 'فیش واریز ارسال شود؟',
     depositConfirmBody: 'فیش برای بررسی مالی ارسال می‌شود. ادامه می‌دهید؟',
+    depositNote: 'یادداشت ضمیمه',
     depositDownloadFile: 'دانلود',
     depositUpdateFile: 'به‌روزرسانی فایل',
     depositDeleteFile: 'حذف فایل',

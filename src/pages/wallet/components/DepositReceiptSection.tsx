@@ -54,6 +54,7 @@ const DepositReceiptSection: React.FC<DepositReceiptSectionProps> = ({
   const [filePayload, setFilePayload] = useState<FilePayload | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [note, setNote] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [proformaAmountLoading, setProformaAmountLoading] = useState(false);
@@ -132,6 +133,7 @@ const DepositReceiptSection: React.FC<DepositReceiptSectionProps> = ({
     try {
       const resp = await apiService.submitDepositReceipt({
         amount: taxedAmount,
+        note,
         lang: langCode,
         file_name: filePayload.file_name,
         content_type: filePayload.content_type,
@@ -144,6 +146,7 @@ const DepositReceiptSection: React.FC<DepositReceiptSectionProps> = ({
       }
       showSuccess(copy.depositSubmit);
       setFilePayload(null);
+      setNote('');
       refresh(langCode);
     } catch (e) {
       showError(e instanceof Error ? e.message : 'Network error');
@@ -400,6 +403,27 @@ const DepositReceiptSection: React.FC<DepositReceiptSectionProps> = ({
         loading={submitting}
       >
         <p className='text-sm text-gray-700'>{copy.depositConfirmBody}</p>
+        <div className='mt-4' dir={langCode === 'FA' ? 'rtl' : 'ltr'}>
+          <label
+            htmlFor='deposit-receipt-note'
+            className='block text-sm font-medium text-gray-700'
+          >
+            {copy.depositNote}
+          </label>
+          <textarea
+            id='deposit-receipt-note'
+            value={note}
+            onChange={e =>
+              setNote(Array.from(e.target.value).slice(0, 2000).join(''))
+            }
+            rows={3}
+            disabled={submitting}
+            className='mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 disabled:opacity-60'
+          />
+          <p className='mt-1 text-xs text-gray-500'>
+            {Array.from(note).length} / 2000
+          </p>
+        </div>
       </ConfirmationModal>
     </div>
   );
