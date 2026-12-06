@@ -78,7 +78,7 @@ describe('transaction mobile records', () => {
       within(first).getByRole('button', { name: 'Create HTML invoice' })
     );
     const description = screen.getByRole('textbox', {
-      name: 'Goods / service',
+      name: 'Goods / service 1',
     });
     fireEvent.change(description, {
       target: { value: 'Monthly platform fee' },
@@ -94,31 +94,38 @@ describe('transaction mobile records', () => {
     expect(
       (
         screen.getByRole('textbox', {
-          name: 'Goods / service',
+          name: 'Goods / service 1',
         }) as HTMLInputElement
       ).value
     ).toBe('Monthly platform fee');
   });
 
-  it('calculates amounts and preserves an explicit subtotal override', () => {
+  it('retains monetary overrides for a transaction across pagination', () => {
     render(<AdminTransactionsSection />);
+    const first = screen.getAllByRole('article')[0];
+    fireEvent.click(
+      within(first).getByRole('button', { name: 'Create HTML invoice' })
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
+      target: { value: '15' },
+    });
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Manual override' })[0]
+    );
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Services subtotal' }),
+      {
+        target: { value: '41' },
+      }
+    );
+    const closeButtons = screen.getAllByRole('button', { name: 'Close' });
+    fireEvent.click(closeButtons[closeButtons.length - 1]);
+    fireEvent.click(screen.getByRole('button', { name: /next/i }));
+
     fireEvent.click(
       within(screen.getAllByRole('article')[0]).getByRole('button', {
         name: 'Create HTML invoice',
       })
-    );
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'Quantity' }), {
-      target: { value: '2' },
-    });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Unit price' }), {
-      target: { value: '100' },
-    });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Discount' }), {
-      target: { value: '10' },
-    });
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Use calculated value' })
     );
 
     expect(
@@ -127,14 +134,52 @@ describe('transaction mobile records', () => {
           name: 'Services subtotal',
         }) as HTMLInputElement
       ).value
-    ).toBe('190');
+    ).toBe('41');
+    expect(
+      screen.getByRole('button', { name: 'Use calculated value' })
+    ).toBeTruthy();
+  });
+
+  it('calculates totals with backend rules and preserves a subtotal override', () => {
+    render(<AdminTransactionsSection />);
+    fireEvent.click(
+      within(screen.getAllByRole('article')[0]).getByRole('button', {
+        name: 'Create HTML invoice',
+      })
+    );
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
+      target: { value: '15' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add line item' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 2' }), {
+      target: { value: '5' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Other charges' }), {
+      target: { value: '3' },
+    });
+
+    expect(
+      (
+        screen.getByRole('textbox', {
+          name: 'Services subtotal',
+        }) as HTMLInputElement
+      ).value
+    ).toBe('20');
+    expect(
+      (
+        screen.getByRole('textbox', {
+          name: 'Tax and duties',
+        }) as HTMLInputElement
+      ).value
+    ).toBe('2');
     expect(
       (
         screen.getByRole('textbox', {
           name: 'Amount payable',
         }) as HTMLInputElement
       ).value
-    ).toBe('190');
+    ).toBe('25');
 
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Manual override' })[0]
@@ -152,7 +197,79 @@ describe('transaction mobile records', () => {
           name: 'Amount payable',
         }) as HTMLInputElement
       ).value
+    ).toBe('278');
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
+      target: { value: '30' },
+    });
+    expect(
+      (
+        screen.getByRole('textbox', {
+          name: 'Services subtotal',
+        }) as HTMLInputElement
+      ).value
     ).toBe('250');
+  });
+
+  it('accepts Persian digits and rounds the default tax half away from zero', () => {
+    render(<AdminTransactionsSection />);
+    fireEvent.click(
+      within(screen.getAllByRole('article')[0]).getByRole('button', {
+        name: 'Create HTML invoice',
+      })
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
+      target: { value: '۱۵' },
+    });
+
+    expect(
+      (
+        screen.getByRole('textbox', {
+          name: 'Tax and duties',
+        }) as HTMLInputElement
+      ).value
+    ).toBe('2');
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
+      target: { value: '-15' },
+    });
+    expect(
+      (
+        screen.getByRole('textbox', {
+          name: 'Tax and duties',
+        }) as HTMLInputElement
+      ).value
+    ).toBe('-2');
+  });
+
+  it('keeps zero values and incomplete monetary input safe', () => {
+    render(<AdminTransactionsSection />);
+    fireEvent.click(
+      within(screen.getAllByRole('article')[0]).getByRole('button', {
+        name: 'Create HTML invoice',
+      })
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
+      target: { value: '0' },
+    });
+    expect(
+      (
+        screen.getByRole('textbox', {
+          name: 'Amount payable',
+        }) as HTMLInputElement
+      ).value
+    ).toBe('0');
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
+      target: { value: '10.' },
+    });
+    expect(
+      (
+        screen.getByRole('textbox', {
+          name: 'Services subtotal',
+        }) as HTMLInputElement
+      ).value
+    ).toBe('Unavailable');
   });
 
   it('shows saved-file lifecycle controls and blocks HTML creation', () => {

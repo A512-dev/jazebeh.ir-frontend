@@ -12,22 +12,16 @@ export interface AdminHtmlInvoiceDraft {
   sellerName: string;
   sellerNationalId: string;
   sellerRegistrationNumber: string;
-  sellerEconomicCode: string;
   sellerPostalCode: string;
   sellerWebsite: string;
   sellerAddress: string;
   buyerName: string;
   buyerNationalId: string;
-  buyerEconomicCode: string;
   buyerPostalCode: string;
   buyerPhone: string;
   buyerAddress: string;
-  serviceDescription: string;
-  serviceCode: string;
-  serviceUnit: string;
-  quantity: string;
-  unitPrice: string;
-  discount: string;
+  items: AdminHtmlInvoiceItemDraft[];
+  charges: string;
   subtotal: string;
   tax: string;
   payable: string;
@@ -41,6 +35,16 @@ export interface AdminHtmlInvoiceDraft {
   notes: string;
 }
 
+export interface AdminHtmlInvoiceItemDraft {
+  serviceDescription: string;
+  serviceCode: string;
+  serviceUnit: string;
+  quantity: string;
+  unitPrice: string;
+  discount: string;
+  lineTotal: string;
+}
+
 interface AdminHtmlInvoiceEditorProps {
   transaction: AdminTransactionItem;
   language: 'en' | 'fa';
@@ -50,21 +54,30 @@ interface AdminHtmlInvoiceEditorProps {
   onClose: () => void;
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const todayJalaliTehran = () => {
+  const parts = new Intl.DateTimeFormat('en-u-ca-persian-nu-latn', {
+    timeZone: 'Asia/Tehran',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const part = (type: 'year' | 'month' | 'day') =>
+    parts.find(item => item.type === type)?.value || '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+};
 
 const makeDraft = (
   transaction: AdminTransactionItem,
   language: 'en' | 'fa'
 ): AdminHtmlInvoiceDraft => ({
   language,
-  date: today(),
+  date: todayJalaliTehran(),
   sellerName:
     language === 'fa'
       ? 'شرکت راه‌کارهای هدفمند خلاق'
       : 'Khalagh Targeted Solutions Co.',
   sellerNationalId: '',
   sellerRegistrationNumber: '',
-  sellerEconomicCode: '',
   sellerPostalCode: '',
   sellerWebsite: 'jazebeh.ir',
   sellerAddress: '',
@@ -74,24 +87,29 @@ const makeDraft = (
     transaction.customer_full_name ||
     '',
   buyerNationalId: transaction.customer?.national_id || '',
-  buyerEconomicCode: '',
   buyerPostalCode: transaction.customer?.postal_code || '',
   buyerPhone:
     transaction.customer?.company_phone ||
     transaction.customer?.representative_mobile ||
     '',
   buyerAddress: transaction.customer?.company_address || '',
-  serviceDescription: '',
-  serviceCode: '',
-  serviceUnit: '',
-  quantity: '',
-  unitPrice: '',
-  discount: '',
+  items: [
+    {
+      serviceDescription: '',
+      serviceCode: '',
+      serviceUnit: 'unit',
+      quantity: '',
+      unitPrice: '1000000',
+      discount: '',
+      lineTotal: '',
+    },
+  ],
+  charges: '0',
   subtotal: '',
   tax: '',
   payable: '',
   subtotalManual: false,
-  taxManual: true,
+  taxManual: false,
   payableManual: false,
   bankName: '',
   iban: '',
@@ -100,48 +118,62 @@ const makeDraft = (
   notes: '',
 });
 
-const parseAmount = (raw: string): number | undefined => {
+const parseAmount = (raw: string): bigint | undefined => {
   const normalized = raw
     .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
     .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
     .replace(/[٬,\s]/g, '')
     .replace('٫', '.');
-  if (!normalized || !/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) {
+  if (!normalized || !/^-?\d+$/.test(normalized)) {
     return undefined;
   }
-  const value = Number(normalized);
-  return Number.isFinite(value) && value >= 0 ? value : undefined;
+  try {
+    return BigInt(normalized);
+  } catch {
+    return undefined;
+  }
 };
 
-const amountText = (value: number | undefined, language: 'en' | 'fa') =>
+const amountText = (value: bigint | undefined, language: 'en' | 'fa') =>
   value === undefined
     ? ''
-    : value.toLocaleString(language === 'fa' ? 'fa-IR' : 'en-US', {
-        maximumFractionDigits: 2,
-      });
+    : value.toLocaleString(language === 'fa' ? 'fa-IR' : 'en-US');
 
 const calculatedAmounts = (
   draft: AdminHtmlInvoiceDraft,
   language: 'en' | 'fa'
 ) => {
-  const quantity = parseAmount(draft.quantity);
-  const unitPrice = parseAmount(draft.unitPrice);
-  const discount = parseAmount(draft.discount) || 0;
-  const lineTotal =
-    quantity !== undefined && unitPrice !== undefined
-      ? Math.max(0, quantity * unitPrice - discount)
+  const lineTotals = draft.items.map(item => parseAmount(item.lineTotal));
+  const grossTotals = draft.items.map(item => {
+    const lineTotal = parseAmount(item.lineTotal);
+    const discount =
+      item.discount.trim() === '' ? 0n : parseAmount(item.discount);
+    return lineTotal === undefined || discount === undefined
+      ? undefined
+      : lineTotal + discount;
+  });
+  const calculatedSubtotal =
+    lineTotals.length && lineTotals.every(total => total !== undefined)
+      ? lineTotals.reduce<bigint>((total, itemTotal) => total + itemTotal!, 0n)
       : undefined;
   const subtotal = draft.subtotalManual
     ? parseAmount(draft.subtotal)
-    : lineTotal;
-  const tax = draft.taxManual ? parseAmount(draft.tax) : 0;
+    : calculatedSubtotal;
+  const roundedDefaultTax =
+    subtotal === undefined
+      ? undefined
+      : ((subtotal < 0n ? -1n : 1n) *
+          ((subtotal < 0n ? -subtotal : subtotal) + 5n)) /
+        10n;
+  const tax = draft.taxManual ? parseAmount(draft.tax) : roundedDefaultTax;
+  const charges = parseAmount(draft.charges);
   const payable = draft.payableManual
     ? parseAmount(draft.payable)
-    : subtotal !== undefined && tax !== undefined
-      ? subtotal + tax
+    : subtotal !== undefined && tax !== undefined && charges !== undefined
+      ? subtotal + tax + charges
       : undefined;
   return {
-    lineTotal: amountText(lineTotal, language),
+    grossTotals: grossTotals.map(total => amountText(total, language)),
     subtotal: amountText(subtotal, language),
     tax: amountText(tax, language),
     payable: amountText(payable, language),
@@ -247,6 +279,34 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
     onDraftChange(nextDraft);
   };
 
+  const updateItem = <K extends keyof AdminHtmlInvoiceItemDraft>(
+    index: number,
+    key: K,
+    next: AdminHtmlInvoiceItemDraft[K]
+  ) => {
+    update(
+      'items',
+      value.items.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, [key]: next } : item
+      )
+    );
+  };
+
+  const addItem = () => {
+    update('items', [
+      ...value.items,
+      {
+        serviceDescription: '',
+        serviceCode: '',
+        serviceUnit: 'unit',
+        quantity: '',
+        unitPrice: '1000000',
+        discount: '',
+        lineTotal: '',
+      },
+    ]);
+  };
+
   const unavailable = copy.transactions.htmlInvoice.unavailable;
   const amounts = calculatedAmounts(value, language);
 
@@ -290,7 +350,9 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                 <input
                   id='html-invoice-date'
                   className='admin-html-invoice__input'
-                  type='date'
+                  type='text'
+                  inputMode='numeric'
+                  placeholder='YYYY-MM-DD'
                   value={value.date}
                   onChange={event => update('date', event.target.value)}
                 />
@@ -317,11 +379,6 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                 label={copy.transactions.htmlInvoice.registrationNumber}
                 value={value.sellerRegistrationNumber}
                 onChange={next => update('sellerRegistrationNumber', next)}
-              />
-              <Field
-                label={copy.transactions.htmlInvoice.economicCode}
-                value={value.sellerEconomicCode}
-                onChange={next => update('sellerEconomicCode', next)}
               />
               <Field
                 label={copy.transactions.htmlInvoice.postalCode}
@@ -358,11 +415,6 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                 onChange={next => update('buyerNationalId', next)}
               />
               <Field
-                label={copy.transactions.htmlInvoice.economicCode}
-                value={value.buyerEconomicCode}
-                onChange={next => update('buyerEconomicCode', next)}
-              />
-              <Field
                 label={copy.transactions.htmlInvoice.phone}
                 value={value.buyerPhone}
                 onChange={next => update('buyerPhone', next)}
@@ -391,80 +443,124 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                   <th>{copy.transactions.htmlInvoice.unit}</th>
                   <th>{copy.transactions.htmlInvoice.quantity}</th>
                   <th>{copy.transactions.htmlInvoice.unitPrice}</th>
-                  <th>{copy.transactions.htmlInvoice.discount}</th>
                   <th>{copy.transactions.htmlInvoice.total}</th>
+                  <th>{copy.transactions.htmlInvoice.discount}</th>
+                  <th>{copy.transactions.htmlInvoice.final}</th>
+                  <th aria-label={copy.transactions.htmlInvoice.removeItem} />
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>1</td>
-                  <td>
-                    <input
-                      className='admin-html-invoice__input'
-                      value={value.serviceCode}
-                      onChange={event =>
-                        update('serviceCode', event.target.value)
-                      }
-                      aria-label={copy.transactions.htmlInvoice.code}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      className='admin-html-invoice__input'
-                      value={value.serviceDescription}
-                      onChange={event =>
-                        update('serviceDescription', event.target.value)
-                      }
-                      aria-label={copy.transactions.htmlInvoice.description}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      className='admin-html-invoice__input'
-                      value={value.serviceUnit}
-                      onChange={event =>
-                        update('serviceUnit', event.target.value)
-                      }
-                      aria-label={copy.transactions.htmlInvoice.unit}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      className='admin-html-invoice__input'
-                      inputMode='decimal'
-                      value={value.quantity}
-                      onChange={event => update('quantity', event.target.value)}
-                      aria-label={copy.transactions.htmlInvoice.quantity}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      className='admin-html-invoice__input'
-                      inputMode='decimal'
-                      value={value.unitPrice}
-                      onChange={event =>
-                        update('unitPrice', event.target.value)
-                      }
-                      aria-label={copy.transactions.htmlInvoice.unitPrice}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      className='admin-html-invoice__input'
-                      inputMode='decimal'
-                      value={value.discount}
-                      onChange={event => update('discount', event.target.value)}
-                      aria-label={copy.transactions.htmlInvoice.discount}
-                    />
-                  </td>
-                  <td>
-                    <span className='admin-html-invoice__calculated'>
-                      {amounts.lineTotal || unavailable}
-                    </span>
-                  </td>
-                </tr>
+                {value.items.map((item, index) => (
+                  <tr key={index}>
+                    <td>{index + 1}</td>
+                    <td>
+                      <input
+                        className='admin-html-invoice__input'
+                        value={item.serviceCode}
+                        onChange={event =>
+                          updateItem(index, 'serviceCode', event.target.value)
+                        }
+                        aria-label={`${copy.transactions.htmlInvoice.code} ${index + 1}`}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        className='admin-html-invoice__input'
+                        value={item.serviceDescription}
+                        onChange={event =>
+                          updateItem(
+                            index,
+                            'serviceDescription',
+                            event.target.value
+                          )
+                        }
+                        aria-label={`${copy.transactions.htmlInvoice.description} ${index + 1}`}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        className='admin-html-invoice__input'
+                        value={item.serviceUnit}
+                        onChange={event =>
+                          updateItem(index, 'serviceUnit', event.target.value)
+                        }
+                        aria-label={`${copy.transactions.htmlInvoice.unit} ${index + 1}`}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        className='admin-html-invoice__input'
+                        inputMode='decimal'
+                        value={item.quantity}
+                        onChange={event =>
+                          updateItem(index, 'quantity', event.target.value)
+                        }
+                        aria-label={`${copy.transactions.htmlInvoice.quantity} ${index + 1}`}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        className='admin-html-invoice__input'
+                        inputMode='numeric'
+                        value={item.unitPrice}
+                        onChange={event =>
+                          updateItem(index, 'unitPrice', event.target.value)
+                        }
+                        aria-label={`${copy.transactions.htmlInvoice.unitPrice} ${index + 1}`}
+                      />
+                    </td>
+                    <td>
+                      <span className='admin-html-invoice__calculated'>
+                        {amounts.grossTotals[index] || unavailable}
+                      </span>
+                    </td>
+                    <td>
+                      <input
+                        className='admin-html-invoice__input'
+                        inputMode='numeric'
+                        value={item.discount}
+                        onChange={event =>
+                          updateItem(index, 'discount', event.target.value)
+                        }
+                        aria-label={`${copy.transactions.htmlInvoice.discount} ${index + 1}`}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        className='admin-html-invoice__input'
+                        inputMode='numeric'
+                        value={item.lineTotal}
+                        onChange={event =>
+                          updateItem(index, 'lineTotal', event.target.value)
+                        }
+                        aria-label={`${copy.transactions.htmlInvoice.final} ${index + 1}`}
+                      />
+                    </td>
+                    <td>
+                      {value.items.length > 1 && (
+                        <button
+                          type='button'
+                          className='admin-html-invoice__override'
+                          onClick={() =>
+                            update(
+                              'items',
+                              value.items.filter(
+                                (_, itemIndex) => itemIndex !== index
+                              )
+                            )
+                          }
+                        >
+                          {copy.transactions.htmlInvoice.removeItem}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
+            <Button variant='outline' onClick={addItem}>
+              {copy.transactions.htmlInvoice.addItem}
+            </Button>
           </div>
 
           <div className='admin-html-invoice__totals'>
@@ -497,6 +593,18 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
               </div>
             </div>
             <dl className='admin-html-invoice__totals-list'>
+              <div className='admin-html-invoice__total-row'>
+                <dt>{copy.transactions.htmlInvoice.charges}</dt>
+                <dd>
+                  <input
+                    className='admin-html-invoice__input'
+                    inputMode='numeric'
+                    aria-label={copy.transactions.htmlInvoice.charges}
+                    value={value.charges}
+                    onChange={event => update('charges', event.target.value)}
+                  />
+                </dd>
+              </div>
               <div className='admin-html-invoice__total-row'>
                 <dt>{copy.transactions.htmlInvoice.subtotal}</dt>
                 <dd>
@@ -548,6 +656,9 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
               </div>
             </dl>
           </div>
+          <p className='admin-html-invoice__currency'>
+            {copy.transactions.htmlInvoice.currency}
+          </p>
 
           <label className='admin-html-invoice__notes'>
             <span className='admin-html-invoice__label'>

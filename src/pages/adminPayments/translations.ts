@@ -163,7 +163,6 @@ export interface AdminPaymentsCopy {
       name: string;
       nationalId: string;
       registrationNumber: string;
-      economicCode: string;
       postalCode: string;
       website: string;
       phone: string;
@@ -176,6 +175,8 @@ export interface AdminPaymentsCopy {
       unitPrice: string;
       discount: string;
       total: string;
+      final: string;
+      charges: string;
       subtotal: string;
       tax: string;
       payable: string;
@@ -188,6 +189,9 @@ export interface AdminPaymentsCopy {
       sellerSignature: string;
       buyerSignature: string;
       previewUnavailable: string;
+      currency: string;
+      addItem: string;
+      removeItem: string;
       unavailable: string;
       submit: string;
       close: string;
@@ -402,7 +406,6 @@ const en: AdminPaymentsCopy = {
       name: 'Person / company',
       nationalId: 'National ID',
       registrationNumber: 'Registration number',
-      economicCode: 'Economic code',
       postalCode: 'Postal code',
       website: 'Website',
       phone: 'Phone',
@@ -415,6 +418,8 @@ const en: AdminPaymentsCopy = {
       unitPrice: 'Unit price',
       discount: 'Discount',
       total: 'Total',
+      final: 'Final amount',
+      charges: 'Other charges',
       subtotal: 'Services subtotal',
       tax: 'Tax and duties',
       payable: 'Amount payable',
@@ -428,6 +433,9 @@ const en: AdminPaymentsCopy = {
       buyerSignature: 'Buyer signature and stamp',
       previewUnavailable:
         'Preview amounts are unavailable until the approved admin preview API is connected. Submission is disabled.',
+      currency: 'Amounts in toman',
+      addItem: 'Add line item',
+      removeItem: 'Remove',
       unavailable: 'Unavailable',
       submit: 'Submit HTML invoice',
       close: 'Close',
@@ -643,7 +651,6 @@ const fa: AdminPaymentsCopy = {
       name: 'نام شخص / شرکت',
       nationalId: 'شناسه ملی / کد ملی',
       registrationNumber: 'شماره ثبت',
-      economicCode: 'شماره اقتصادی',
       postalCode: 'کد پستی',
       website: 'وب‌سایت',
       phone: 'تلفن',
@@ -656,6 +663,8 @@ const fa: AdminPaymentsCopy = {
       unitPrice: 'مبلغ واحد',
       discount: 'تخفیف',
       total: 'مبلغ کل',
+      final: 'مبلغ نهایی',
+      charges: 'سایر هزینه‌ها',
       subtotal: 'جمع مبلغ خدمات',
       tax: 'مالیات و عوارض',
       payable: 'مبلغ قابل پرداخت',
@@ -669,6 +678,9 @@ const fa: AdminPaymentsCopy = {
       buyerSignature: 'مهر و امضای خریدار',
       previewUnavailable:
         'مبالغ پیش‌نمایش تا زمان اتصال API تأییدشده مدیریت در دسترس نیستند. ثبت فاکتور غیرفعال است.',
+      currency: 'مبالغ به تومان',
+      addItem: 'افزودن ردیف',
+      removeItem: 'حذف',
       unavailable: 'در دسترس نیست',
       submit: 'ثبت فاکتور HTML',
       close: 'بستن',

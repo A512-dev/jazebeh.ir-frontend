@@ -172,7 +172,7 @@
 
 .admin-html-invoice__table {
   width: 100%;
-  min-width: 42rem;
+  min-width: 58rem;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -230,6 +230,13 @@
   border-bottom: 0;
   background: #eaf7fc;
   padding-inline: 0.4rem;
+}
+
+.admin-html-invoice__currency {
+  margin-top: 0.3rem;
+  color: #657985;
+  font-size: 0.7rem;
+  text-align: end;
 }
 
 .admin-html-invoice__notes {
