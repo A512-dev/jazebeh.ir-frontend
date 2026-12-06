@@ -179,6 +179,10 @@ export const ERROR_MESSAGES: Record<string, ErrorMessage> = {
     en: 'A campaign with this configuration already exists',
     fa: 'کمپینی با این تنظیمات قبلاً وجود دارد',
   },
+  CAMPAIGN_TITLE_DUPLICATE: {
+    en: 'Campaign title already exists in this bundle',
+    fa: 'عنوان ارسال در این کمپین قبلاً وجود دارد',
+  },
   CAMPAIGN_LIMIT_EXCEEDED: {
     en: 'Campaign limit exceeded. Please contact support',
     fa: 'محدودیت کمپین تجاوز شده است. لطفاً با پشتیبانی تماس بگیرید',
