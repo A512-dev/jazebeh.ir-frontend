@@ -36,6 +36,55 @@ jest.mock(
 );
 
 describe('wallet charge submission', () => {
+  it('accepts 10,000 Toman for gateway payment', async () => {
+    const charge = jest
+      .spyOn(apiService, 'startWalletCharge')
+      .mockResolvedValue({ success: false, message: 'test error' });
+    render(<WalletPage />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '10000' } });
+    expect(screen.queryByText(/must be at least/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pay (Gateway)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm charge' }));
+    await waitFor(() => expect(charge).toHaveBeenCalledWith(11_000, 'en'));
+    charge.mockRestore();
+  });
+
+  it('rejects gateway amounts below 10,000 Toman', () => {
+    render(<WalletPage />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '9000' } });
+    expect(
+      screen.getByText('Amount must be at least 10,000 Toman')
+    ).toBeTruthy();
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Pay (Gateway)',
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(true);
+  });
+
+  it('keeps the existing minimum for deposit receipt payments', () => {
+    render(<WalletPage />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '100000' } });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Pay via Deposit Receipt' })
+    );
+    expect(
+      screen.getByText('Amount must be at least 1,000,000 Toman')
+    ).toBeTruthy();
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Pay (Gateway)',
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(false);
+  });
+
   it.each([
     '1000000.00',
     '۱۰۰۰۰۰۰٫۰۰',

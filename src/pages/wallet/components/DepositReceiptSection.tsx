@@ -1,5 +1,5 @@
 import {
-  MIN_WALLET_CHARGE,
+  MIN_DEPOSIT_CHARGE,
   MAX_WALLET_CHARGE,
   DEPOSIT_CHARGE_STEP,
 } from '../constants';
@@ -31,7 +31,7 @@ type FilePayload = UpdateDepositReceiptFileRequest & { file?: File };
 const isValidDepositAmount = (amount: number | ''): amount is number => {
   return (
     typeof amount === 'number' &&
-    amount >= MIN_WALLET_CHARGE &&
+    amount >= MIN_DEPOSIT_CHARGE &&
     amount <= MAX_WALLET_CHARGE &&
     amount % DEPOSIT_CHARGE_STEP === 0
   );
