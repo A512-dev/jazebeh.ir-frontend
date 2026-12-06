@@ -16,7 +16,8 @@ import {
   getWalletCopy,
 } from './wallet/translations';
 import {
-  MIN_WALLET_CHARGE,
+  MIN_GATEWAY_CHARGE,
+  MIN_DEPOSIT_CHARGE,
   MAX_WALLET_CHARGE,
   WALLET_CHARGE_STEP,
   DEPOSIT_CHARGE_STEP,
@@ -72,7 +73,7 @@ const WalletPage: React.FC = () => {
       case 'minimum':
         return formatWalletAmountMessage(
           walletCopy.errorMinAmount,
-          MIN_WALLET_CHARGE,
+          MIN_GATEWAY_CHARGE,
           language
         );
       case 'increment':
@@ -89,14 +90,30 @@ const WalletPage: React.FC = () => {
         return '';
     }
   })();
-  const [depositError, setDepositError] = useState(false);
+  const [depositError, setDepositError] = useState<
+    'minimum' | 'increment' | null
+  >(null);
+  const depositErrorMessage =
+    depositError === 'minimum'
+      ? formatWalletAmountMessage(
+          walletCopy.errorMinAmount,
+          MIN_DEPOSIT_CHARGE,
+          language
+        )
+      : depositError === 'increment'
+        ? formatWalletAmountMessage(
+            walletCopy.errorDepositMultipleOf,
+            DEPOSIT_CHARGE_STEP,
+            language
+          )
+        : '';
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showDepositModal, setShowDepositModal] = useState(false);
   const [paymentSubmitting, setPaymentSubmitting] = useState<boolean>(false);
 
   const handleChargeAmountChange = (value: string) => {
     setChargeInput(value);
-    setDepositError(false);
+    setDepositError(null);
     if (value === '') {
       setChargeAmount('');
       setError(null);
@@ -113,7 +130,7 @@ const WalletPage: React.FC = () => {
     const minBypass = (window as any).__disableMinCharge === true;
     if (numValue > MAX_WALLET_CHARGE) {
       setError({ kind: 'maximum' });
-    } else if (!minBypass && numValue < MIN_WALLET_CHARGE) {
+    } else if (!minBypass && numValue < MIN_GATEWAY_CHARGE) {
       setError({ kind: 'minimum' });
     } else if (numValue % WALLET_CHARGE_STEP !== 0) {
       setError({ kind: 'increment' });
@@ -127,7 +144,7 @@ const WalletPage: React.FC = () => {
   const handleRecommendedAmountClick = (amount: number) => {
     setChargeAmount(amount);
     setChargeInput(String(amount));
-    setDepositError(false);
+    setDepositError(null);
     setError(null);
   };
 
@@ -138,14 +155,14 @@ const WalletPage: React.FC = () => {
   };
 
   const handleDepositPayClick = () => {
-    if (
-      !error &&
-      chargeAmount !== '' &&
-      chargeAmount % DEPOSIT_CHARGE_STEP !== 0
-    ) {
-      setDepositError(true);
-    } else if (!error && chargeAmount !== '') {
-      setShowDepositModal(true);
+    if (!error && chargeAmount !== '') {
+      if (chargeAmount < MIN_DEPOSIT_CHARGE) {
+        setDepositError('minimum');
+      } else if (chargeAmount % DEPOSIT_CHARGE_STEP !== 0) {
+        setDepositError('increment');
+      } else {
+        setShowDepositModal(true);
+      }
     } else {
       setError({ kind: 'missingAmount' });
     }
@@ -216,15 +233,7 @@ const WalletPage: React.FC = () => {
               amount={chargeAmount}
               inputValue={chargeInput}
               error={error}
-              depositError={
-                depositError
-                  ? formatWalletAmountMessage(
-                      walletCopy.errorDepositMultipleOf,
-                      DEPOSIT_CHARGE_STEP,
-                      language
-                    )
-                  : ''
-              }
+              depositError={depositErrorMessage}
               onAmountChange={handleChargeAmountChange}
               onSelectRecommended={handleRecommendedAmountClick}
               onPay={handlePayClick}
