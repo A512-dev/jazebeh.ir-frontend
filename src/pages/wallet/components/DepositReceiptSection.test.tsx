@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, jest } from '@jest/globals';
 import DepositReceiptSection from './DepositReceiptSection';
 import apiService from '../../../services/api';
+import * as invoiceDocument from '../../../utils/invoiceDocument/openInvoiceDocument';
 
 jest.mock(
   '../../../components/admin/SatrapDialog',
@@ -59,8 +60,8 @@ describe('deposit charge limit', () => {
         },
         message: '',
       } as any);
-    const print = jest
-      .spyOn(window, 'print')
+    const openDocument = jest
+      .spyOn(invoiceDocument, 'openInvoiceDocument')
       .mockImplementation(() => undefined);
     render(
       <DepositReceiptSection
@@ -77,8 +78,8 @@ describe('deposit charge limit', () => {
     expect(dialog.outerHTML).not.toMatch(/\s(?:style|on\w+)\s*=|<style\b/i);
     expect(screen.getByText('<b>Service</b>')).toBeTruthy();
     expect(screen.getByText('42')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Print / save PDF' }));
-    expect(print).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Open pro forma' }));
+    expect(openDocument).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     fireEvent.click(screen.getByRole('button', { name: /download proforma/i }));
     expect(

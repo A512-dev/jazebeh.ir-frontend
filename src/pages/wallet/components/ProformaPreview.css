@@ -219,49 +219,6 @@
 .wallet-proforma {
   overflow-x: auto;
 }
-@page wallet-proforma-page {
-  size: A4 landscape;
-  margin: 0;
-}
-@media print {
-  body:has(.wallet-proforma) > * {
-    visibility: hidden;
-  }
-  dialog:has(.wallet-proforma),
-  dialog:has(.wallet-proforma) * {
-    visibility: visible;
-  }
-  dialog:has(.wallet-proforma) {
-    position: absolute;
-    inset: 0;
-    width: 297mm;
-    height: auto;
-    max-width: none;
-    max-height: none;
-    margin: 0;
-    overflow: visible;
-    box-shadow: none;
-  }
-  dialog:has(.wallet-proforma) > header,
-  .wallet-proforma .toolbar {
-    display: none;
-  }
-  dialog:has(.wallet-proforma) > div {
-    overflow: visible;
-    max-height: none;
-    padding: 0;
-  }
-  .wallet-proforma {
-    overflow: visible;
-    background: white;
-  }
-  .wallet-proforma .sheet {
-    page: wallet-proforma-page;
-    margin: 0;
-    box-shadow: none;
-    break-after: avoid-page;
-  }
-}
 
 .wallet-proforma .col-5-0 {
   width: 5%;
@@ -289,4 +246,25 @@
 }
 .wallet-proforma .col-9-8 {
   width: 9%;
+}
+
+/* Match the supplied landscape invoice template when saving to PDF. */
+.wallet-proforma .sheet { position: relative; padding: 6mm 8mm 5mm; border-top: 0; }
+.wallet-proforma .sheet::before { content: ''; position: absolute; inset: 0 0 auto; height: 3mm; background: linear-gradient(90deg, #0a76b7, #52c0d8); }
+.wallet-proforma .header { margin-top: 1mm; padding-bottom: 2.4mm; }
+.wallet-proforma .title h1 { line-height: 1; }
+.wallet-proforma .title .sub { margin-top: .6mm; }
+.wallet-proforma .info-grid { grid-template-columns: 1.2fr 1fr 1fr; }
+.wallet-proforma .info-cell { min-height: 10.2mm; padding: 1.45mm 2mm; }
+.wallet-proforma .label { margin-bottom: .35mm; }
+.wallet-proforma .value { line-height: 1.2; }
+.wallet-proforma th { border-inline-end: 1px solid #ffffff2e; line-height: 1.1; }
+.wallet-proforma td { height: 6.8mm; line-height: 1.1; }
+.wallet-proforma .bank-card { background: linear-gradient(135deg, #f8fcfe, #eef8fc); }
+.wallet-proforma .bank-line span { min-width: 18mm; }
+.wallet-proforma .totals .row { min-height: 6.7mm; align-items: center; }
+.wallet-proforma .totals .row div { padding: 1.05mm 1.8mm; }
+.wallet-proforma .sign { padding-top: 1.3mm; }
+@media print {
+  .wallet-proforma .sheet { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

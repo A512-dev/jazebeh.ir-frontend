@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Lock } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import SatrapDialog from '../../../components/admin/SatrapDialog';
@@ -10,6 +10,7 @@ import {
   parseInvoiceAmount,
 } from '../utils/invoicePayload';
 import { PROFORMA_SELLER_DEFAULTS } from '../../wallet/utils/proformaDefaults';
+import { openInvoiceDocument } from '../../../utils/invoiceDocument/openInvoiceDocument';
 import './AdminHtmlInvoiceEditor.css';
 
 export interface AdminHtmlInvoiceDraft {
@@ -415,6 +416,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
   onDraftChange,
   onClose,
 }) => {
+  const documentRef = useRef<HTMLDivElement>(null);
   const initialDraft = useMemo(
     () =>
       savedInvoice
@@ -584,8 +586,10 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
       onClose={onClose}
     >
       <div
+        ref={documentRef}
         className='admin-html-invoice'
         dir={language === 'fa' ? 'rtl' : 'ltr'}
+        lang={language}
       >
         <div className='admin-html-invoice__sheet'>
           <header className='admin-html-invoice__header'>
@@ -1045,8 +1049,23 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
           )}
           <div className='admin-html-invoice__actions'>
             {readOnly && savedInvoice && (
-              <Button variant='outline' onClick={() => window.print()}>
-                {language === 'fa' ? 'چاپ / ذخیره PDF' : 'Print / save PDF'}
+              <Button
+                variant='outline'
+                onClick={() => {
+                  if (documentRef.current)
+                    openInvoiceDocument(
+                      documentRef.current,
+                      copy.transactions.htmlInvoice.documentTitle,
+                      language === 'fa'
+                        ? 'چاپ / ذخیره PDF'
+                        : 'Print / save PDF',
+                      language === 'fa'
+                        ? 'لطفاً باز شدن پنجره جدید را مجاز کنید.'
+                        : 'Please allow pop-ups to open the invoice.'
+                    );
+                }}
+              >
+                {language === 'fa' ? 'باز کردن فاکتور' : 'Open invoice'}
               </Button>
             )}
             <Button variant='outline' onClick={onClose}>

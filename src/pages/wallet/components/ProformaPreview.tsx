@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import SatrapDialog from '../../../components/admin/SatrapDialog';
 import { ProformaData } from '../utils/proforma';
 import { PROFORMA_SELLER_DEFAULTS } from '../utils/proformaDefaults';
+import { openInvoiceDocument } from '../../../utils/invoiceDocument/openInvoiceDocument';
 import './ProformaPreview.css';
 
 const available = (...values: unknown[]) =>
@@ -15,6 +16,7 @@ const ProformaPreview: React.FC<{
   language: string;
   onClose: () => void;
 }> = ({ data, language, onClose }) => {
+  const documentRef = useRef<HTMLDivElement>(null);
   const fa = (language || data.lang || 'en').toLowerCase() === 'fa';
   const buyer = data.buyer || {};
   const seller = data.seller || {};
@@ -54,7 +56,7 @@ const ProformaPreview: React.FC<{
         sellerSign: 'مهر و امضای فروشنده',
         buyerSign: 'مهر و امضای خریدار',
         currency: 'مبالغ به ریال',
-        print: 'چاپ / ذخیره PDF',
+        print: 'باز کردن پیش‌فاکتور',
       }
     : {
         title: 'Pro Forma Invoice',
@@ -91,7 +93,7 @@ const ProformaPreview: React.FC<{
         sellerSign: 'Seller signature and stamp',
         buyerSign: 'Buyer signature and stamp',
         currency: 'Amounts in rial',
-        print: 'Print / save PDF',
+        print: 'Open pro forma',
       };
 
   const display = (value: unknown) => String(available(value) ?? '—');
@@ -161,12 +163,26 @@ const ProformaPreview: React.FC<{
       desktopMaxWidthClassName='sm:max-w-7xl'
     >
       <div
+        ref={documentRef}
         className='wallet-proforma'
         dir={fa ? 'rtl' : 'ltr'}
         lang={fa ? 'fa' : 'en'}
       >
         <div className='toolbar'>
-          <button type='button' onClick={() => window.print()}>
+          <button
+            type='button'
+            onClick={() => {
+              if (documentRef.current)
+                openInvoiceDocument(
+                  documentRef.current,
+                  text.title,
+                  fa ? 'چاپ / ذخیره PDF' : 'Print / save PDF',
+                  fa
+                    ? 'لطفاً باز شدن پنجره جدید را مجاز کنید.'
+                    : 'Please allow pop-ups to open the pro forma.'
+                );
+            }}
+          >
             {text.print}
           </button>
         </div>
