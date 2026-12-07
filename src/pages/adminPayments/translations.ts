@@ -187,6 +187,17 @@ export interface AdminPaymentsCopy {
       accountName: string;
       invalidAmount: string;
       invalidQuantity: string;
+      lookupLoading: string;
+      lookupFailed: string;
+      savedInvoice: string;
+      deleting: string;
+      deleteHtmlTitle: string;
+      deleteHtmlMessage: string;
+      createFailed: string;
+      deleteFailed: string;
+      invoiceConflict: string;
+      created: string;
+      deleted: string;
       sellerSignature: string;
       buyerSignature: string;
       previewUnavailable: string;
@@ -195,6 +206,7 @@ export interface AdminPaymentsCopy {
       removeItem: string;
       unavailable: string;
       submit: string;
+      submitting: string;
       close: string;
       manualOverride: string;
       useCalculated: string;
@@ -431,15 +443,30 @@ const en: AdminPaymentsCopy = {
       accountName: 'Account name',
       invalidAmount: 'Enter a whole-toman amount within the supported range.',
       invalidQuantity: 'Enter a valid decimal quantity.',
+      lookupLoading: 'Checking saved invoice…',
+      lookupFailed:
+        'Could not verify the saved invoice. Refresh and try again.',
+      savedInvoice: 'View saved HTML invoice',
+      deleting: 'Deleting…',
+      deleteHtmlTitle: 'Delete saved HTML invoice?',
+      deleteHtmlMessage:
+        'The saved HTML invoice will be removed from this transaction.',
+      createFailed: 'Could not save the HTML invoice.',
+      deleteFailed: 'Could not delete the HTML invoice.',
+      invoiceConflict:
+        'Another invoice was saved for this transaction. Your draft is preserved, and saving is paused.',
+      created: 'HTML invoice saved.',
+      deleted: 'HTML invoice deleted.',
       sellerSignature: 'Seller signature and stamp',
       buyerSignature: 'Buyer signature and stamp',
       previewUnavailable:
-        'Preview amounts are unavailable until the approved admin preview API is connected. Submission is disabled.',
+        'Amounts are calculated from the entered values. The invoice number is assigned when saved.',
       currency: 'Amounts in toman',
       addItem: 'Add line item',
       removeItem: 'Remove',
       unavailable: 'Unavailable',
       submit: 'Submit HTML invoice',
+      submitting: 'Saving…',
       close: 'Close',
       manualOverride: 'Manual override',
       useCalculated: 'Use calculated value',
@@ -677,15 +704,28 @@ const fa: AdminPaymentsCopy = {
       accountName: 'به نام',
       invalidAmount: 'مبلغ صحیح به تومان و در محدوده پشتیبانی‌شده وارد کنید.',
       invalidQuantity: 'تعداد اعشاری معتبر وارد کنید.',
+      lookupLoading: 'در حال بررسی فاکتور ذخیره‌شده…',
+      lookupFailed: 'بررسی فاکتور ذخیره‌شده انجام نشد. دوباره تلاش کنید.',
+      savedInvoice: 'مشاهده فاکتور HTML ذخیره‌شده',
+      deleting: 'در حال حذف…',
+      deleteHtmlTitle: 'فاکتور HTML ذخیره‌شده حذف شود؟',
+      deleteHtmlMessage: 'فاکتور HTML ذخیره‌شده از این تراکنش حذف می‌شود.',
+      createFailed: 'ذخیره فاکتور HTML انجام نشد.',
+      deleteFailed: 'حذف فاکتور HTML انجام نشد.',
+      invoiceConflict:
+        'فاکتور دیگری برای این تراکنش ذخیره شده است. پیش‌نویس شما حفظ شد و ذخیره‌سازی متوقف است.',
+      created: 'فاکتور HTML ذخیره شد.',
+      deleted: 'فاکتور HTML حذف شد.',
       sellerSignature: 'مهر و امضای فروشنده',
       buyerSignature: 'مهر و امضای خریدار',
       previewUnavailable:
-        'مبالغ پیش‌نمایش تا زمان اتصال API تأییدشده مدیریت در دسترس نیستند. ثبت فاکتور غیرفعال است.',
+        'مبالغ بر اساس داده‌های واردشده محاسبه می‌شوند. شماره فاکتور هنگام ذخیره اختصاص می‌یابد.',
       currency: 'مبالغ به تومان',
       addItem: 'افزودن ردیف',
       removeItem: 'حذف',
       unavailable: 'در دسترس نیست',
       submit: 'ثبت فاکتور HTML',
+      submitting: 'در حال ذخیره…',
       close: 'بستن',
       manualOverride: 'ورود دستی',
       useCalculated: 'استفاده از مبلغ محاسبه‌شده',

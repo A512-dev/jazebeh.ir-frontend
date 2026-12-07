@@ -47,4 +47,20 @@ describe('admin invoice lifecycle', () => {
       canCreateHtml: true,
     });
   });
+
+  it('treats a local draft as no backend association', () => {
+    expect(
+      getAdminInvoiceLifecycleState({
+        hasFile: false,
+        hasHtml: false,
+        hasDraft: true,
+        pending: false,
+      })
+    ).toMatchObject({
+      association: 'none',
+      state: 'draft',
+      canCreateFile: true,
+      canCreateHtml: true,
+    });
+  });
 });

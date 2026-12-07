@@ -54,7 +54,7 @@ export const getAdminInvoiceLifecycleState = ({
     return {
       association: 'none',
       state: 'draft',
-      canCreateFile: false,
+      canCreateFile: true,
       canCreateHtml: true,
     };
   }

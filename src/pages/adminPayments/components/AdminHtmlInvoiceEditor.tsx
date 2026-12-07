@@ -4,6 +4,8 @@ import Button from '../../../components/ui/Button';
 import SatrapDialog from '../../../components/admin/SatrapDialog';
 import { AdminTransactionItem } from '../../../types/payments';
 import { AdminPaymentsCopy } from '../translations';
+import { AdminTransactionInvoice } from '../../../types/payments';
+import { isInvoiceDraftValid } from '../utils/invoicePayload';
 import './AdminHtmlInvoiceEditor.css';
 
 export interface AdminHtmlInvoiceDraft {
@@ -49,6 +51,14 @@ interface AdminHtmlInvoiceEditorProps {
   copy: AdminPaymentsCopy;
   draft?: AdminHtmlInvoiceDraft;
   onDraftChange: (draft: AdminHtmlInvoiceDraft) => void;
+  savedInvoice?: AdminTransactionInvoice;
+  submitting?: boolean;
+  submissionBlocked?: boolean;
+  conflictMessage?: string;
+  onSubmit?: (
+    draft: AdminHtmlInvoiceDraft,
+    effectiveAmounts: { subtotal: string; tax: string; payable: string }
+  ) => void;
   onClose: () => void;
 }
 
@@ -114,6 +124,56 @@ const makeDraft = (
   accountName: '',
 });
 
+const invoiceToDraft = (
+  invoice: AdminTransactionInvoice,
+  unavailable: string
+): AdminHtmlInvoiceDraft => ({
+  date: invoice.invoice_date || '',
+  sellerName: invoice.seller_name || '',
+  sellerNationalId: invoice.seller_national_id || '',
+  sellerRegistrationNumber: invoice.seller_registration_number || '',
+  sellerPostalCode: invoice.seller_postal_code || '',
+  sellerWebsite: invoice.seller_website || '',
+  sellerAddress: invoice.seller_address || '',
+  buyerName: invoice.buyer_name || '',
+  buyerNationalId: invoice.buyer_national_id || '',
+  buyerPostalCode: invoice.buyer_postal_code || '',
+  buyerPhone: invoice.buyer_phone || '',
+  buyerAddress: invoice.buyer_address || '',
+  items: [...(invoice.items || [])]
+    .sort((a, b) => a.position - b.position)
+    .map(item => ({
+      serviceDescription: item.description || '',
+      serviceCode: item.service_code || '',
+      serviceUnit: item.unit || '',
+      quantity: item.quantity || '',
+      unitPrice: savedAmountText(item.unit_price, unavailable),
+      discount: savedAmountText(item.discount_amount, unavailable),
+      lineTotal: savedAmountText(item.line_total, unavailable),
+    })),
+  charges: savedAmountText(invoice.charges, unavailable),
+  subtotal: savedAmountText(invoice.service_subtotal, unavailable),
+  tax: savedAmountText(invoice.tax, unavailable),
+  payable: savedAmountText(invoice.payable_total, unavailable),
+  subtotalManual: true,
+  taxManual: true,
+  payableManual: true,
+  bankName: invoice.bank_name || '',
+  iban: invoice.iban || '',
+  accountNumber: invoice.account_number || '',
+  accountName: invoice.account_holder || '',
+});
+
+const savedAmountText = (
+  value: number | null | undefined,
+  unavailable: string
+) =>
+  value == null
+    ? ''
+    : Number.isSafeInteger(value)
+      ? String(value)
+      : unavailable;
+
 const MAX_SAFE_INTEGER = BigInt(Number.MAX_SAFE_INTEGER);
 
 const normalizeDigits = (raw: string) =>
@@ -122,14 +182,18 @@ const normalizeDigits = (raw: string) =>
     .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
 
 const parseAmount = (raw: string): bigint | undefined => {
-  const normalized = normalizeDigits(raw)
-    .replace(/[٬,\s]/g, '')
-    .replace('٫', '.');
-  if (!normalized || !/^-?\d+$/.test(normalized)) {
-    return undefined;
-  }
+  const normalized = normalizeDigits(raw).trim();
+  if (!normalized) return undefined;
+  const match = normalized.match(
+    /^([+-]?)(\d+)$|^([+-]?)(\d{1,3})([,٬\s\u00a0\u202f])(\d{3})(?:\5\d{3})*$/
+  );
+  if (!match) return undefined;
+  const digits =
+    match[2] ||
+    normalized.replace(/[,+٬\s\u00a0\u202f]/g, '').replace(/^[+-]/, '');
+  const sign = match[1] || match[3] || '';
   try {
-    const amount = BigInt(normalized);
+    const amount = BigInt(`${sign}${digits}`);
     return amount > MAX_SAFE_INTEGER || amount < -MAX_SAFE_INTEGER
       ? undefined
       : amount;
@@ -141,9 +205,20 @@ const parseAmount = (raw: string): bigint | undefined => {
 const hasInvalidAmount = (raw: string) =>
   raw.trim() !== '' && parseAmount(raw) === undefined;
 
+const hasInvalidGrossTotal = (item: AdminHtmlInvoiceItemDraft) => {
+  const lineTotal = parseAmount(item.lineTotal);
+  const discount =
+    item.discount.trim() === '' ? 0n : parseAmount(item.discount);
+  if (lineTotal === undefined || discount === undefined) return false;
+  const gross = lineTotal + discount;
+  return gross > MAX_SAFE_INTEGER || gross < -MAX_SAFE_INTEGER;
+};
+
 const hasInvalidQuantity = (raw: string) =>
   raw.trim() !== '' &&
-  !/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalizeDigits(raw).replace('٫', '.'));
+  !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(
+    normalizeDigits(raw).replace('٫', '.')
+  );
 
 const amountText = (value: bigint | undefined, language: 'en' | 'fa') =>
   value === undefined
@@ -217,12 +292,14 @@ const Field = ({
   label,
   value,
   onChange,
+  readOnly = false,
   full = false,
   type = 'text',
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  readOnly?: boolean;
   full?: boolean;
   type?: string;
 }) => (
@@ -234,6 +311,7 @@ const Field = ({
       className='admin-html-invoice__input'
       type={type}
       value={value}
+      readOnly={readOnly}
       onChange={event => onChange(event.target.value)}
     />
   </label>
@@ -254,6 +332,7 @@ const MoneyField = ({
   overrideLabel,
   restoreLabel,
   invalidLabel,
+  readOnly = false,
   onChange,
   onToggleManual,
 }: {
@@ -264,6 +343,7 @@ const MoneyField = ({
   overrideLabel: string;
   restoreLabel: string;
   invalidLabel: string;
+  readOnly?: boolean;
   onChange: (value: string) => void;
   onToggleManual: () => void;
 }) => (
@@ -276,16 +356,18 @@ const MoneyField = ({
       aria-invalid={manual && hasInvalidAmount(value)}
       title={manual && hasInvalidAmount(value) ? invalidLabel : undefined}
       value={manual ? value : calculated}
-      readOnly={!manual}
+      readOnly={readOnly || !manual}
       onChange={event => onChange(event.target.value)}
     />
-    <button
-      type='button'
-      className='admin-html-invoice__override'
-      onClick={onToggleManual}
-    >
-      {manual ? restoreLabel : overrideLabel}
-    </button>
+    {!readOnly && (
+      <button
+        type='button'
+        className='admin-html-invoice__override'
+        onClick={onToggleManual}
+      >
+        {manual ? restoreLabel : overrideLabel}
+      </button>
+    )}
   </div>
 );
 
@@ -294,18 +376,50 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
   language,
   copy,
   draft,
+  savedInvoice,
+  submitting = false,
+  submissionBlocked = false,
+  conflictMessage,
+  onSubmit,
   onDraftChange,
   onClose,
 }) => {
   const initialDraft = useMemo(
-    () => draft || makeDraft(transaction, language),
-    [draft, transaction, language]
+    () =>
+      savedInvoice
+        ? invoiceToDraft(
+            savedInvoice,
+            copy.transactions.htmlInvoice.unavailable
+          )
+        : draft || makeDraft(transaction, language),
+    [
+      savedInvoice,
+      draft,
+      transaction,
+      language,
+      copy.transactions.htmlInvoice.unavailable,
+    ]
   );
   const [value, setValue] = useState(initialDraft);
 
   useEffect(() => {
-    setValue(draft || makeDraft(transaction, language));
-  }, [draft, transaction, language]);
+    setValue(
+      savedInvoice
+        ? invoiceToDraft(
+            savedInvoice,
+            copy.transactions.htmlInvoice.unavailable
+          )
+        : draft || makeDraft(transaction, language)
+    );
+  }, [
+    savedInvoice,
+    draft,
+    transaction,
+    language,
+    copy.transactions.htmlInvoice.unavailable,
+  ]);
+
+  const readOnly = Boolean(savedInvoice);
 
   const update = <K extends keyof AdminHtmlInvoiceDraft>(
     key: K,
@@ -345,7 +459,38 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
   };
 
   const unavailable = copy.transactions.htmlInvoice.unavailable;
-  const amounts = calculatedAmounts(value, language);
+  const amounts = savedInvoice
+    ? {
+        grossTotals: value.items.map(() => ''),
+        subtotal: Number.isSafeInteger(savedInvoice.service_subtotal)
+          ? savedInvoice.service_subtotal!.toLocaleString(
+              language === 'fa' ? 'fa-IR' : 'en-US'
+            )
+          : savedInvoice.service_subtotal == null
+            ? ''
+            : unavailable,
+        tax: Number.isSafeInteger(savedInvoice.tax)
+          ? savedInvoice.tax!.toLocaleString(
+              language === 'fa' ? 'fa-IR' : 'en-US'
+            )
+          : savedInvoice.tax == null
+            ? ''
+            : unavailable,
+        payable: Number.isSafeInteger(savedInvoice.payable_total)
+          ? savedInvoice.payable_total!.toLocaleString(
+              language === 'fa' ? 'fa-IR' : 'en-US'
+            )
+          : savedInvoice.payable_total == null
+            ? ''
+            : unavailable,
+      }
+    : calculatedAmounts(value, language);
+  const invoiceNumber =
+    savedInvoice && Number.isSafeInteger(savedInvoice.invoice_number)
+      ? savedInvoice.invoice_number.toLocaleString(
+          language === 'fa' ? 'fa-IR' : 'en-US'
+        )
+      : unavailable;
 
   return (
     <SatrapDialog
@@ -378,7 +523,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
             <div className='admin-html-invoice__meta'>
               <div className='admin-html-invoice__meta-row'>
                 <span>{copy.transactions.htmlInvoice.invoiceNumber}</span>
-                <Locked value={unavailable} />
+                <Locked value={savedInvoice ? invoiceNumber : unavailable} />
               </div>
               <div className='admin-html-invoice__meta-row'>
                 <label htmlFor='html-invoice-date'>
@@ -391,6 +536,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                   inputMode='numeric'
                   placeholder='YYYY-MM-DD'
                   value={value.date}
+                  readOnly={readOnly}
                   onChange={event => update('date', event.target.value)}
                 />
               </div>
@@ -405,32 +551,38 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
               <Field
                 label={copy.transactions.htmlInvoice.name}
                 value={value.sellerName}
+                readOnly={readOnly}
                 onChange={next => update('sellerName', next)}
               />
               <Field
                 label={copy.transactions.htmlInvoice.nationalId}
                 value={value.sellerNationalId}
+                readOnly={readOnly}
                 onChange={next => update('sellerNationalId', next)}
               />
               <Field
                 label={copy.transactions.htmlInvoice.registrationNumber}
                 value={value.sellerRegistrationNumber}
+                readOnly={readOnly}
                 onChange={next => update('sellerRegistrationNumber', next)}
               />
               <Field
                 label={copy.transactions.htmlInvoice.postalCode}
                 value={value.sellerPostalCode}
+                readOnly={readOnly}
                 onChange={next => update('sellerPostalCode', next)}
               />
               <Field
                 label={copy.transactions.htmlInvoice.website}
                 value={value.sellerWebsite}
+                readOnly={readOnly}
                 onChange={next => update('sellerWebsite', next)}
               />
               <Field
                 full
                 label={copy.transactions.htmlInvoice.address}
                 value={value.sellerAddress}
+                readOnly={readOnly}
                 onChange={next => update('sellerAddress', next)}
               />
             </div>
@@ -444,27 +596,32 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
               <Field
                 label={copy.transactions.htmlInvoice.name}
                 value={value.buyerName}
+                readOnly={readOnly}
                 onChange={next => update('buyerName', next)}
               />
               <Field
                 label={copy.transactions.htmlInvoice.nationalId}
                 value={value.buyerNationalId}
+                readOnly={readOnly}
                 onChange={next => update('buyerNationalId', next)}
               />
               <Field
                 label={copy.transactions.htmlInvoice.phone}
                 value={value.buyerPhone}
+                readOnly={readOnly}
                 onChange={next => update('buyerPhone', next)}
               />
               <Field
                 label={copy.transactions.htmlInvoice.postalCode}
                 value={value.buyerPostalCode}
+                readOnly={readOnly}
                 onChange={next => update('buyerPostalCode', next)}
               />
               <Field
                 full
                 label={copy.transactions.htmlInvoice.address}
                 value={value.buyerAddress}
+                readOnly={readOnly}
                 onChange={next => update('buyerAddress', next)}
               />
             </div>
@@ -493,6 +650,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                     <td>
                       <input
                         className='admin-html-invoice__input'
+                        readOnly={readOnly}
                         value={item.serviceCode}
                         onChange={event =>
                           updateItem(index, 'serviceCode', event.target.value)
@@ -503,6 +661,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                     <td>
                       <input
                         className='admin-html-invoice__input'
+                        readOnly={readOnly}
                         value={item.serviceDescription}
                         onChange={event =>
                           updateItem(
@@ -517,6 +676,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                     <td>
                       <input
                         className='admin-html-invoice__input'
+                        readOnly={readOnly}
                         value={item.serviceUnit}
                         onChange={event =>
                           updateItem(index, 'serviceUnit', event.target.value)
@@ -527,6 +687,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                     <td>
                       <input
                         className='admin-html-invoice__input'
+                        readOnly={readOnly}
                         inputMode='decimal'
                         aria-invalid={hasInvalidQuantity(item.quantity)}
                         title={
@@ -544,6 +705,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                     <td>
                       <input
                         className='admin-html-invoice__input'
+                        readOnly={readOnly}
                         inputMode='numeric'
                         aria-invalid={hasInvalidAmount(item.unitPrice)}
                         title={
@@ -566,6 +728,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                     <td>
                       <input
                         className='admin-html-invoice__input'
+                        readOnly={readOnly}
                         inputMode='numeric'
                         aria-invalid={hasInvalidAmount(item.discount)}
                         title={
@@ -583,10 +746,15 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                     <td>
                       <input
                         className='admin-html-invoice__input'
+                        readOnly={readOnly}
                         inputMode='numeric'
-                        aria-invalid={hasInvalidAmount(item.lineTotal)}
+                        aria-invalid={
+                          hasInvalidAmount(item.lineTotal) ||
+                          hasInvalidGrossTotal(item)
+                        }
                         title={
-                          hasInvalidAmount(item.lineTotal)
+                          hasInvalidAmount(item.lineTotal) ||
+                          hasInvalidGrossTotal(item)
                             ? copy.transactions.htmlInvoice.invalidAmount
                             : undefined
                         }
@@ -598,7 +766,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                       />
                     </td>
                     <td>
-                      {value.items.length > 1 && (
+                      {!readOnly && value.items.length > 1 && (
                         <button
                           type='button'
                           className='admin-html-invoice__override'
@@ -619,9 +787,11 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                 ))}
               </tbody>
             </table>
-            <Button variant='outline' onClick={addItem}>
-              {copy.transactions.htmlInvoice.addItem}
-            </Button>
+            {!readOnly && (
+              <Button variant='outline' onClick={addItem}>
+                {copy.transactions.htmlInvoice.addItem}
+              </Button>
+            )}
           </div>
 
           <div className='admin-html-invoice__totals'>
@@ -633,22 +803,26 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                 <Field
                   label={copy.transactions.htmlInvoice.bankName}
                   value={value.bankName}
+                  readOnly={readOnly}
                   onChange={next => update('bankName', next)}
                 />
                 <Field
                   label={copy.transactions.htmlInvoice.iban}
                   value={value.iban}
+                  readOnly={readOnly}
                   onChange={next => update('iban', next)}
                 />
                 <Field
                   label={copy.transactions.htmlInvoice.accountNumber}
                   value={value.accountNumber}
+                  readOnly={readOnly}
                   onChange={next => update('accountNumber', next)}
                 />
                 <Field
                   full
                   label={copy.transactions.htmlInvoice.accountName}
                   value={value.accountName}
+                  readOnly={readOnly}
                   onChange={next => update('accountName', next)}
                 />
               </div>
@@ -661,6 +835,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                     className='admin-html-invoice__input'
                     inputMode='numeric'
                     aria-label={copy.transactions.htmlInvoice.charges}
+                    readOnly={readOnly}
                     aria-invalid={hasInvalidAmount(value.charges)}
                     title={
                       hasInvalidAmount(value.charges)
@@ -679,6 +854,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                     label={copy.transactions.htmlInvoice.subtotal}
                     value={value.subtotal}
                     manual={value.subtotalManual}
+                    readOnly={readOnly}
                     calculated={amounts.subtotal || unavailable}
                     overrideLabel={copy.transactions.htmlInvoice.manualOverride}
                     restoreLabel={copy.transactions.htmlInvoice.useCalculated}
@@ -697,6 +873,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                     label={copy.transactions.htmlInvoice.tax}
                     value={value.tax}
                     manual={value.taxManual}
+                    readOnly={readOnly}
                     calculated={amounts.tax || unavailable}
                     overrideLabel={copy.transactions.htmlInvoice.manualOverride}
                     restoreLabel={copy.transactions.htmlInvoice.useCalculated}
@@ -713,6 +890,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                     label={copy.transactions.htmlInvoice.payable}
                     value={value.payable}
                     manual={value.payableManual}
+                    readOnly={readOnly}
                     calculated={amounts.payable || unavailable}
                     overrideLabel={copy.transactions.htmlInvoice.manualOverride}
                     restoreLabel={copy.transactions.htmlInvoice.useCalculated}
@@ -743,19 +921,31 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
               {copy.transactions.htmlInvoice.buyerSignature}
             </div>
           </div>
-          <p className='admin-html-invoice__notice'>
-            {copy.transactions.htmlInvoice.previewUnavailable}
-          </p>
+          {!readOnly && (
+            <p className='admin-html-invoice__notice'>
+              {conflictMessage ||
+                copy.transactions.htmlInvoice.previewUnavailable}
+            </p>
+          )}
           <div className='admin-html-invoice__actions'>
             <Button variant='outline' onClick={onClose}>
               {copy.transactions.htmlInvoice.close}
             </Button>
-            <Button
-              disabled
-              title={copy.transactions.htmlInvoice.previewUnavailable}
-            >
-              {copy.transactions.htmlInvoice.submit}
-            </Button>
+            {!readOnly && (
+              <Button
+                disabled={
+                  submitting ||
+                  submissionBlocked ||
+                  !onSubmit ||
+                  !isInvoiceDraftValid(value)
+                }
+                onClick={() => onSubmit?.(value, amounts)}
+              >
+                {submitting
+                  ? copy.transactions.htmlInvoice.submitting
+                  : copy.transactions.htmlInvoice.submit}
+              </Button>
+            )}
           </div>
         </div>
       </div>

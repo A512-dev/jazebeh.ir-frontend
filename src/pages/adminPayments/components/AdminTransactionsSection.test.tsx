@@ -1,9 +1,38 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest as testJest,
+} from '@jest/globals';
+import { adminPaymentsApi } from '../api';
 import AdminTransactionsSection from './AdminTransactionsSection';
 
 beforeEach(() => {
+  (adminPaymentsApi as any).getTransactionInvoice = () =>
+    Promise.resolve({
+      success: false,
+      message: 'Transaction invoice not found',
+      error: { code: 'TRANSACTION_INVOICE_NOT_FOUND' },
+    });
+  (adminPaymentsApi as any).createTransactionInvoice = () =>
+    Promise.resolve({ success: false, message: 'Not configured' });
+  (adminPaymentsApi as any).deleteTransactionInvoice = () =>
+    Promise.resolve({ success: false, message: 'Not configured' });
+  (adminPaymentsApi as any).uploadMultimediaByAdmin = () =>
+    Promise.resolve({ success: false, message: 'Not configured' });
+  (adminPaymentsApi as any).addInvoiceToTransaction = () =>
+    Promise.resolve({ success: false, message: 'Not configured' });
+  (adminPaymentsApi as any).downloadMultimediaByAdmin = () =>
+    Promise.resolve({ success: false, message: 'Not configured' });
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
     configurable: true,
     value: function (this: HTMLDialogElement) {
@@ -18,16 +47,16 @@ beforeEach(() => {
   });
 });
 
-jest.mock('../../../hooks/useLanguage', () => ({
+testJest.mock('../../../hooks/useLanguage', () => ({
   useLanguage: () => ({ language: 'en' }),
 }));
-jest.mock('../../../hooks/useToast', () => ({
+testJest.mock('../../../hooks/useToast', () => ({
   useToast: () => ({
     showError: () => undefined,
     showSuccess: () => undefined,
   }),
 }));
-jest.mock('../hooks/useAdminTransactions', () => ({
+testJest.mock('../hooks/useAdminTransactions', () => ({
   useAdminTransactions: () => ({
     data: {
       items: ['one', 'two'].map((uuid, i) => ({
@@ -52,10 +81,41 @@ jest.mock('../hooks/useAdminTransactions', () => ({
     setInvoiceAttached: () => undefined,
   }),
 }));
+const waitForLookups = async () => {
+  await waitFor(() => {
+    const records = screen.getAllByRole('article');
+    expect(
+      within(records[0]).getByRole('button', { name: 'Create HTML invoice' })
+    ).toBeTruthy();
+  });
+  await waitFor(() => {
+    const records = screen.getAllByRole('article');
+    expect(
+      within(records[1]).getByRole('button', {
+        name: 'Another invoice is already saved',
+      })
+    ).toBeTruthy();
+  });
+};
+
+const openHtmlInvoice = async (record: HTMLElement) => {
+  await waitFor(() => {
+    const button = within(record).getByRole('button', {
+      name: 'Create HTML invoice',
+    }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+  });
+  await waitForLookups();
+  fireEvent.click(
+    within(record).getByRole('button', { name: 'Create HTML invoice' })
+  );
+  await screen.findByRole('textbox', { name: 'Goods / service 1' });
+};
 
 describe('transaction mobile records', () => {
-  it('expands multiple records and resets expansion on page change', () => {
+  it('expands multiple records and resets expansion on page change', async () => {
     render(<AdminTransactionsSection />);
+    await waitForLookups();
     const records = screen.getAllByRole('article');
     const first = within(records[0]).getByRole('button', { name: 'Show more' });
     const second = within(records[1]).getByRole('button', {
@@ -70,13 +130,11 @@ describe('transaction mobile records', () => {
     expect(second.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('retains an HTML invoice draft for the transaction after closing', () => {
+  it('retains an HTML invoice draft for the transaction after closing', async () => {
     render(<AdminTransactionsSection />);
     const first = screen.getAllByRole('article')[0];
 
-    fireEvent.click(
-      within(first).getByRole('button', { name: 'Create HTML invoice' })
-    );
+    await openHtmlInvoice(first);
     const description = screen.getByRole('textbox', {
       name: 'Goods / service 1',
     });
@@ -87,9 +145,7 @@ describe('transaction mobile records', () => {
 
     const closeButtons = screen.getAllByRole('button', { name: 'Close' });
     fireEvent.click(closeButtons[closeButtons.length - 1]);
-    fireEvent.click(
-      within(first).getByRole('button', { name: 'Create HTML invoice' })
-    );
+    await openHtmlInvoice(first);
 
     expect(
       (
@@ -100,12 +156,58 @@ describe('transaction mobile records', () => {
     ).toBe('Monthly platform fee');
   });
 
-  it('retains monetary overrides for a transaction across pagination', () => {
+  it('clears a competing local HTML draft only after file attachment succeeds', async () => {
+    (adminPaymentsApi as any).uploadMultimediaByAdmin = () =>
+      Promise.resolve({
+        success: true,
+        message: 'Uploaded',
+        data: { uuid: 'media-1' },
+      });
+    (adminPaymentsApi as any).addInvoiceToTransaction = () =>
+      Promise.resolve({ success: true, message: 'Attached' });
     render(<AdminTransactionsSection />);
     const first = screen.getAllByRole('article')[0];
-    fireEvent.click(
-      within(first).getByRole('button', { name: 'Create HTML invoice' })
+    await openHtmlInvoice(first);
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Goods / service 1' }),
+      {
+        target: { value: 'Keep until attachment succeeds' },
+      }
     );
+    const closeButtons = screen.getAllByRole('button', { name: 'Close' });
+    fireEvent.click(closeButtons[closeButtons.length - 1]);
+
+    fireEvent.click(within(first).getByRole('button', { name: 'Attach' }));
+    const fileInput = (await screen.findByLabelText(
+      'Choose file'
+    )) as HTMLInputElement;
+    const upload = new File(['invoice'], 'invoice.pdf', {
+      type: 'application/pdf',
+    });
+    fireEvent.change(fileInput, { target: { files: [upload] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Upload & Attach' }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText(
+          'Upload an invoice and attach it to this transaction?'
+        )
+      ).toBeNull();
+    });
+    await openHtmlInvoice(first);
+    expect(
+      (
+        screen.getByRole('textbox', {
+          name: 'Goods / service 1',
+        }) as HTMLInputElement
+      ).value
+    ).toBe('');
+  });
+
+  it('retains monetary overrides for a transaction across pagination', async () => {
+    render(<AdminTransactionsSection />);
+    const first = screen.getAllByRole('article')[0];
+    await openHtmlInvoice(first);
     fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
       target: { value: '15' },
     });
@@ -122,11 +224,7 @@ describe('transaction mobile records', () => {
     fireEvent.click(closeButtons[closeButtons.length - 1]);
     fireEvent.click(screen.getByRole('button', { name: /next/i }));
 
-    fireEvent.click(
-      within(screen.getAllByRole('article')[0]).getByRole('button', {
-        name: 'Create HTML invoice',
-      })
-    );
+    await openHtmlInvoice(screen.getAllByRole('article')[0]);
 
     expect(
       (
@@ -140,13 +238,9 @@ describe('transaction mobile records', () => {
     ).toBeTruthy();
   });
 
-  it('calculates totals with backend rules and preserves a subtotal override', () => {
+  it('calculates totals with backend rules and preserves a subtotal override', async () => {
     render(<AdminTransactionsSection />);
-    fireEvent.click(
-      within(screen.getAllByRole('article')[0]).getByRole('button', {
-        name: 'Create HTML invoice',
-      })
-    );
+    await openHtmlInvoice(screen.getAllByRole('article')[0]);
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
       target: { value: '15' },
@@ -211,13 +305,9 @@ describe('transaction mobile records', () => {
     ).toBe('250');
   });
 
-  it('accepts Persian digits and rounds the default tax half away from zero', () => {
+  it('accepts Persian digits and rounds the default tax half away from zero', async () => {
     render(<AdminTransactionsSection />);
-    fireEvent.click(
-      within(screen.getAllByRole('article')[0]).getByRole('button', {
-        name: 'Create HTML invoice',
-      })
-    );
+    await openHtmlInvoice(screen.getAllByRole('article')[0]);
     fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
       target: { value: '۱۵' },
     });
@@ -242,13 +332,9 @@ describe('transaction mobile records', () => {
     ).toBe('-2');
   });
 
-  it('keeps zero values and incomplete monetary input safe', () => {
+  it('keeps zero values and incomplete monetary input safe', async () => {
     render(<AdminTransactionsSection />);
-    fireEvent.click(
-      within(screen.getAllByRole('article')[0]).getByRole('button', {
-        name: 'Create HTML invoice',
-      })
-    );
+    await openHtmlInvoice(screen.getAllByRole('article')[0]);
     fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
       target: { value: '0' },
     });
@@ -272,13 +358,9 @@ describe('transaction mobile records', () => {
     ).toBe('Unavailable');
   });
 
-  it('keeps line totals manual when quantity, price, or discount changes', () => {
+  it('keeps line totals manual when quantity, price, or discount changes', async () => {
     render(<AdminTransactionsSection />);
-    fireEvent.click(
-      within(screen.getAllByRole('article')[0]).getByRole('button', {
-        name: 'Create HTML invoice',
-      })
-    );
+    await openHtmlInvoice(screen.getAllByRole('article')[0]);
 
     const lineTotal = screen.getByRole('textbox', { name: 'Final amount 1' });
     fireEvent.change(lineTotal, { target: { value: '125' } });
@@ -307,13 +389,9 @@ describe('transaction mobile records', () => {
     ).toBe('false');
   });
 
-  it('rejects unsupported monetary magnitudes and malformed quantities', () => {
+  it('rejects unsupported monetary magnitudes and malformed quantities', async () => {
     render(<AdminTransactionsSection />);
-    fireEvent.click(
-      within(screen.getAllByRole('article')[0]).getByRole('button', {
-        name: 'Create HTML invoice',
-      })
-    );
+    await openHtmlInvoice(screen.getAllByRole('article')[0]);
 
     const lineTotal = screen.getByRole('textbox', { name: 'Final amount 1' });
     fireEvent.change(lineTotal, {
@@ -335,10 +413,19 @@ describe('transaction mobile records', () => {
     expect(quantity.getAttribute('aria-invalid')).toBe('false');
   });
 
-  it('shows saved-file lifecycle controls and blocks HTML creation', () => {
+  it('shows saved-file lifecycle controls and blocks HTML creation', async () => {
     render(<AdminTransactionsSection />);
     const savedFile = screen.getAllByRole('article')[1];
 
+    await waitFor(() => {
+      expect(
+        within(savedFile)
+          .getByRole('button', {
+            name: 'Another invoice is already saved',
+          })
+          .hasAttribute('disabled')
+      ).toBe(true);
+    });
     expect(
       (
         within(savedFile).getByRole('button', {
@@ -358,5 +445,373 @@ describe('transaction mobile records', () => {
         }) as HTMLButtonElement
       ).disabled
     ).toBe(true);
+  });
+
+  it('creates from the typed payload and keeps the returned invoice read-only', async () => {
+    const savedInvoice = {
+      id: 41,
+      invoice_number: 321,
+      transaction_uuid: 'one',
+      invoice_date: '1405-02-03',
+      seller_name: 'Saved seller',
+      buyer_name: 'Saved buyer',
+      account_holder: 'Saved account holder',
+      service_subtotal: 100,
+      tax: 10,
+      charges: 0,
+      payable_total: 110,
+      created_at: '2026-05-01T10:00:00Z',
+      updated_at: '2026-05-01T10:00:00Z',
+      items: [
+        {
+          id: 91,
+          position: 0,
+          service_code: 'S-1',
+          description: 'Saved service',
+          unit: 'hour',
+          quantity: '2.5',
+          unit_price: 1000,
+          discount_amount: 0,
+          line_total: 100,
+        },
+      ],
+    };
+    let createdPayload: any;
+    const create = async (payload: any) => {
+      createdPayload = payload;
+      return { success: true, message: 'Created', data: savedInvoice };
+    };
+    (adminPaymentsApi as any).createTransactionInvoice = create;
+
+    render(<AdminTransactionsSection />);
+    await openHtmlInvoice(screen.getAllByRole('article')[0]);
+    fireEvent.change(
+      screen.getAllByRole('textbox', { name: 'Person / company' })[0],
+      { target: { value: 'Entered seller' } }
+    );
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Goods / service 1' }),
+      {
+        target: { value: 'Entered service' },
+      }
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Quantity 1' }), {
+      target: { value: '2.5' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
+      target: { value: '100' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Account name' }), {
+      target: { value: 'Entered holder' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Submit HTML invoice' })
+    );
+
+    await waitFor(() => {
+      expect(
+        (
+          screen.getByRole('textbox', {
+            name: 'Goods / service 1',
+          }) as HTMLInputElement
+        ).readOnly
+      ).toBe(true);
+    });
+    expect(screen.getByText('321')).toBeTruthy();
+    await waitFor(() => {
+      expect(
+        (
+          screen.getByRole('textbox', {
+            name: 'Goods / service 1',
+          }) as HTMLInputElement
+        ).value
+      ).toBe('Saved service');
+    });
+    expect(
+      (
+        screen.getByRole('textbox', {
+          name: 'Goods / service 1',
+        }) as HTMLInputElement
+      ).value
+    ).toBe('Saved service');
+    expect(createdPayload).toMatchObject({
+      transaction_uuid: 'one',
+      seller_name: 'Entered seller',
+      account_holder: 'Entered holder',
+      service_subtotal: 100,
+      tax: 10,
+      charges: 0,
+      payable_total: 110,
+      items: [
+        expect.objectContaining({
+          description: 'Entered service',
+          quantity: '2.5',
+          line_total: 100,
+        }),
+      ],
+    });
+    const payload = createdPayload;
+    expect(payload).not.toHaveProperty('language');
+    expect(payload).not.toHaveProperty('notes');
+    expect(payload).not.toHaveProperty('subtotalManual');
+  });
+
+  it('preserves the editable draft and pauses submission after an association conflict', async () => {
+    const savedInvoice = {
+      id: 44,
+      invoice_number: 656,
+      transaction_uuid: 'one',
+      invoice_date: '1404-09-17',
+      seller_name: 'Other saved seller',
+      created_at: '2025-12-08T10:00:00Z',
+      updated_at: '2025-12-08T10:00:00Z',
+      items: [],
+    };
+    let hasConflict = false;
+    (adminPaymentsApi as any).getTransactionInvoice = () =>
+      Promise.resolve(
+        hasConflict
+          ? { success: true, message: 'OK', data: savedInvoice }
+          : {
+              success: false,
+              error: { code: 'TRANSACTION_INVOICE_NOT_FOUND' },
+            }
+      );
+    (adminPaymentsApi as any).createTransactionInvoice = () => {
+      hasConflict = true;
+      return Promise.resolve({
+        success: false,
+        error: { code: 'TRANSACTION_INVOICE_CONFLICT' },
+      });
+    };
+
+    render(<AdminTransactionsSection />);
+    await openHtmlInvoice(screen.getAllByRole('article')[0]);
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Goods / service 1' }),
+      { target: { value: 'Draft preserved after conflict' } }
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Submit HTML invoice' })
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          'Another invoice was saved for this transaction. Your draft is preserved, and saving is paused.'
+        )
+      ).toBeTruthy();
+    });
+    await waitFor(() => {
+      expect(
+        (
+          screen.getByRole('textbox', {
+            name: 'Goods / service 1',
+          }) as HTMLInputElement
+        ).value
+      ).toBe('Draft preserved after conflict');
+    });
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Submit HTML invoice',
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(true);
+    expect(screen.queryByText('656')).toBeNull();
+  });
+
+  it('retrieves a saved invoice read-only without replacing its date or totals', async () => {
+    const savedInvoice = {
+      id: 42,
+      invoice_number: 654,
+      transaction_uuid: 'one',
+      invoice_date: '1404-09-17',
+      seller_name: 'Persisted seller',
+      buyer_name: 'Persisted buyer',
+      service_subtotal: 137,
+      tax: 14,
+      charges: null,
+      payable_total: 82,
+      created_at: '2025-12-08T10:00:00Z',
+      updated_at: '2025-12-08T10:00:00Z',
+      items: [
+        {
+          id: 92,
+          position: 0,
+          service_code: 'S-2',
+          description: 'Persisted service',
+          unit: 'piece',
+          quantity: '0.25',
+          unit_price: 333,
+          discount_amount: 251,
+          line_total: 82,
+        },
+      ],
+    };
+    (adminPaymentsApi as any).getTransactionInvoice = () =>
+      Promise.resolve({ success: true, message: 'OK', data: savedInvoice });
+
+    render(<AdminTransactionsSection />);
+    await waitFor(() => {
+      expect(
+        within(screen.getAllByRole('article')[0]).getByRole('button', {
+          name: 'View saved HTML invoice',
+        })
+      ).toBeTruthy();
+    });
+    fireEvent.click(
+      within(screen.getAllByRole('article')[0]).getByRole('button', {
+        name: 'View saved HTML invoice',
+      })
+    );
+    await waitFor(() => {
+      expect(
+        (
+          screen.getByRole('textbox', {
+            name: 'Goods / service 1',
+          }) as HTMLInputElement
+        ).readOnly
+      ).toBe(true);
+    });
+    await waitFor(() => {
+      expect(
+        (screen.getByRole('textbox', { name: 'Date' }) as HTMLInputElement)
+          .value
+      ).toBe('1404-09-17');
+    });
+    expect(screen.getByText('654')).toBeTruthy();
+    expect(
+      (
+        screen.getByRole('textbox', {
+          name: 'Services subtotal',
+        }) as HTMLInputElement
+      ).value
+    ).toBe('137');
+    expect(
+      (
+        screen.getByRole('textbox', {
+          name: 'Amount payable',
+        }) as HTMLInputElement
+      ).value
+    ).toBe('82');
+  });
+
+  it('does not treat authorization or generic not-found errors as invoice absence', async () => {
+    (adminPaymentsApi as any).getTransactionInvoice = () =>
+      Promise.resolve({
+        success: false,
+        message: 'Forbidden',
+        error: { code: 'FORBIDDEN' },
+      });
+    render(<AdminTransactionsSection />);
+
+    await waitFor(() => {
+      expect(
+        within(screen.getAllByRole('article')[0]).getByRole('button', {
+          name: 'Could not verify the saved invoice. Refresh and try again.',
+        })
+      ).toBeTruthy();
+    });
+    const attach = within(screen.getAllByRole('article')[0]).getByRole(
+      'button',
+      { name: 'Attach' }
+    );
+    expect((attach as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(attach);
+    await waitFor(() => {
+      expect(
+        within(screen.getAllByRole('article')[0]).getByRole('button', {
+          name: 'Could not verify the saved invoice. Refresh and try again.',
+        })
+      ).toBeTruthy();
+    });
+    expect(
+      screen.queryByRole('textbox', { name: 'Goods / service 1' })
+    ).toBeNull();
+  });
+
+  it('deletes a structured invoice before enabling either replacement action', async () => {
+    const savedInvoice = {
+      id: 43,
+      invoice_number: 655,
+      transaction_uuid: 'one',
+      invoice_date: '1404-09-17',
+      seller_name: 'Persisted seller',
+      created_at: '2025-12-08T10:00:00Z',
+      updated_at: '2025-12-08T10:00:00Z',
+      items: [],
+    };
+    let firstTransactionLookups = 0;
+    (adminPaymentsApi as any).getTransactionInvoice = (uuid: string) => {
+      if (uuid !== 'one') {
+        return Promise.resolve({
+          success: false,
+          message: 'Not found',
+          error: { code: 'TRANSACTION_INVOICE_NOT_FOUND' },
+        });
+      }
+      firstTransactionLookups += 1;
+      return Promise.resolve(
+        firstTransactionLookups <= 2
+          ? { success: true, message: 'OK', data: savedInvoice }
+          : {
+              success: false,
+              message: 'Not found',
+              error: { code: 'TRANSACTION_INVOICE_NOT_FOUND' },
+            }
+      );
+    };
+    let deleteCalled = false;
+    (adminPaymentsApi as any).deleteTransactionInvoice = () => {
+      deleteCalled = true;
+      return Promise.resolve({ success: true, message: 'Deleted', data: null });
+    };
+
+    render(<AdminTransactionsSection />);
+    await waitFor(() => {
+      expect(
+        within(screen.getAllByRole('article')[0]).getByRole('button', {
+          name: 'View saved HTML invoice',
+        })
+      ).toBeTruthy();
+    });
+    fireEvent.click(
+      within(screen.getAllByRole('article')[0]).getByRole('button', {
+        name: 'View saved HTML invoice',
+      })
+    );
+    await screen.findByRole('textbox', { name: 'Date' });
+    fireEvent.click(
+      within(screen.getAllByRole('article')[0]).getByRole('button', {
+        name: 'Delete saved HTML invoice?',
+      })
+    );
+    expect(screen.getByText('Delete saved HTML invoice?')).toBeTruthy();
+    const deleteButtons = screen.getAllByRole('button', {
+      name: 'Delete invoice',
+    });
+    fireEvent.click(deleteButtons[deleteButtons.length - 1]);
+
+    await waitFor(() => {
+      expect(
+        within(screen.getAllByRole('article')[0]).getByRole('button', {
+          name: 'Create HTML invoice',
+        })
+      ).toBeTruthy();
+    });
+    expect(deleteCalled).toBe(true);
+    expect(
+      (
+        within(screen.getAllByRole('article')[0]).getByRole('button', {
+          name: 'Attach',
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(false);
+    expect(
+      within(screen.getAllByRole('article')[0]).getByRole('button', {
+        name: 'Attach',
+      })
+    ).toBeTruthy();
   });
 });
