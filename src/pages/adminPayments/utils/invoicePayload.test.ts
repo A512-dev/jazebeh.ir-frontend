@@ -81,7 +81,6 @@ describe('admin transaction invoice payload', () => {
           quantity: '1.5',
           unit_price: 1000,
           discount_amount: 0,
-          line_total: 1500,
         },
       ],
     });
@@ -118,7 +117,6 @@ describe('admin transaction invoice payload', () => {
           quantity: null,
           unit_price: null,
           discount_amount: null,
-          line_total: null,
         },
       ],
     });

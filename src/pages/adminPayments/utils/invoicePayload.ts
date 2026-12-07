@@ -123,7 +123,6 @@ const itemRequest = (item: AdminHtmlInvoiceItemDraft) => ({
   quantity: nullableQuantity(item.quantity),
   unit_price: nullableAmount(item.unitPrice),
   discount_amount: nullableAmount(item.discount),
-  line_total: nullableAmount(item.lineTotal),
 });
 
 export const buildAdminTransactionInvoiceRequest = (

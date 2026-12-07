@@ -180,7 +180,6 @@ export interface AdminTransactionInvoiceItemRequest {
   quantity: string | null;
   unit_price: number | null;
   discount_amount: number | null;
-  line_total: number | null;
 }
 
 export interface AdminCreateTransactionInvoiceRequest {

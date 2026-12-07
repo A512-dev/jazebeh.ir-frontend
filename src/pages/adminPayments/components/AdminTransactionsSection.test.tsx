@@ -590,11 +590,11 @@ describe('transaction mobile records', () => {
         expect.objectContaining({
           description: 'Entered service',
           quantity: '2.5',
-          line_total: 100,
         }),
       ],
     });
     const payload = createdPayload;
+    expect(payload.items[0]).not.toHaveProperty('line_total');
     expect(payload).not.toHaveProperty('language');
     expect(payload).not.toHaveProperty('notes');
     expect(payload).not.toHaveProperty('subtotalManual');
