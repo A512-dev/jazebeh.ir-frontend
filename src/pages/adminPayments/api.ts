@@ -16,6 +16,7 @@ import {
   ListDepositReceiptsResponse,
   AdminCreateTransactionInvoiceRequest,
   AdminDeleteTransactionInvoiceResponse,
+  AdminDetachTransactionInvoiceResponse,
   AdminTransactionInvoice,
 } from '../../types/payments';
 import { UploadMultimediaResponse } from '../../types/campaign';
@@ -72,5 +73,9 @@ export const adminPaymentsApi = {
   deleteTransactionInvoice: (transactionUuid: string) =>
     adminApi.deleteTransactionInvoice(transactionUuid) as Promise<
       ApiResponse<AdminDeleteTransactionInvoiceResponse>
+    >,
+  deleteTransactionFileInvoice: (transactionUuid: string) =>
+    adminApi.deleteTransactionFileInvoice(transactionUuid) as Promise<
+      ApiResponse<AdminDetachTransactionInvoiceResponse>
     >,
 };

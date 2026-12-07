@@ -150,7 +150,16 @@ export interface AdminPaymentsCopy {
       mutuallyExclusive: string;
       deleteTitle: string;
       deleteMessage: string;
+      deleteFileMessage: string;
       deleteUnavailable: string;
+      deleted: string;
+      deleteFailed: string;
+      associationConflict: string;
+      structuredInvoiceExists: string;
+      invalidAssociation: string;
+      invalidTransaction: string;
+      transactionNotFound: string;
+      alreadyDetached: string;
     };
     htmlInvoice: {
       openModal: string;
@@ -406,7 +415,22 @@ const en: AdminPaymentsCopy = {
       deleteTitle: 'Delete saved invoice?',
       deleteMessage:
         'The backend deletion operation is not available yet. The saved invoice remains unchanged.',
+      deleteFileMessage:
+        'Remove the uploaded invoice currently attached to this transaction?',
       deleteUnavailable: 'Deletion unavailable',
+      deleted: 'Uploaded invoice removed.',
+      deleteFailed:
+        'Could not remove the uploaded invoice. The transaction was refreshed.',
+      associationConflict:
+        'Invoice association conflict. Removal and replacement are unavailable.',
+      structuredInvoiceExists:
+        'A structured invoice is associated with this transaction. The list was refreshed.',
+      invalidAssociation:
+        'The stored file association is invalid. The list was refreshed.',
+      invalidTransaction: 'The transaction UUID is invalid.',
+      transactionNotFound:
+        'The transaction was not found. The list was refreshed.',
+      alreadyDetached: 'This transaction has no attached invoice.',
     },
     htmlInvoice: {
       openModal: 'Create HTML invoice',
@@ -667,7 +691,20 @@ const fa: AdminPaymentsCopy = {
       deleteTitle: 'فاکتور ذخیره‌شده حذف شود؟',
       deleteMessage:
         'عملیات حذف در API مدیریت هنوز در دسترس نیست و فاکتور ذخیره‌شده بدون تغییر باقی می‌ماند.',
+      deleteFileMessage:
+        'فاکتور بارگذاری‌شده‌ای که اکنون به این تراکنش متصل است جدا شود؟',
       deleteUnavailable: 'حذف در دسترس نیست',
+      deleted: 'فایل فاکتور حذف شد.',
+      deleteFailed: 'حذف فایل فاکتور انجام نشد. تراکنش به‌روزرسانی شد.',
+      associationConflict:
+        'تعارض در اتصال فاکتور. حذف و جایگزینی در دسترس نیست.',
+      structuredInvoiceExists:
+        'برای این تراکنش فاکتور ساختاریافته ثبت شده است. فهرست به‌روزرسانی شد.',
+      invalidAssociation:
+        'اتصال فایل ذخیره‌شده نامعتبر است. فهرست به‌روزرسانی شد.',
+      invalidTransaction: 'شناسه تراکنش نامعتبر است.',
+      transactionNotFound: 'تراکنش پیدا نشد. فهرست به‌روزرسانی شد.',
+      alreadyDetached: 'فاکتوری به این تراکنش متصل نیست.',
     },
     htmlInvoice: {
       openModal: 'ایجاد فاکتور HTML',

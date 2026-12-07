@@ -16,7 +16,10 @@ import {
 import { adminPaymentsApi } from '../api';
 import AdminTransactionsSection from './AdminTransactionsSection';
 
+let mockInvoiceListId: number | null = null;
+
 beforeEach(() => {
+  mockInvoiceListId = null;
   (adminPaymentsApi as any).getTransactionInvoice = () =>
     Promise.resolve({
       success: false,
@@ -61,12 +64,14 @@ testJest.mock('../hooks/useAdminTransactions', () => ({
     data: {
       items: ['one', 'two'].map((uuid, i) => ({
         uuid,
+        transaction_invoice_id: i === 0 ? mockInvoiceListId : null,
         customer_id: i + 1,
         customer_full_name: uuid,
         amount: 100,
         currency: 'IRR',
         datetime: '2026-01-01T00:00:00Z',
-        customer_invoice_uuid: i === 1 ? 'file-invoice-uuid' : undefined,
+        customer_invoice_uuid:
+          i === 1 ? '123e4567-e89b-42d3-a456-426614174000' : undefined,
       })),
       pagination: {
         current_page: 1,
@@ -79,6 +84,9 @@ testJest.mock('../hooks/useAdminTransactions', () => ({
     loading: false,
     refresh: () => Promise.resolve({ success: true }),
     setInvoiceAttached: () => undefined,
+    setTransactionInvoiceId: (_uuid: string, id: number | null) => {
+      mockInvoiceListId = id;
+    },
   }),
 }));
 const waitForLookups = async () => {
@@ -440,11 +448,40 @@ describe('transaction mobile records', () => {
     expect(screen.getByText('Delete saved invoice?')).toBeTruthy();
     expect(
       (
-        screen.getByRole('button', {
-          name: 'Deletion unavailable',
-        }) as HTMLButtonElement
+        screen.getAllByRole('button', {
+          name: 'Delete invoice',
+        })[1] as HTMLButtonElement
       ).disabled
-    ).toBe(true);
+    ).toBe(false);
+  });
+
+  it('detaches an uploaded invoice by transaction UUID and accepts already-empty success', async () => {
+    const detach = testJest.fn((uuid: string) =>
+      Promise.resolve({
+        success: true,
+        message: 'Transaction has no attached invoice',
+        data: {
+          transaction_uuid: uuid,
+          detached: false,
+          invoice_type: 'none',
+          customer_invoice_uuid: null,
+        },
+      })
+    );
+    (adminPaymentsApi as any).deleteTransactionFileInvoice = detach;
+
+    render(<AdminTransactionsSection />);
+    const fileRow = screen.getAllByRole('article')[1];
+    fireEvent.click(
+      within(fileRow).getByRole('button', { name: 'Delete invoice' })
+    );
+    const deleteButtons = screen.getAllByRole('button', {
+      name: 'Delete invoice',
+    });
+    fireEvent.click(deleteButtons[deleteButtons.length - 1]);
+
+    await waitFor(() => expect(detach).toHaveBeenCalledWith('two'));
+    expect(detach).toHaveBeenCalledTimes(1);
   });
 
   it('creates from the typed payload and keeps the returned invoice read-only', async () => {
@@ -516,6 +553,13 @@ describe('transaction mobile records', () => {
           }) as HTMLInputElement
         ).readOnly
       ).toBe(true);
+    });
+    await waitFor(() => {
+      expect(
+        within(screen.getAllByRole('article')[0]).getByRole('button', {
+          name: 'Delete saved HTML invoice?',
+        })
+      ).toBeTruthy();
     });
     expect(screen.getByText('321')).toBeTruthy();
     await waitFor(() => {
@@ -622,6 +666,7 @@ describe('transaction mobile records', () => {
   });
 
   it('retrieves a saved invoice read-only without replacing its date or totals', async () => {
+    mockInvoiceListId = 42;
     const savedInvoice = {
       id: 42,
       invoice_number: 654,
@@ -697,28 +742,23 @@ describe('transaction mobile records', () => {
     ).toBe('82');
   });
 
-  it('does not treat authorization or generic not-found errors as invoice absence', async () => {
-    (adminPaymentsApi as any).getTransactionInvoice = () =>
+  it('loads structured invoice details only after opening a listed invoice', async () => {
+    mockInvoiceListId = 45;
+    const getInvoice = testJest.fn(() =>
       Promise.resolve({
         success: false,
         message: 'Forbidden',
         error: { code: 'FORBIDDEN' },
-      });
-    render(<AdminTransactionsSection />);
-
-    await waitFor(() => {
-      expect(
-        within(screen.getAllByRole('article')[0]).getByRole('button', {
-          name: 'Could not verify the saved invoice. Refresh and try again.',
-        })
-      ).toBeTruthy();
-    });
-    const attach = within(screen.getAllByRole('article')[0]).getByRole(
-      'button',
-      { name: 'Attach' }
+      })
     );
-    expect((attach as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(attach);
+    (adminPaymentsApi as any).getTransactionInvoice = getInvoice;
+    render(<AdminTransactionsSection />);
+    expect(getInvoice).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(screen.getAllByRole('article')[0]).getByRole('button', {
+        name: 'View saved HTML invoice',
+      })
+    );
     await waitFor(() => {
       expect(
         within(screen.getAllByRole('article')[0]).getByRole('button', {
@@ -726,12 +766,11 @@ describe('transaction mobile records', () => {
         })
       ).toBeTruthy();
     });
-    expect(
-      screen.queryByRole('textbox', { name: 'Goods / service 1' })
-    ).toBeNull();
+    expect(getInvoice).toHaveBeenCalledWith('one');
   });
 
   it('deletes a structured invoice before enabling either replacement action', async () => {
+    mockInvoiceListId = 43;
     const savedInvoice = {
       id: 43,
       invoice_number: 655,
@@ -753,7 +792,7 @@ describe('transaction mobile records', () => {
       }
       firstTransactionLookups += 1;
       return Promise.resolve(
-        firstTransactionLookups <= 2
+        firstTransactionLookups <= 1
           ? { success: true, message: 'OK', data: savedInvoice }
           : {
               success: false,
@@ -765,6 +804,7 @@ describe('transaction mobile records', () => {
     let deleteCalled = false;
     (adminPaymentsApi as any).deleteTransactionInvoice = () => {
       deleteCalled = true;
+      mockInvoiceListId = null;
       return Promise.resolve({ success: true, message: 'Deleted', data: null });
     };
 

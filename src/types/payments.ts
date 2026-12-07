@@ -111,6 +111,7 @@ export interface AdminListDepositReceiptsParams {
 
 export interface AdminTransactionItem {
   uuid: string;
+  transaction_invoice_id?: number | null;
   customer_id: number;
   customer_full_name: string;
   customer: AdminTransactionCustomerInfo;
@@ -249,6 +250,13 @@ export interface AdminTransactionInvoice {
 }
 
 export type AdminDeleteTransactionInvoiceResponse = null;
+
+export interface AdminDetachTransactionInvoiceResponse {
+  transaction_uuid: string;
+  detached: boolean;
+  invoice_type: 'none';
+  customer_invoice_uuid: null;
+}
 
 export interface NotifyInvoiceIssueRequest {
   transaction_uuid: string;
