@@ -1,6 +1,7 @@
 import React from 'react';
 import SatrapDialog from '../../../components/admin/SatrapDialog';
 import { ProformaData } from '../utils/proforma';
+import { PROFORMA_SELLER_DEFAULTS } from '../utils/proformaDefaults';
 import './ProformaPreview.css';
 
 const available = (...values: unknown[]) =>
@@ -20,7 +21,7 @@ const ProformaPreview: React.FC<{
   const text = fa
     ? {
         title: 'پیش‌فاکتور فروش کالا و خدمات',
-        company: 'شرکت راه‌کارهای هدفمند خلاق (سهامی خاص)',
+        company: PROFORMA_SELLER_DEFAULTS.companyName.fa,
         number: 'شماره پیش‌فاکتور',
         date: 'تاریخ',
         seller: 'مشخصات فروشنده',
@@ -28,7 +29,6 @@ const ProformaPreview: React.FC<{
         name: 'نام شخص / شرکت',
         national: 'شناسه ملی / کد ملی',
         registration: 'شماره ثبت',
-        economic: 'شماره اقتصادی',
         postal: 'کد پستی',
         website: 'وب‌سایت',
         phone: 'تلفن',
@@ -58,7 +58,7 @@ const ProformaPreview: React.FC<{
       }
     : {
         title: 'Pro Forma Invoice',
-        company: 'Khalagh Targeted Solutions Co.',
+        company: PROFORMA_SELLER_DEFAULTS.companyName.en,
         number: 'Pro forma number',
         date: 'Date',
         seller: 'Seller details',
@@ -66,7 +66,6 @@ const ProformaPreview: React.FC<{
         name: 'Person / company',
         national: 'National ID',
         registration: 'Registration number',
-        economic: 'Economic code',
         postal: 'Postal code',
         website: 'Website',
         phone: 'Phone',
@@ -100,6 +99,15 @@ const ProformaPreview: React.FC<{
     typeof value === 'number' && Number.isFinite(value)
       ? value.toLocaleString(fa ? 'fa-IR' : 'en-US')
       : '—';
+  const serviceDiscount = data.service?.discount_amount;
+  const serviceFinal = data.service?.line_total ?? data.amount;
+  const serviceTotal =
+    typeof serviceFinal === 'number' && Number.isFinite(serviceFinal)
+      ? serviceFinal +
+        (typeof serviceDiscount === 'number' && Number.isFinite(serviceDiscount)
+          ? serviceDiscount
+          : 0)
+      : data.amount;
   const date = new Intl.DateTimeFormat(
     fa ? 'fa-IR-u-ca-persian' : 'en-US-u-ca-persian',
     {
@@ -122,13 +130,18 @@ const ProformaPreview: React.FC<{
   const banks = [
     [
       text.bank,
-      available(seller.bank_name, fa ? 'اقتصادنوین' : 'Eghtesad Novin'),
+      available(
+        seller.bank_name,
+        fa
+          ? PROFORMA_SELLER_DEFAULTS.bankName.fa
+          : PROFORMA_SELLER_DEFAULTS.bankName.en
+      ),
     ],
     [
       text.iban,
-      available(seller.iban, seller.sheba, 'IR770550011744507450752001'),
+      available(seller.iban, seller.sheba, PROFORMA_SELLER_DEFAULTS.iban),
     ],
-    [text.account, seller.account_number],
+    [text.account, available(seller.account_number, PROFORMA_SELLER_DEFAULTS.account)],
     [text.accountName, legalSellerName],
   ];
   const totals = [
@@ -182,25 +195,27 @@ const ProformaPreview: React.FC<{
               {cell(text.name, legalSellerName)}
               {cell(
                 text.national,
-                available(seller.national_id, '14014229780')
+                available(seller.national_id, PROFORMA_SELLER_DEFAULTS.nationalId)
               )}
               {cell(
                 text.registration,
-                available(seller.registration_number, '646905')
+                available(
+                  seller.registration_number,
+                  PROFORMA_SELLER_DEFAULTS.registrationNumber
+                )
               )}
               {cell(
-                text.economic,
-                available(seller.economic_code, '03611393430')
+                text.postal,
+                available(seller.postal_code, PROFORMA_SELLER_DEFAULTS.postalCode)
               )}
-              {cell(text.postal, available(seller.postal_code, '1967758454'))}
-              {cell(text.website, 'jazebeh.ir')}
+              {cell(text.website, PROFORMA_SELLER_DEFAULTS.website)}
               {cell(
                 text.address,
                 available(
                   seller.address,
                   fa
-                    ? 'تهران، بلوار نلسون ماندلا، کوچه نیلوفر، پلاک ۱۰، طبقه ۵، واحد ۱۱'
-                    : 'No. 10, floor 5, unit 11, Niloufar St., Nelson Mandela Blvd., Tehran'
+                    ? PROFORMA_SELLER_DEFAULTS.address.fa
+                    : PROFORMA_SELLER_DEFAULTS.address.en
                 ),
                 true
               )}
@@ -211,7 +226,6 @@ const ProformaPreview: React.FC<{
             <div className='info-grid'>
               {cell(text.name, available(buyer.company_name, buyer.name))}
               {cell(text.national, buyer.national_id)}
-              {cell(text.economic, buyer.economic_code)}
               {cell(text.postal, buyer.postal_code)}
               {cell(text.phone, available(buyer.company_phone, buyer.mobile))}
               {cell(text.address, buyer.address, true)}
@@ -239,21 +253,25 @@ const ProformaPreview: React.FC<{
                     text.discount,
                     text.final,
                   ].map((label, index) => (
-                    <th key={index}>{label}</th>
+                    <th key={index} scope='col'>
+                      {label}
+                    </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 <tr>
                   <td>1</td>
-                  <td>—</td>
+                  <td>{display(data.service?.service_code)}</td>
                   <td>{display(data.service?.description)}</td>
-                  <td>—</td>
+                  <td>{display(data.service?.unit)}</td>
                   <td>{display(data.service?.quantity)}</td>
-                  <td>—</td>
-                  <td className='money'>{money(data.amount)}</td>
-                  <td>—</td>
-                  <td className='money'>{money(data.amount)}</td>
+                  <td className='money'>
+                    {money(data.service?.unit_price)}
+                  </td>
+                  <td className='money'>{money(serviceTotal)}</td>
+                  <td className='money'>{money(serviceDiscount)}</td>
+                  <td className='money'>{money(serviceFinal)}</td>
                 </tr>
               </tbody>
             </table>

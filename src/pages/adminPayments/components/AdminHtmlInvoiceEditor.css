@@ -145,15 +145,18 @@
 }
 
 .admin-html-invoice__calculated {
-  display: inline-flex;
-  min-width: 7rem;
-  min-height: 2.25rem;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 2rem;
   align-items: center;
   justify-content: center;
-  border: 1px dashed #b9cbd5;
+  border: 1px solid #9db4c0;
   border-radius: 0.35rem;
-  background: #f4fafd;
+  background: white;
   padding: 0.35rem 0.5rem;
+  white-space: nowrap;
+  overflow-x: auto;
 }
 
 .admin-html-invoice__locked {
@@ -174,6 +177,34 @@
   min-width: 58rem;
   border-collapse: collapse;
   table-layout: fixed;
+}
+
+.admin-html-invoice__column-row {
+  width: 4.8%;
+}
+.admin-html-invoice__column-code {
+  width: 8.64%;
+}
+.admin-html-invoice__column-description {
+  width: 23%;
+}
+.admin-html-invoice__column-unit {
+  width: 6.72%;
+}
+.admin-html-invoice__column-quantity {
+  width: 8.64%;
+}
+.admin-html-invoice__column-unit-price {
+  width: 11.52%;
+}
+.admin-html-invoice__column-total {
+  width: 9.6%;
+}
+.admin-html-invoice__column-discount {
+  width: 7.68%;
+}
+.admin-html-invoice__column-final {
+  width: 19.4%;
 }
 
 .admin-html-invoice__table th {

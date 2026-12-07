@@ -5,7 +5,11 @@ import SatrapDialog from '../../../components/admin/SatrapDialog';
 import { AdminTransactionItem } from '../../../types/payments';
 import { AdminPaymentsCopy } from '../translations';
 import { AdminTransactionInvoice } from '../../../types/payments';
-import { isInvoiceDraftValid } from '../utils/invoicePayload';
+import {
+  isInvoiceDraftValid,
+  parseInvoiceAmount,
+} from '../utils/invoicePayload';
+import { PROFORMA_SELLER_DEFAULTS } from '../../wallet/utils/proformaDefaults';
 import './AdminHtmlInvoiceEditor.css';
 
 export interface AdminHtmlInvoiceDraft {
@@ -43,6 +47,7 @@ export interface AdminHtmlInvoiceItemDraft {
   unitPrice: string;
   discount: string;
   lineTotal: string;
+  grossTotal?: string;
 }
 
 interface AdminHtmlInvoiceEditorProps {
@@ -74,20 +79,24 @@ const todayJalaliTehran = () => {
   return `${part('year')}-${part('month')}-${part('day')}`;
 };
 
+const calculateQuantity = (lineTotal: string, unitPrice: string) => {
+  const total = parseInvoiceAmount(lineTotal);
+  const price = parseInvoiceAmount(unitPrice);
+  if (total == null || price == null || price === 0) return '';
+  return String(Number((total / price).toFixed(6)));
+};
+
 const makeDraft = (
   transaction: AdminTransactionItem,
   language: 'en' | 'fa'
 ): AdminHtmlInvoiceDraft => ({
   date: todayJalaliTehran(),
-  sellerName:
-    language === 'fa'
-      ? 'شرکت راه‌کارهای هدفمند خلاق'
-      : 'Khalagh Targeted Solutions Co.',
-  sellerNationalId: '',
-  sellerRegistrationNumber: '',
-  sellerPostalCode: '',
-  sellerWebsite: 'jazebeh.ir',
-  sellerAddress: '',
+  sellerName: PROFORMA_SELLER_DEFAULTS.companyName[language],
+  sellerNationalId: PROFORMA_SELLER_DEFAULTS.nationalId,
+  sellerRegistrationNumber: PROFORMA_SELLER_DEFAULTS.registrationNumber,
+  sellerPostalCode: PROFORMA_SELLER_DEFAULTS.postalCode,
+  sellerWebsite: PROFORMA_SELLER_DEFAULTS.website,
+  sellerAddress: PROFORMA_SELLER_DEFAULTS.address[language],
   buyerName:
     transaction.customer?.company_name ||
     transaction.customer?.full_name ||
@@ -102,13 +111,23 @@ const makeDraft = (
   buyerAddress: transaction.customer?.company_address || '',
   items: [
     {
-      serviceDescription: '',
+      serviceDescription:
+        language === 'fa'
+          ? 'بازاریابی عملکردی بر پایه پیام کوتاه'
+          : 'Jazebeh wallet top-up',
       serviceCode: '',
-      serviceUnit: 'unit',
-      quantity: '',
+      serviceUnit: language === 'fa' ? 'عدد' : 'unit',
+      quantity: Number.isSafeInteger(transaction.amount)
+        ? calculateQuantity(String(transaction.amount), '1000000')
+        : '',
       unitPrice: '1000000',
       discount: '',
-      lineTotal: '',
+      lineTotal: Number.isSafeInteger(transaction.amount)
+        ? String(transaction.amount)
+        : '',
+      grossTotal: Number.isSafeInteger(transaction.amount)
+        ? String(transaction.amount)
+        : '',
     },
   ],
   charges: '0',
@@ -118,10 +137,13 @@ const makeDraft = (
   subtotalManual: false,
   taxManual: false,
   payableManual: false,
-  bankName: '',
-  iban: '',
-  accountNumber: '',
-  accountName: '',
+  bankName: PROFORMA_SELLER_DEFAULTS.bankName[language],
+  iban: PROFORMA_SELLER_DEFAULTS.iban,
+  accountNumber: PROFORMA_SELLER_DEFAULTS.account,
+  accountName:
+    language === 'fa'
+      ? 'شرکت راه‌کارهای هدفمند خلاق'
+      : PROFORMA_SELLER_DEFAULTS.companyName.en,
 });
 
 const invoiceToDraft = (
@@ -438,7 +460,52 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
     update(
       'items',
       value.items.map((item, itemIndex) =>
-        itemIndex === index ? { ...item, [key]: next } : item
+        itemIndex === index
+          ? (() => {
+              const previousFinal = parseAmount(item.lineTotal);
+              const previousDiscount = item.discount.trim()
+                ? parseAmount(item.discount)
+                : 0n;
+              const previousGross =
+                previousFinal === undefined || previousDiscount === undefined
+                  ? ''
+                  : String(previousFinal + previousDiscount);
+              const updated = {
+                ...item,
+                grossTotal: item.grossTotal ?? previousGross,
+                [key]: next,
+              };
+              if (key === 'grossTotal' || key === 'discount') {
+                const gross = parseAmount(updated.grossTotal ?? '');
+                const discount = updated.discount.trim()
+                  ? parseAmount(updated.discount)
+                  : 0n;
+                const final =
+                  gross === undefined || discount === undefined
+                    ? undefined
+                    : gross - discount;
+                updated.lineTotal =
+                  final === undefined ||
+                  final > MAX_SAFE_INTEGER ||
+                  final < -MAX_SAFE_INTEGER
+                    ? updated.grossTotal || updated.discount
+                      ? 'invalid'
+                      : ''
+                    : String(final);
+              }
+              return key === 'grossTotal' ||
+                key === 'discount' ||
+                key === 'unitPrice'
+                ? {
+                    ...updated,
+                    quantity: calculateQuantity(
+                      updated.lineTotal,
+                      updated.unitPrice
+                    ),
+                  }
+                : updated;
+            })()
+          : item
       )
     );
   };
@@ -447,9 +514,12 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
     update('items', [
       ...value.items,
       {
-        serviceDescription: '',
+        serviceDescription:
+          language === 'fa'
+            ? 'بازاریابی عملکردی بر پایه پیام کوتاه'
+            : 'Jazebeh wallet top-up',
         serviceCode: '',
-        serviceUnit: 'unit',
+        serviceUnit: language === 'fa' ? 'عدد' : 'unit',
         quantity: '',
         unitPrice: '1000000',
         discount: '',
@@ -461,7 +531,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
   const unavailable = copy.transactions.htmlInvoice.unavailable;
   const amounts = savedInvoice
     ? {
-        grossTotals: value.items.map(() => ''),
+        grossTotals: calculatedAmounts(value, language).grossTotals,
         subtotal: Number.isSafeInteger(savedInvoice.service_subtotal)
           ? savedInvoice.service_subtotal!.toLocaleString(
               language === 'fa' ? 'fa-IR' : 'en-US'
@@ -629,6 +699,24 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
 
           <div className='admin-html-invoice__line-item'>
             <table className='admin-html-invoice__table'>
+              <colgroup>
+                {[
+                  'row',
+                  'code',
+                  'description',
+                  'unit',
+                  'quantity',
+                  'unit-price',
+                  'total',
+                  'discount',
+                  'final',
+                ].map((column, index) => (
+                  <col
+                    className={`admin-html-invoice__column-${column}`}
+                    key={index}
+                  />
+                ))}
+              </colgroup>
               <thead>
                 <tr>
                   <th>{copy.transactions.htmlInvoice.row}</th>
@@ -640,7 +728,6 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                   <th>{copy.transactions.htmlInvoice.total}</th>
                   <th>{copy.transactions.htmlInvoice.discount}</th>
                   <th>{copy.transactions.htmlInvoice.final}</th>
-                  <th aria-label={copy.transactions.htmlInvoice.removeItem} />
                 </tr>
               </thead>
               <tbody>
@@ -677,7 +764,11 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                       <input
                         className='admin-html-invoice__input'
                         readOnly={readOnly}
-                        value={item.serviceUnit}
+                        value={
+                          language === 'fa' && item.serviceUnit === 'unit'
+                            ? 'عدد'
+                            : item.serviceUnit
+                        }
                         onChange={event =>
                           updateItem(index, 'serviceUnit', event.target.value)
                         }
@@ -721,9 +812,23 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                       />
                     </td>
                     <td>
-                      <span className='admin-html-invoice__calculated'>
-                        {amounts.grossTotals[index] || unavailable}
-                      </span>
+                      <input
+                        className='admin-html-invoice__input'
+                        readOnly={readOnly}
+                        inputMode='numeric'
+                        aria-invalid={
+                          hasInvalidAmount(
+                            item.grossTotal ?? amounts.grossTotals[index] ?? ''
+                          ) || hasInvalidGrossTotal(item)
+                        }
+                        value={
+                          item.grossTotal ?? amounts.grossTotals[index] ?? ''
+                        }
+                        onChange={event =>
+                          updateItem(index, 'grossTotal', event.target.value)
+                        }
+                        aria-label={`${copy.transactions.htmlInvoice.total} ${index + 1}`}
+                      />
                     </td>
                     <td>
                       <input
@@ -744,28 +849,10 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                       />
                     </td>
                     <td>
-                      <input
-                        className='admin-html-invoice__input'
-                        readOnly={readOnly}
-                        inputMode='numeric'
-                        aria-invalid={
-                          hasInvalidAmount(item.lineTotal) ||
-                          hasInvalidGrossTotal(item)
-                        }
-                        title={
-                          hasInvalidAmount(item.lineTotal) ||
-                          hasInvalidGrossTotal(item)
-                            ? copy.transactions.htmlInvoice.invalidAmount
-                            : undefined
-                        }
-                        value={item.lineTotal}
-                        onChange={event =>
-                          updateItem(index, 'lineTotal', event.target.value)
-                        }
-                        aria-label={`${copy.transactions.htmlInvoice.final} ${index + 1}`}
-                      />
-                    </td>
-                    <td>
+                      <span className='admin-html-invoice__calculated'>
+                        {amountText(parseAmount(item.lineTotal), language) ||
+                          unavailable}
+                      </span>
                       {!readOnly && value.items.length > 1 && (
                         <button
                           type='button'
