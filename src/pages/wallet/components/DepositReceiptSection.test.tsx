@@ -71,9 +71,10 @@ describe('deposit charge limit', () => {
       />
     );
     fireEvent.click(screen.getByRole('button', { name: /download proforma/i }));
-    expect(
-      await screen.findByRole('dialog', { name: 'Pro Forma Invoice' })
-    ).toBeTruthy();
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Pro Forma Invoice',
+    });
+    expect(dialog.outerHTML).not.toMatch(/\s(?:style|on\w+)\s*=|<style\b/i);
     expect(screen.getByText('<b>Service</b>')).toBeTruthy();
     expect(screen.getByText('42')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Print / save PDF' }));
