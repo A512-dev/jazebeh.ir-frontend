@@ -1,5 +1,5 @@
 # Pro forma CSP check
 
-The CSP checker now finds the pro forma `<style>` block without requiring leading indentation. The Nginx configuration changes from the original commit have been reverted at the user's request.
+The changes to the CSP checker and Nginx configuration from the original commit were reverted at the user's request. All three files match the branch base.
 
-The security check reports a mismatch against the original configured hash. Additionally, the checker hashes template source containing `${asset}`, which differs from the rendered stylesheet; a passing source hash alone would not verify browser behavior. The pro forma CSP issue requires further investigation without changing configuration files.
+The checker expects an inline pro forma style block and fails after the preview was converted to React and external CSS. Browser CSP and print behavior remain to be verified. See change note 25.

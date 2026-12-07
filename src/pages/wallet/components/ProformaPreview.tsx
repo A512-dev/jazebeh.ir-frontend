@@ -1,0 +1,300 @@
+import React from 'react';
+import SatrapDialog from '../../../components/admin/SatrapDialog';
+import { ProformaData } from '../utils/proforma';
+import './ProformaPreview.css';
+
+const available = (...values: unknown[]) =>
+  values.find(value => {
+    const text = String(value ?? '').trim();
+    return text && text !== '-' && text.toUpperCase() !== 'N/A';
+  });
+
+const ProformaPreview: React.FC<{
+  data: ProformaData;
+  language: string;
+  onClose: () => void;
+}> = ({ data, language, onClose }) => {
+  const fa = (language || data.lang || 'en').toLowerCase() === 'fa';
+  const buyer = data.buyer || {};
+  const seller = data.seller || {};
+  const text = fa
+    ? {
+        title: 'پیش‌فاکتور فروش کالا و خدمات',
+        company: 'شرکت راه‌کارهای هدفمند خلاق (سهامی خاص)',
+        number: 'شماره پیش‌فاکتور',
+        date: 'تاریخ',
+        seller: 'مشخصات فروشنده',
+        buyer: 'مشخصات خریدار',
+        name: 'نام شخص / شرکت',
+        national: 'شناسه ملی / کد ملی',
+        registration: 'شماره ثبت',
+        economic: 'شماره اقتصادی',
+        postal: 'کد پستی',
+        website: 'وب‌سایت',
+        phone: 'تلفن',
+        address: 'نشانی',
+        row: 'ردیف',
+        code: 'کد خدمت',
+        description: 'شرح کالا / خدمت',
+        unit: 'واحد',
+        quantity: 'تعداد',
+        unitPrice: 'مبلغ واحد',
+        total: 'مبلغ کل',
+        discount: 'تخفیف',
+        final: 'مبلغ نهایی',
+        payment: 'اطلاعات پرداخت',
+        bank: 'بانک',
+        iban: 'شماره شبا',
+        account: 'شماره حساب',
+        accountName: 'به نام',
+        subtotal: 'جمع مبلغ خدمات',
+        tax: 'مالیات و عوارض',
+        payable: 'مبلغ قابل پرداخت',
+        notes: 'توضیحات',
+        sellerSign: 'مهر و امضای فروشنده',
+        buyerSign: 'مهر و امضای خریدار',
+        currency: 'مبالغ به تومان',
+        print: 'چاپ / ذخیره PDF',
+      }
+    : {
+        title: 'Pro Forma Invoice',
+        company: 'Khalagh Targeted Solutions Co.',
+        number: 'Pro forma number',
+        date: 'Date',
+        seller: 'Seller details',
+        buyer: 'Buyer details',
+        name: 'Person / company',
+        national: 'National ID',
+        registration: 'Registration number',
+        economic: 'Economic code',
+        postal: 'Postal code',
+        website: 'Website',
+        phone: 'Phone',
+        address: 'Address',
+        row: 'No.',
+        code: 'Service code',
+        description: 'Goods / service',
+        unit: 'Unit',
+        quantity: 'Quantity',
+        unitPrice: 'Unit price',
+        total: 'Total',
+        discount: 'Discount',
+        final: 'Final amount',
+        payment: 'Payment details',
+        bank: 'Bank',
+        iban: 'IBAN',
+        account: 'Account number',
+        accountName: 'Account name',
+        subtotal: 'Services subtotal',
+        tax: 'Tax and duties',
+        payable: 'Amount payable',
+        notes: 'Notes',
+        sellerSign: 'Seller signature and stamp',
+        buyerSign: 'Buyer signature and stamp',
+        currency: 'Amounts in toman',
+        print: 'Print / save PDF',
+      };
+
+  const display = (value: unknown) => String(available(value) ?? '—');
+  const money = (value: unknown) =>
+    typeof value === 'number' && Number.isFinite(value)
+      ? value.toLocaleString(fa ? 'fa-IR' : 'en-US')
+      : '—';
+  const date = new Intl.DateTimeFormat(
+    fa ? 'fa-IR-u-ca-persian' : 'en-US-u-ca-persian',
+    {
+      timeZone: 'Asia/Tehran',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }
+  ).format(new Date());
+  const legalSellerName =
+    seller.name === 'پلتفرم جاذبه' || seller.name === 'Jazebeh Platform'
+      ? text.company
+      : available(seller.name, text.company);
+  const cell = (label: string, value: unknown, full = false) => (
+    <div className={`info-cell${full ? ' full' : ''}`}>
+      <div className='label'>{label}</div>
+      <div className='value'>{display(value)}</div>
+    </div>
+  );
+  const banks = [
+    [
+      text.bank,
+      available(seller.bank_name, fa ? 'اقتصادنوین' : 'Eghtesad Novin'),
+    ],
+    [
+      text.iban,
+      available(seller.iban, seller.sheba, 'IR770550011744507450752001'),
+    ],
+    [text.account, seller.account_number],
+    [text.accountName, legalSellerName],
+  ];
+  const totals = [
+    [text.subtotal, data.amount],
+    [text.tax, data.tax],
+    [text.payable, data.amount_with_tax],
+  ];
+  return (
+    <SatrapDialog
+      open
+      title={text.title}
+      closeLabel={fa ? 'بستن' : 'Close'}
+      onClose={onClose}
+      desktopMaxWidthClassName='sm:max-w-7xl'
+    >
+      <div
+        className='wallet-proforma'
+        dir={fa ? 'rtl' : 'ltr'}
+        lang={fa ? 'fa' : 'en'}
+      >
+        <div className='toolbar'>
+          <button type='button' onClick={() => window.print()}>
+            {text.print}
+          </button>
+        </div>
+        <main className='sheet'>
+          <header className='header'>
+            <img
+              className='logo'
+              src='/assets/invoice-logo.png'
+              alt='Jazebeh'
+            />
+            <div className='title'>
+              <h1>{text.title}</h1>
+              <div className='sub'>{text.company}</div>
+            </div>
+            <div className='invoice-meta'>
+              <div>
+                {text.number}
+                <span>{display(data.invoice_number)}</span>
+              </div>
+              <div>
+                {text.date}
+                <span>{date}</span>
+              </div>
+            </div>
+          </header>
+          <section className='section'>
+            <div className='section-head'>{text.seller}</div>
+            <div className='info-grid'>
+              {cell(text.name, legalSellerName)}
+              {cell(
+                text.national,
+                available(seller.national_id, '14014229780')
+              )}
+              {cell(
+                text.registration,
+                available(seller.registration_number, '646905')
+              )}
+              {cell(
+                text.economic,
+                available(seller.economic_code, '03611393430')
+              )}
+              {cell(text.postal, available(seller.postal_code, '1967758454'))}
+              {cell(text.website, 'jazebeh.ir')}
+              {cell(
+                text.address,
+                available(
+                  seller.address,
+                  fa
+                    ? 'تهران، بلوار نلسون ماندلا، کوچه نیلوفر، پلاک ۱۰، طبقه ۵، واحد ۱۱'
+                    : 'No. 10, floor 5, unit 11, Niloufar St., Nelson Mandela Blvd., Tehran'
+                ),
+                true
+              )}
+            </div>
+          </section>
+          <section className='section'>
+            <div className='section-head'>{text.buyer}</div>
+            <div className='info-grid'>
+              {cell(text.name, available(buyer.company_name, buyer.name))}
+              {cell(text.national, buyer.national_id)}
+              {cell(text.economic, buyer.economic_code)}
+              {cell(text.postal, buyer.postal_code)}
+              {cell(text.phone, available(buyer.company_phone, buyer.mobile))}
+              {cell(text.address, buyer.address, true)}
+            </div>
+          </section>
+          <div className='table-wrap'>
+            <table>
+              <colgroup>
+                {['5', '9', '31', '7', '9', '12', '10', '8', '9'].map(
+                  (width, index) => (
+                    <col className={`col-${width}-${index}`} key={index} />
+                  )
+                )}
+              </colgroup>
+              <thead>
+                <tr>
+                  {[
+                    text.row,
+                    text.code,
+                    text.description,
+                    text.unit,
+                    text.quantity,
+                    text.unitPrice,
+                    text.total,
+                    text.discount,
+                    text.final,
+                  ].map((label, index) => (
+                    <th key={index}>{label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1</td>
+                  <td>—</td>
+                  <td>{display(data.service?.description)}</td>
+                  <td>—</td>
+                  <td>{display(data.service?.quantity)}</td>
+                  <td>—</td>
+                  <td className='money'>{money(data.amount)}</td>
+                  <td>—</td>
+                  <td className='money'>{money(data.amount)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div className='total-area'>
+            <div className='bank-card'>
+              <div className='bank-title'>{text.payment}</div>
+              {banks.map(([label, value]) => (
+                <div className='bank-line' key={String(label)}>
+                  <span>{String(label)}</span>
+                  <b>{display(value)}</b>
+                </div>
+              ))}
+            </div>
+            <div className='totals'>
+              {totals.map(([label, value]) => (
+                <div className='row' key={String(label)}>
+                  <div>{String(label)}</div>
+                  <div className='money'>{money(value)}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className='note'>
+            {text.notes} {display(data.notes)}
+          </div>
+          <div className='signatures'>
+            <div className='sign'>
+              {text.sellerSign}
+              <img className='stamp' src='/assets/invoice-stamp.png' alt='' />
+            </div>
+            <div className='sign'>{text.buyerSign}</div>
+          </div>
+          <footer className='footer'>
+            <span>Jazebeh</span>
+            <span>jazebeh.ir</span>
+            <span>{text.currency}</span>
+          </footer>
+        </main>
+      </div>
+    </SatrapDialog>
+  );
+};
+export default ProformaPreview;

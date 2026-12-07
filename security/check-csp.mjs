@@ -8,7 +8,7 @@ const proformaSource = readFileSync(
   resolve(root, 'src/pages/wallet/utils/proforma.ts'),
   'utf8'
 );
-const styleMatch = proformaSource.match(/<style>([\s\S]*?)<\/style>/);
+const styleMatch = proformaSource.match(/  <style>([\s\S]*?)<\/style>/);
 
 if (!styleMatch) {
   throw new Error('Could not find the proforma style block.');
