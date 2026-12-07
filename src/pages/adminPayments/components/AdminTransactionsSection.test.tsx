@@ -272,6 +272,69 @@ describe('transaction mobile records', () => {
     ).toBe('Unavailable');
   });
 
+  it('keeps line totals manual when quantity, price, or discount changes', () => {
+    render(<AdminTransactionsSection />);
+    fireEvent.click(
+      within(screen.getAllByRole('article')[0]).getByRole('button', {
+        name: 'Create HTML invoice',
+      })
+    );
+
+    const lineTotal = screen.getByRole('textbox', { name: 'Final amount 1' });
+    fireEvent.change(lineTotal, { target: { value: '125' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Quantity 1' }), {
+      target: { value: '2.5' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Unit price 1' }), {
+      target: { value: '900' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Discount 1' }), {
+      target: { value: '25' },
+    });
+
+    expect((lineTotal as HTMLInputElement).value).toBe('125');
+    expect(
+      (
+        screen.getByRole('textbox', {
+          name: 'Services subtotal',
+        }) as HTMLInputElement
+      ).value
+    ).toBe('125');
+    expect(
+      screen
+        .getByRole('textbox', { name: 'Quantity 1' })
+        .getAttribute('aria-invalid')
+    ).toBe('false');
+  });
+
+  it('rejects unsupported monetary magnitudes and malformed quantities', () => {
+    render(<AdminTransactionsSection />);
+    fireEvent.click(
+      within(screen.getAllByRole('article')[0]).getByRole('button', {
+        name: 'Create HTML invoice',
+      })
+    );
+
+    const lineTotal = screen.getByRole('textbox', { name: 'Final amount 1' });
+    fireEvent.change(lineTotal, {
+      target: { value: '9007199254740992' },
+    });
+    expect(lineTotal.getAttribute('aria-invalid')).toBe('true');
+    expect(
+      (
+        screen.getByRole('textbox', {
+          name: 'Services subtotal',
+        }) as HTMLInputElement
+      ).value
+    ).toBe('Unavailable');
+
+    const quantity = screen.getByRole('textbox', { name: 'Quantity 1' });
+    fireEvent.change(quantity, { target: { value: '1.' } });
+    expect(quantity.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(quantity, { target: { value: '۱٫۵' } });
+    expect(quantity.getAttribute('aria-invalid')).toBe('false');
+  });
+
   it('shows saved-file lifecycle controls and blocks HTML creation', () => {
     render(<AdminTransactionsSection />);
     const savedFile = screen.getAllByRole('article')[1];

@@ -185,7 +185,8 @@ export interface AdminPaymentsCopy {
       iban: string;
       accountNumber: string;
       accountName: string;
-      notes: string;
+      invalidAmount: string;
+      invalidQuantity: string;
       sellerSignature: string;
       buyerSignature: string;
       previewUnavailable: string;
@@ -428,7 +429,8 @@ const en: AdminPaymentsCopy = {
       iban: 'IBAN',
       accountNumber: 'Account number',
       accountName: 'Account name',
-      notes: 'Notes',
+      invalidAmount: 'Enter a whole-toman amount within the supported range.',
+      invalidQuantity: 'Enter a valid decimal quantity.',
       sellerSignature: 'Seller signature and stamp',
       buyerSignature: 'Buyer signature and stamp',
       previewUnavailable:
@@ -673,7 +675,8 @@ const fa: AdminPaymentsCopy = {
       iban: 'شماره شبا',
       accountNumber: 'شماره حساب',
       accountName: 'به نام',
-      notes: 'توضیحات',
+      invalidAmount: 'مبلغ صحیح به تومان و در محدوده پشتیبانی‌شده وارد کنید.',
+      invalidQuantity: 'تعداد اعشاری معتبر وارد کنید.',
       sellerSignature: 'مهر و امضای فروشنده',
       buyerSignature: 'مهر و امضای خریدار',
       previewUnavailable:

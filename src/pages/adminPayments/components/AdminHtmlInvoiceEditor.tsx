@@ -7,7 +7,6 @@ import { AdminPaymentsCopy } from '../translations';
 import './AdminHtmlInvoiceEditor.css';
 
 export interface AdminHtmlInvoiceDraft {
-  language: 'en' | 'fa';
   date: string;
   sellerName: string;
   sellerNationalId: string;
@@ -32,7 +31,6 @@ export interface AdminHtmlInvoiceDraft {
   iban: string;
   accountNumber: string;
   accountName: string;
-  notes: string;
 }
 
 export interface AdminHtmlInvoiceItemDraft {
@@ -70,7 +68,6 @@ const makeDraft = (
   transaction: AdminTransactionItem,
   language: 'en' | 'fa'
 ): AdminHtmlInvoiceDraft => ({
-  language,
   date: todayJalaliTehran(),
   sellerName:
     language === 'fa'
@@ -115,24 +112,38 @@ const makeDraft = (
   iban: '',
   accountNumber: '',
   accountName: '',
-  notes: '',
 });
 
-const parseAmount = (raw: string): bigint | undefined => {
-  const normalized = raw
+const MAX_SAFE_INTEGER = BigInt(Number.MAX_SAFE_INTEGER);
+
+const normalizeDigits = (raw: string) =>
+  raw
     .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
-    .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+    .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+
+const parseAmount = (raw: string): bigint | undefined => {
+  const normalized = normalizeDigits(raw)
     .replace(/[٬,\s]/g, '')
     .replace('٫', '.');
   if (!normalized || !/^-?\d+$/.test(normalized)) {
     return undefined;
   }
   try {
-    return BigInt(normalized);
+    const amount = BigInt(normalized);
+    return amount > MAX_SAFE_INTEGER || amount < -MAX_SAFE_INTEGER
+      ? undefined
+      : amount;
   } catch {
     return undefined;
   }
 };
+
+const hasInvalidAmount = (raw: string) =>
+  raw.trim() !== '' && parseAmount(raw) === undefined;
+
+const hasInvalidQuantity = (raw: string) =>
+  raw.trim() !== '' &&
+  !/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalizeDigits(raw).replace('٫', '.'));
 
 const amountText = (value: bigint | undefined, language: 'en' | 'fa') =>
   value === undefined
@@ -148,30 +159,52 @@ const calculatedAmounts = (
     const lineTotal = parseAmount(item.lineTotal);
     const discount =
       item.discount.trim() === '' ? 0n : parseAmount(item.discount);
-    return lineTotal === undefined || discount === undefined
+    if (lineTotal === undefined || discount === undefined) return undefined;
+    const total = lineTotal + discount;
+    return total > MAX_SAFE_INTEGER || total < -MAX_SAFE_INTEGER
       ? undefined
-      : lineTotal + discount;
+      : total;
   });
   const calculatedSubtotal =
     lineTotals.length && lineTotals.every(total => total !== undefined)
       ? lineTotals.reduce<bigint>((total, itemTotal) => total + itemTotal!, 0n)
       : undefined;
+  const summedSubtotal =
+    calculatedSubtotal !== undefined &&
+    (calculatedSubtotal > MAX_SAFE_INTEGER ||
+      calculatedSubtotal < -MAX_SAFE_INTEGER)
+      ? undefined
+      : calculatedSubtotal;
   const subtotal = draft.subtotalManual
     ? parseAmount(draft.subtotal)
-    : calculatedSubtotal;
+    : summedSubtotal;
   const roundedDefaultTax =
     subtotal === undefined
       ? undefined
       : ((subtotal < 0n ? -1n : 1n) *
           ((subtotal < 0n ? -subtotal : subtotal) + 5n)) /
         10n;
-  const tax = draft.taxManual ? parseAmount(draft.tax) : roundedDefaultTax;
+  const safeDefaultTax =
+    roundedDefaultTax !== undefined &&
+    (roundedDefaultTax > MAX_SAFE_INTEGER ||
+      roundedDefaultTax < -MAX_SAFE_INTEGER)
+      ? undefined
+      : roundedDefaultTax;
+  const tax = draft.taxManual ? parseAmount(draft.tax) : safeDefaultTax;
   const charges = parseAmount(draft.charges);
-  const payable = draft.payableManual
-    ? parseAmount(draft.payable)
-    : subtotal !== undefined && tax !== undefined && charges !== undefined
+  const calculatedPayable =
+    subtotal !== undefined && tax !== undefined && charges !== undefined
       ? subtotal + tax + charges
       : undefined;
+  const safePayable =
+    calculatedPayable !== undefined &&
+    (calculatedPayable > MAX_SAFE_INTEGER ||
+      calculatedPayable < -MAX_SAFE_INTEGER)
+      ? undefined
+      : calculatedPayable;
+  const payable = draft.payableManual
+    ? parseAmount(draft.payable)
+    : safePayable;
   return {
     grossTotals: grossTotals.map(total => amountText(total, language)),
     subtotal: amountText(subtotal, language),
@@ -220,6 +253,7 @@ const MoneyField = ({
   calculated,
   overrideLabel,
   restoreLabel,
+  invalidLabel,
   onChange,
   onToggleManual,
 }: {
@@ -229,6 +263,7 @@ const MoneyField = ({
   calculated: string;
   overrideLabel: string;
   restoreLabel: string;
+  invalidLabel: string;
   onChange: (value: string) => void;
   onToggleManual: () => void;
 }) => (
@@ -238,6 +273,8 @@ const MoneyField = ({
       className='admin-html-invoice__input'
       inputMode='decimal'
       aria-label={label}
+      aria-invalid={manual && hasInvalidAmount(value)}
+      title={manual && hasInvalidAmount(value) ? invalidLabel : undefined}
       value={manual ? value : calculated}
       readOnly={!manual}
       onChange={event => onChange(event.target.value)}
@@ -274,7 +311,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
     key: K,
     next: AdminHtmlInvoiceDraft[K]
   ) => {
-    const nextDraft = { ...value, [key]: next, language };
+    const nextDraft = { ...value, [key]: next };
     setValue(nextDraft);
     onDraftChange(nextDraft);
   };
@@ -491,6 +528,12 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                       <input
                         className='admin-html-invoice__input'
                         inputMode='decimal'
+                        aria-invalid={hasInvalidQuantity(item.quantity)}
+                        title={
+                          hasInvalidQuantity(item.quantity)
+                            ? copy.transactions.htmlInvoice.invalidQuantity
+                            : undefined
+                        }
                         value={item.quantity}
                         onChange={event =>
                           updateItem(index, 'quantity', event.target.value)
@@ -502,6 +545,12 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                       <input
                         className='admin-html-invoice__input'
                         inputMode='numeric'
+                        aria-invalid={hasInvalidAmount(item.unitPrice)}
+                        title={
+                          hasInvalidAmount(item.unitPrice)
+                            ? copy.transactions.htmlInvoice.invalidAmount
+                            : undefined
+                        }
                         value={item.unitPrice}
                         onChange={event =>
                           updateItem(index, 'unitPrice', event.target.value)
@@ -518,6 +567,12 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                       <input
                         className='admin-html-invoice__input'
                         inputMode='numeric'
+                        aria-invalid={hasInvalidAmount(item.discount)}
+                        title={
+                          hasInvalidAmount(item.discount)
+                            ? copy.transactions.htmlInvoice.invalidAmount
+                            : undefined
+                        }
                         value={item.discount}
                         onChange={event =>
                           updateItem(index, 'discount', event.target.value)
@@ -529,6 +584,12 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                       <input
                         className='admin-html-invoice__input'
                         inputMode='numeric'
+                        aria-invalid={hasInvalidAmount(item.lineTotal)}
+                        title={
+                          hasInvalidAmount(item.lineTotal)
+                            ? copy.transactions.htmlInvoice.invalidAmount
+                            : undefined
+                        }
                         value={item.lineTotal}
                         onChange={event =>
                           updateItem(index, 'lineTotal', event.target.value)
@@ -600,6 +661,12 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                     className='admin-html-invoice__input'
                     inputMode='numeric'
                     aria-label={copy.transactions.htmlInvoice.charges}
+                    aria-invalid={hasInvalidAmount(value.charges)}
+                    title={
+                      hasInvalidAmount(value.charges)
+                        ? copy.transactions.htmlInvoice.invalidAmount
+                        : undefined
+                    }
                     value={value.charges}
                     onChange={event => update('charges', event.target.value)}
                   />
@@ -615,6 +682,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                     calculated={amounts.subtotal || unavailable}
                     overrideLabel={copy.transactions.htmlInvoice.manualOverride}
                     restoreLabel={copy.transactions.htmlInvoice.useCalculated}
+                    invalidLabel={copy.transactions.htmlInvoice.invalidAmount}
                     onChange={next => update('subtotal', next)}
                     onToggleManual={() =>
                       update('subtotalManual', !value.subtotalManual)
@@ -632,6 +700,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                     calculated={amounts.tax || unavailable}
                     overrideLabel={copy.transactions.htmlInvoice.manualOverride}
                     restoreLabel={copy.transactions.htmlInvoice.useCalculated}
+                    invalidLabel={copy.transactions.htmlInvoice.invalidAmount}
                     onChange={next => update('tax', next)}
                     onToggleManual={() => update('taxManual', !value.taxManual)}
                   />
@@ -647,6 +716,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                     calculated={amounts.payable || unavailable}
                     overrideLabel={copy.transactions.htmlInvoice.manualOverride}
                     restoreLabel={copy.transactions.htmlInvoice.useCalculated}
+                    invalidLabel={copy.transactions.htmlInvoice.invalidAmount}
                     onChange={next => update('payable', next)}
                     onToggleManual={() =>
                       update('payableManual', !value.payableManual)
@@ -660,16 +730,6 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
             {copy.transactions.htmlInvoice.currency}
           </p>
 
-          <label className='admin-html-invoice__notes'>
-            <span className='admin-html-invoice__label'>
-              {copy.transactions.htmlInvoice.notes}
-            </span>
-            <textarea
-              className='admin-html-invoice__input min-h-20'
-              value={value.notes}
-              onChange={event => update('notes', event.target.value)}
-            />
-          </label>
           <div className='admin-html-invoice__signatures'>
             <div className='admin-html-invoice__signature'>
               {copy.transactions.htmlInvoice.sellerSignature}
