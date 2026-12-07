@@ -1,5 +1,5 @@
-# Pro forma CSP style hash
+# Pro forma CSP check
 
-The CSP check expected indentation that the pro forma template does not contain, so it failed before checking policy hashes. Updated the checker to locate the existing `<style>` block and refreshed the matching SHA-256 hash in both Nginx CSP policies. The policy remains restrictive and unchanged apart from the corrected hash.
+The CSP checker now finds the pro forma `<style>` block without requiring leading indentation. The Nginx configuration changes from the original commit have been reverted at the user's request.
 
-Verification: `npm run security:check` passes and reports the expected style hash.
+The security check reports a mismatch against the original configured hash. Additionally, the checker hashes template source containing `${asset}`, which differs from the rendered stylesheet; a passing source hash alone would not verify browser behavior. The pro forma CSP issue requires further investigation without changing configuration files.
