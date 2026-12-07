@@ -25,9 +25,9 @@ const draft: AdminHtmlInvoiceDraft = {
       serviceCode: 'S-1',
       serviceUnit: 'hour',
       quantity: '۱٫۵',
-      unitPrice: '1,000',
+      unitPrice: '10,000',
       discount: '0',
-      lineTotal: '1,500',
+      lineTotal: '15,000',
     },
   ],
   charges: '۰',
@@ -47,9 +47,9 @@ describe('admin transaction invoice payload', () => {
   it('maps editable fields, local digits, nulls, zero, and ordered items', () => {
     expect(
       buildAdminTransactionInvoiceRequest('transaction-uuid', draft, {
-        subtotal: '۱٬۵۰۰',
-        tax: '۱۵۰',
-        payable: '۱٬۶۵۰',
+        subtotal: '۱۵٬۰۰۰',
+        tax: '۱٬۵۰۰',
+        payable: '۱۶٬۵۰۰',
       })
     ).toEqual({
       transaction_uuid: 'transaction-uuid',
@@ -127,6 +127,7 @@ describe('admin transaction invoice payload', () => {
       })
     ).toBe(false);
     expect(parseInvoiceAmount('1,00,0')).toBeUndefined();
+    expect(isInvoiceDraftValid({ ...draft, charges: '11' })).toBe(false);
     expect(parseInvoiceAmount('9007199254740992')).toBeUndefined();
   });
 });

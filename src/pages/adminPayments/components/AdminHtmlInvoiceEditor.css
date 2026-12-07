@@ -332,3 +332,17 @@
     flex: 1;
   }
 }
+.admin-html-invoice__money-value {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.admin-html-invoice__money-value .admin-html-invoice__input {
+  min-width: 0;
+}
+
+.admin-html-invoice__money-value span {
+  flex-shrink: 0;
+  font-size: 0.7rem;
+}

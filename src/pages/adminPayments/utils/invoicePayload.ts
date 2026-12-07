@@ -39,7 +39,8 @@ export const isInvoiceQuantityValid = (raw: string) =>
   );
 
 const invalidOrMissing = (raw: string) =>
-  raw.trim() !== '' && parseInvoiceAmount(raw) === undefined;
+  raw.trim() !== '' &&
+  (parseInvoiceAmount(raw) === undefined || parseInvoiceAmount(raw)! % 10 !== 0);
 
 export const isInvoiceDraftValid = (draft: AdminHtmlInvoiceDraft) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(normalizeInvoiceDigits(draft.date))) {
@@ -93,7 +94,7 @@ export const isInvoiceDraftValid = (draft: AdminHtmlInvoiceDraft) => {
     : subtotal === undefined
       ? undefined
       : ((subtotal < 0n ? -1n : 1n) *
-          ((subtotal < 0n ? -subtotal : subtotal) + 5n)) /
+          (((subtotal < 0n ? -subtotal : subtotal) + 50n) / 100n)) *
         10n;
   const charges = amountBigInt(draft.charges);
   const payable = draft.payableManual
@@ -110,7 +111,7 @@ export const isInvoiceDraftValid = (draft: AdminHtmlInvoiceDraft) => {
 
 const nullableAmount = (raw: string) => {
   const value = parseInvoiceAmount(raw);
-  return value === undefined ? null : value;
+  return value == null ? null : value / 10;
 };
 
 const nullableQuantity = (raw: string) =>

@@ -53,7 +53,7 @@ const ProformaPreview: React.FC<{
         notes: 'توضیحات',
         sellerSign: 'مهر و امضای فروشنده',
         buyerSign: 'مهر و امضای خریدار',
-        currency: 'مبالغ به تومان',
+        currency: 'مبالغ به ریال',
         print: 'چاپ / ذخیره PDF',
       }
     : {
@@ -90,14 +90,14 @@ const ProformaPreview: React.FC<{
         notes: 'Notes',
         sellerSign: 'Seller signature and stamp',
         buyerSign: 'Buyer signature and stamp',
-        currency: 'Amounts in toman',
+        currency: 'Amounts in rial',
         print: 'Print / save PDF',
       };
 
   const display = (value: unknown) => String(available(value) ?? '—');
   const money = (value: unknown) =>
     typeof value === 'number' && Number.isFinite(value)
-      ? value.toLocaleString(fa ? 'fa-IR' : 'en-US')
+      ? `${(value * 10).toLocaleString(fa ? 'fa-IR' : 'en-US')} ${fa ? 'ریال' : 'rial'}`
       : '—';
   const serviceDiscount = data.service?.discount_amount;
   const serviceFinal = data.service?.line_total ?? data.amount;
@@ -141,7 +141,10 @@ const ProformaPreview: React.FC<{
       text.iban,
       available(seller.iban, seller.sheba, PROFORMA_SELLER_DEFAULTS.iban),
     ],
-    [text.account, available(seller.account_number, PROFORMA_SELLER_DEFAULTS.account)],
+    [
+      text.account,
+      available(seller.account_number, PROFORMA_SELLER_DEFAULTS.account),
+    ],
     [text.accountName, legalSellerName],
   ];
   const totals = [
@@ -195,7 +198,10 @@ const ProformaPreview: React.FC<{
               {cell(text.name, legalSellerName)}
               {cell(
                 text.national,
-                available(seller.national_id, PROFORMA_SELLER_DEFAULTS.nationalId)
+                available(
+                  seller.national_id,
+                  PROFORMA_SELLER_DEFAULTS.nationalId
+                )
               )}
               {cell(
                 text.registration,
@@ -206,7 +212,10 @@ const ProformaPreview: React.FC<{
               )}
               {cell(
                 text.postal,
-                available(seller.postal_code, PROFORMA_SELLER_DEFAULTS.postalCode)
+                available(
+                  seller.postal_code,
+                  PROFORMA_SELLER_DEFAULTS.postalCode
+                )
               )}
               {cell(text.website, PROFORMA_SELLER_DEFAULTS.website)}
               {cell(
@@ -266,9 +275,7 @@ const ProformaPreview: React.FC<{
                   <td>{display(data.service?.description)}</td>
                   <td>{display(data.service?.unit)}</td>
                   <td>{display(data.service?.quantity)}</td>
-                  <td className='money'>
-                    {money(data.service?.unit_price)}
-                  </td>
+                  <td className='money'>{money(data.service?.unit_price)}</td>
                   <td className='money'>{money(serviceTotal)}</td>
                   <td className='money'>{money(serviceDiscount)}</td>
                   <td className='money'>{money(serviceFinal)}</td>

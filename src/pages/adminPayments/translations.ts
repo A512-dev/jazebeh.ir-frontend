@@ -465,7 +465,7 @@ const en: AdminPaymentsCopy = {
       iban: 'IBAN',
       accountNumber: 'Account number',
       accountName: 'Account name',
-      invalidAmount: 'Enter a whole-toman amount within the supported range.',
+      invalidAmount: 'Enter a rial amount divisible by 10 within the supported range.',
       invalidQuantity: 'Enter a valid decimal quantity.',
       lookupLoading: 'Checking saved invoice…',
       lookupFailed:
@@ -485,7 +485,7 @@ const en: AdminPaymentsCopy = {
       buyerSignature: 'Buyer signature and stamp',
       previewUnavailable:
         'Amounts are calculated from the entered values. The invoice number is assigned when saved.',
-      currency: 'Amounts in toman',
+      currency: 'Amounts in rial',
       addItem: 'Add line item',
       removeItem: 'Remove',
       unavailable: 'Unavailable',
@@ -739,7 +739,7 @@ const fa: AdminPaymentsCopy = {
       iban: 'شماره شبا',
       accountNumber: 'شماره حساب',
       accountName: 'به نام',
-      invalidAmount: 'مبلغ صحیح به تومان و در محدوده پشتیبانی‌شده وارد کنید.',
+      invalidAmount: 'مبلغ ریالی مضرب ۱۰ و در محدوده پشتیبانی‌شده وارد کنید.',
       invalidQuantity: 'تعداد اعشاری معتبر وارد کنید.',
       lookupLoading: 'در حال بررسی فاکتور ذخیره‌شده…',
       lookupFailed: 'بررسی فاکتور ذخیره‌شده انجام نشد. دوباره تلاش کنید.',
@@ -757,7 +757,7 @@ const fa: AdminPaymentsCopy = {
       buyerSignature: 'مهر و امضای خریدار',
       previewUnavailable:
         'مبالغ بر اساس داده‌های واردشده محاسبه می‌شوند. شماره فاکتور هنگام ذخیره اختصاص می‌یابد.',
-      currency: 'مبالغ به تومان',
+      currency: 'مبالغ به ریال',
       addItem: 'افزودن ردیف',
       removeItem: 'حذف',
       unavailable: 'در دسترس نیست',
