@@ -252,6 +252,13 @@ export type TransactionInvoice = AdminTransactionInvoice;
 
 export type AdminDeleteTransactionInvoiceResponse = null;
 
+export interface AdminDetachTransactionInvoiceResponse {
+  transaction_uuid: string;
+  detached: boolean;
+  invoice_type: 'none';
+  customer_invoice_uuid: null;
+}
+
 export interface NotifyInvoiceIssueRequest {
   transaction_uuid: string;
 }

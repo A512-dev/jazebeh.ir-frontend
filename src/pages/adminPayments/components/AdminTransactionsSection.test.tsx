@@ -425,6 +425,69 @@ describe('transaction mobile records', () => {
     expect(quantity.getAttribute('aria-invalid')).toBe('false');
   });
 
+  it('shows saved-file lifecycle controls and blocks HTML creation', async () => {
+    render(<AdminTransactionsSection />);
+    const savedFile = screen.getAllByRole('article')[1];
+
+    await waitFor(() => {
+      expect(
+        within(savedFile)
+          .getByRole('button', {
+            name: 'Another invoice is already saved',
+          })
+          .hasAttribute('disabled')
+      ).toBe(true);
+    });
+    expect(
+      (
+        within(savedFile).getByRole('button', {
+          name: 'Another invoice is already saved',
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(true);
+    fireEvent.click(
+      within(savedFile).getByRole('button', { name: 'Delete invoice' })
+    );
+
+    expect(screen.getByText('Delete saved invoice?')).toBeTruthy();
+    expect(
+      (
+        screen.getAllByRole('button', {
+          name: 'Delete invoice',
+        })[1] as HTMLButtonElement
+      ).disabled
+    ).toBe(false);
+  });
+
+  it('detaches an uploaded invoice by transaction UUID and accepts already-empty success', async () => {
+    const detach = testJest.fn((uuid: string) =>
+      Promise.resolve({
+        success: true,
+        message: 'Transaction has no attached invoice',
+        data: {
+          transaction_uuid: uuid,
+          detached: false,
+          invoice_type: 'none',
+          customer_invoice_uuid: null,
+        },
+      })
+    );
+    (adminPaymentsApi as any).deleteTransactionFileInvoice = detach;
+
+    render(<AdminTransactionsSection />);
+    const fileRow = screen.getAllByRole('article')[1];
+    fireEvent.click(
+      within(fileRow).getByRole('button', { name: 'Delete invoice' })
+    );
+    const deleteButtons = screen.getAllByRole('button', {
+      name: 'Delete invoice',
+    });
+    fireEvent.click(deleteButtons[deleteButtons.length - 1]);
+
+    await waitFor(() => expect(detach).toHaveBeenCalledWith('two'));
+    expect(detach).toHaveBeenCalledTimes(1);
+  });
+
   it('creates from the typed payload and opens the returned invoice read-only', async () => {
     const savedInvoice = {
       id: 41,

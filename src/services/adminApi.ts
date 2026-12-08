@@ -3,6 +3,7 @@ import { getApiUrl } from '../config/environment';
 import {
   AdminCreateTransactionInvoiceRequest,
   AdminDeleteTransactionInvoiceResponse,
+  AdminDetachTransactionInvoiceResponse,
   AdminTransactionInvoice,
 } from '../types/payments';
 import {
@@ -836,6 +837,18 @@ class AdminApiService {
   ): Promise<ApiResponse<AdminDeleteTransactionInvoiceResponse>> {
     return this.requestJson<AdminDeleteTransactionInvoiceResponse>(
       `/admin/payments/transaction-invoices/${encodeURIComponent(transactionUuid)}`,
+      {
+        method: 'DELETE',
+        headers: this.getAdminAuthHeaders('none'),
+      }
+    );
+  }
+
+  async deleteTransactionFileInvoice(
+    transactionUuid: string
+  ): Promise<ApiResponse<AdminDetachTransactionInvoiceResponse>> {
+    return this.requestJson<AdminDetachTransactionInvoiceResponse>(
+      `/admin/payments/transactions/${encodeURIComponent(transactionUuid)}/invoice`,
       {
         method: 'DELETE',
         headers: this.getAdminAuthHeaders('none'),

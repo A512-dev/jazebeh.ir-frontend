@@ -5,7 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Download, FileText, FileUp, UserCircle } from 'lucide-react';
+import { Download, FileText, FileUp, Trash2, UserCircle } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import MobileExpandableFields from '../../../components/admin/MobileExpandableFields';
 import SatrapDialog from '../../../components/admin/SatrapDialog';
@@ -101,6 +101,13 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
   >(() => new Map());
   const [attaching, setAttaching] = useState(false);
   const attachingRef = useRef(false);
+  const [fileLoadingUuid, setFileLoadingUuid] = useState<string | null>(null);
+  const fileLoadingRef = useRef(false);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    transaction: AdminTransactionItem;
+    format: 'file' | 'html';
+  } | null>(null);
   const [invoiceLookups, setInvoiceLookups] = useState<
     Map<string, InvoiceLookup>
   >(() => new Map());
@@ -351,10 +358,67 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
     }
   };
 
-  const openFileInvoiceAction = (item: AdminTransactionItem) => {
-    if (!item.customer_invoice_uuid && !item.transaction_invoice_id) {
+  const handleViewFileInvoice = async (item: AdminTransactionItem) => {
+    if (!item.customer_invoice_uuid || fileLoadingRef.current) return;
+    fileLoadingRef.current = true;
+    setFileLoadingUuid(item.uuid);
+    try {
+      const response = await adminPaymentsApi.downloadMultimediaByAdmin(
+        item.customer_invoice_uuid
+      );
+      if (!response.success || !response.blob) {
+        showError(
+          response.message || copy.transactions.errors.fileViewFailed,
+          TOAST_DURATION_MS
+        );
+        return;
+      }
+      const url = URL.createObjectURL(response.blob);
+      if (response.blob.type.startsWith('image/')) {
+        setImagePreviewUrl(url);
+        return;
+      }
+      if (response.blob.type === 'application/pdf') {
+        const opened = window.open(url, '_blank', 'noopener,noreferrer');
+        if (opened) {
+          opened.focus();
+          window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+          return;
+        }
+      }
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = response.filename || `invoice-${item.uuid}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      showError(copy.transactions.errors.fileViewFailed, TOAST_DURATION_MS);
+    } finally {
+      fileLoadingRef.current = false;
+      setFileLoadingUuid(null);
+    }
+  };
+
+  useEffect(() => {
+    if (!imagePreviewUrl) return;
+    return () => URL.revokeObjectURL(imagePreviewUrl);
+  }, [imagePreviewUrl]);
+
+  const openFileInvoiceAction = async (item: AdminTransactionItem) => {
+    if (item.customer_invoice_uuid) {
+      await handleViewFileInvoice(item);
+      return;
+    }
+    if (!item.transaction_invoice_id) {
       setSelectedTx(item);
       setSelectedFile(null);
+    } else {
+      showError(
+        copy.transactions.htmlInvoice.invoiceConflict,
+        TOAST_DURATION_MS
+      );
     }
   };
 
@@ -439,6 +503,56 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
     } finally {
       htmlMutationRef.current = null;
       setHtmlMutationUuid(null);
+    }
+  };
+
+  const handleDeleteHtmlInvoice = async () => {
+    if (!deleteTarget || htmlMutationRef.current) {
+      return;
+    }
+    const { transaction } = deleteTarget;
+    if (deleteTarget.format === 'file') {
+      htmlMutationRef.current = transaction.uuid;
+      setHtmlMutationUuid(transaction.uuid);
+      try {
+        const response = await adminPaymentsApi.deleteTransactionFileInvoice(
+          transaction.uuid
+        );
+        await loadTransactions();
+        if (response.success) {
+          setDeleteTarget(null);
+          showSuccess(
+            response.data?.detached
+              ? copy.transactions.invoice.deleted
+              : copy.transactions.invoice.alreadyDetached,
+            TOAST_DURATION_MS
+          );
+        } else {
+          const code = response.error?.code;
+          const message =
+            code === 'TRANSACTION_UUID_INVALID'
+              ? copy.transactions.invoice.invalidTransaction
+              : code === 'TRANSACTION_NOT_FOUND'
+                ? copy.transactions.invoice.transactionNotFound
+                : code === 'TRANSACTION_INVOICE_CONFLICT'
+                  ? copy.transactions.invoice.structuredInvoiceExists
+                  : code === 'INVOICE_ASSOCIATION_INVALID' ||
+                      code === 'INVOICE_UUID_INVALID'
+                    ? copy.transactions.invoice.invalidAssociation
+                    : response.message ||
+                      copy.transactions.invoice.deleteFailed;
+          showError(message, TOAST_DURATION_MS);
+          setDeleteTarget(null);
+        }
+      } catch {
+        await loadTransactions();
+        showError(copy.transactions.invoice.deleteFailed, TOAST_DURATION_MS);
+        setDeleteTarget(null);
+      } finally {
+        htmlMutationRef.current = null;
+        setHtmlMutationUuid(null);
+      }
+      return;
     }
   };
 
@@ -598,7 +712,10 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                   size='sm'
                   variant='outline'
                   className='min-h-11'
-                  disabled={alreadyAttached || !lifecycle.canCreateFile}
+                  disabled={
+                    (!alreadyAttached && !lifecycle.canCreateFile) ||
+                    fileLoadingUuid === item.uuid
+                  }
                   onClick={() => openFileInvoiceAction(item)}
                   aria-label={
                     alreadyAttached
@@ -635,6 +752,22 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                 >
                   <FileText className='h-4 w-4' />
                 </Button>
+                {alreadyAttached && !invoiceConflict && !invalidFile && (
+                  <Button
+                    size='sm'
+                    variant='outline'
+                    className='min-h-11'
+                    onClick={() =>
+                      setDeleteTarget({
+                        transaction: item,
+                        format: 'file',
+                      })
+                    }
+                    aria-label={copy.transactions.invoice.delete}
+                  >
+                    <Trash2 className='h-4 w-4' />
+                  </Button>
+                )}
               </div>
             </article>
           );
@@ -717,7 +850,10 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                       <Button
                         size='sm'
                         variant='outline'
-                        disabled={alreadyAttached || !lifecycle.canCreateFile}
+                        disabled={
+                          (!alreadyAttached && !lifecycle.canCreateFile) ||
+                          fileLoadingUuid === item.uuid
+                        }
                         onClick={() => openFileInvoiceAction(item)}
                         title={
                           alreadyAttached
@@ -731,6 +867,22 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                           <FileUp className='h-4 w-4' />
                         )}
                       </Button>
+                      {alreadyAttached && !invoiceConflict && !invalidFile && (
+                        <Button
+                          size='sm'
+                          variant='outline'
+                          onClick={() =>
+                            setDeleteTarget({
+                              transaction: item,
+                              format: 'file',
+                            })
+                          }
+                          title={copy.transactions.invoice.delete}
+                          aria-label={copy.transactions.invoice.delete}
+                        >
+                          <Trash2 className='h-4 w-4' />
+                        </Button>
+                      )}
                     </div>
                   </td>
                   <td className='px-3 py-2'>
@@ -847,6 +999,53 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
           </div>
         </div>
       </ConfirmationModal>
+
+      <ConfirmationModal
+        isOpen={!!deleteTarget}
+        onConfirm={handleDeleteHtmlInvoice}
+        onCancel={() => {
+          if (htmlMutationUuid) return;
+          setDeleteTarget(null);
+        }}
+        title={
+          deleteTarget?.format === 'html'
+            ? copy.transactions.htmlInvoice.deleteHtmlTitle
+            : copy.transactions.invoice.deleteTitle
+        }
+        message={
+          deleteTarget?.format === 'html'
+            ? copy.transactions.htmlInvoice.deleteHtmlMessage
+            : copy.transactions.invoice.deleteFileMessage
+        }
+        confirmText={
+          deleteTarget?.format === 'html' || deleteTarget?.format === 'file'
+            ? htmlMutationUuid
+              ? copy.transactions.htmlInvoice.deleting
+              : copy.transactions.invoice.delete
+            : copy.transactions.invoice.deleteUnavailable
+        }
+        cancelText={copy.transactions.invoice.cancel}
+        confirmDisabled={!deleteTarget || Boolean(htmlMutationUuid)}
+        loading={Boolean(htmlMutationUuid)}
+      />
+
+      {imagePreviewUrl && (
+        <SatrapDialog
+          open
+          title={copy.transactions.invoice.view}
+          closeLabel={copy.transactions.invoice.cancel}
+          desktopMaxWidthClassName='sm:max-w-5xl'
+          desktopHeaderTone='plain'
+          desktopCloseButtonMode='label'
+          onClose={() => setImagePreviewUrl(null)}
+        >
+          <img
+            src={imagePreviewUrl}
+            alt={copy.transactions.invoice.view}
+            className='mx-auto max-h-[75vh] max-w-full object-contain'
+          />
+        </SatrapDialog>
+      )}
 
       {selectedCustomerTx && (
         <SatrapDialog
