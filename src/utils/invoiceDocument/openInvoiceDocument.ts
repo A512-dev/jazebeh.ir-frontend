@@ -1,6 +1,19 @@
 import './invoiceDocument.css';
 import './adminDocument.css';
 
+const formatStandaloneAmount = (text: string): string | null => {
+  const normalized = text
+    .replace(/[\u200e\u200f\u061c]/g, '')
+    .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[٬,\s]/g, '')
+    .replace(/٫/g, '.')
+    .replace(/(?:ریال|rial)$/i, '');
+  const match = normalized.match(/^([+-]?)(\d+)(\.\d+)?$/);
+  if (!match) return null;
+  return `${match[1]}${match[2].replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${match[3] || ''}`;
+};
+
 /** Open a standalone, read-only copy without serializing invoice data into HTML. */
 export function openInvoiceDocument(
   source: HTMLElement,
@@ -50,6 +63,23 @@ export function openInvoiceDocument(
     value.className = input.className;
     value.textContent = original.value;
     input.replaceWith(value);
+  });
+  copy.querySelectorAll('.admin-html-invoice__money-value').forEach(row => {
+    const value = row.firstElementChild;
+    if (!value) return;
+    const formatted = formatStandaloneAmount(value.textContent || '');
+    if (formatted === null) return;
+    value.textContent = formatted;
+    let unit = row.children[1];
+    if (!unit) {
+      unit = doc.createElement('span');
+      row.append(unit);
+    }
+    unit.textContent = 'ریال';
+  });
+  copy.querySelectorAll('.wallet-proforma .money').forEach(element => {
+    const formatted = formatStandaloneAmount(element.textContent || '');
+    if (formatted !== null) element.textContent = `${formatted} ریال`;
   });
   copy
     .querySelectorAll(
