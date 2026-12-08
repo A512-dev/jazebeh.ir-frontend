@@ -63,7 +63,6 @@ import {
 } from '../config/environment';
 import {
   GetTransactionHistoryParams,
-  TransactionInvoice,
   TransactionHistoryResponse,
 } from '../types/payments';
 import {
@@ -1984,15 +1983,33 @@ class ApiService {
   async getTransactionInvoice(
     transactionUuid: string,
     options: { signal?: AbortSignal } = {}
-  ): Promise<ApiResponse<TransactionInvoice>> {
-    return this.request<TransactionInvoice>(
+  ): Promise<BinaryApiResponse> {
+    const response = await this.requestBinary(
       `/payments/transaction-invoices/${encodeURIComponent(transactionUuid)}`,
       {
         method: 'GET',
         cache: 'no-store',
+        expectedContentType: 'application/pdf',
         signal: options.signal,
       }
     );
+
+    if (!response.success || !response.blob) return response;
+
+    const pdfPrefix = await new Response(response.blob.slice(0, 5)).text();
+    const isPdf = pdfPrefix === '%PDF-';
+    if (!isPdf) return { success: false, message: 'INVALID_RESPONSE' };
+
+    const safeUuid =
+      transactionUuid.replace(/[^a-zA-Z0-9_-]/g, '_') || 'invoice';
+    const filename = response.filename?.trim();
+    return {
+      ...response,
+      filename:
+        filename && !/[\\/\0]/.test(filename)
+          ? filename
+          : `invoice-${safeUuid}.pdf`,
+    };
   }
 
   async notifyInvoiceIssueRequest(
