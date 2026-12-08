@@ -711,35 +711,17 @@ describe('transaction mobile records', () => {
       })
     );
     await waitFor(() => {
-      expect(
-        (
-          screen.getByRole('textbox', {
-            name: 'Goods / service 1',
-          }) as HTMLInputElement
-        ).readOnly
-      ).toBe(true);
+      expect(screen.getByText('Persisted service')).toBeTruthy();
     });
-    await waitFor(() => {
-      expect(
-        (screen.getByRole('textbox', { name: 'Date' }) as HTMLInputElement)
-          .value
-      ).toBe('1404-09-17');
-    });
+    expect(screen.getByText('1404-09-17')).toBeTruthy();
     expect(screen.getByText('654')).toBeTruthy();
+    expect(screen.getByText('1,370')).toBeTruthy();
+    expect(screen.getAllByText('820').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('3,330')).toHaveLength(2);
     expect(
-      (
-        screen.getByRole('textbox', {
-          name: 'Services subtotal',
-        }) as HTMLInputElement
-      ).value
-    ).toBe('137');
-    expect(
-      (
-        screen.getByRole('textbox', {
-          name: 'Amount payable',
-        }) as HTMLInputElement
-      ).value
-    ).toBe('82');
+      screen.queryByRole('textbox', { name: 'Goods / service 1' })
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open invoice' })).toBeTruthy();
   });
 
   it('loads structured invoice details only after opening a listed invoice', async () => {
@@ -821,7 +803,7 @@ describe('transaction mobile records', () => {
         name: 'View saved HTML invoice',
       })
     );
-    await screen.findByRole('textbox', { name: 'Date' });
+    await screen.findByText('1404-09-17');
     fireEvent.click(
       within(screen.getAllByRole('article')[0]).getByRole('button', {
         name: 'Delete saved HTML invoice?',

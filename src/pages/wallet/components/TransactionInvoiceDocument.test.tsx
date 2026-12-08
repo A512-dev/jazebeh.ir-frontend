@@ -79,6 +79,16 @@ it('renders saved values, sorts copied items, and converts tomans to rials exact
   expect(within(rows[1]).getByText('EARLY')).toBeTruthy();
   expect(within(rows[2]).getByText('LATE')).toBeTruthy();
   expect(within(rows[1]).getByRole('cell', { name: 'Total' })).toBeTruthy();
+  expect(
+    within(within(rows[1]).getByRole('cell', { name: 'Total' })).getByText(
+      '120'
+    )
+  ).toBeTruthy();
+  expect(
+    within(within(rows[2]).getByRole('cell', { name: 'Total' })).getByText(
+      '180'
+    )
+  ).toBeTruthy();
   expect(screen.getByText('Amount payable')).toBeTruthy();
 });
 

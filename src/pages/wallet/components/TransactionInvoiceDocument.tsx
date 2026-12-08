@@ -254,7 +254,21 @@ const TransactionInvoiceDocument: React.FC<TransactionInvoiceDocumentProps> = ({
                         copy={copy}
                       />
                     </td>
-                    <td aria-label={copy.total} />
+                    <td aria-label={copy.total}>
+                      <InvoiceMoney
+                        value={
+                          item.line_total == null
+                            ? null
+                            : Number.isSafeInteger(item.line_total) &&
+                                (item.discount_amount == null ||
+                                  Number.isSafeInteger(item.discount_amount))
+                              ? item.line_total + (item.discount_amount ?? 0)
+                              : NaN
+                        }
+                        language={language}
+                        copy={copy}
+                      />
+                    </td>
                     <td>
                       <InvoiceMoney
                         value={item.discount_amount}
