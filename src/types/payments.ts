@@ -248,6 +248,8 @@ export interface AdminTransactionInvoice {
   items: AdminTransactionInvoiceItem[];
 }
 
+export type TransactionInvoice = AdminTransactionInvoice;
+
 export type AdminDeleteTransactionInvoiceResponse = null;
 
 export interface NotifyInvoiceIssueRequest {

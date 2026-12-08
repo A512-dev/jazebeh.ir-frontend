@@ -19,6 +19,8 @@ import { AdminTransactionInvoice } from '../../../types/payments';
 import { adminPaymentsApi } from '../api';
 import { formatAdminPaymentsDateTime } from '../utils';
 import { getAdminInvoiceLifecycleState } from '../utils/invoiceLifecycle';
+import AdminSavedInvoicePreview from './AdminSavedInvoicePreview';
+import { getWalletCopy } from '../../wallet/translations';
 import AdminHtmlInvoiceEditor, {
   AdminHtmlInvoiceDraft,
 } from './AdminHtmlInvoiceEditor';
@@ -926,7 +928,23 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
         </SatrapDialog>
       )}
 
-      {selectedHtmlTx && selectedHtmlTransaction && (
+      {selectedHtmlTx && selectedSavedInvoice && (
+        <AdminSavedInvoicePreview
+          state={{
+            status: 'ready',
+            transactionUuid: selectedHtmlTx.uuid,
+            invoice: selectedSavedInvoice,
+          }}
+          language={language === 'fa' ? 'fa' : 'en'}
+          copy={getWalletCopy(language === 'fa' ? 'fa' : 'en').invoicePreview}
+          onClose={() => {
+            setSelectedHtmlTx(null);
+            setHtmlConflictUuid(null);
+          }}
+          onRetry={() => {}}
+        />
+      )}
+      {selectedHtmlTx && selectedHtmlTransaction && !selectedSavedInvoice && (
         <AdminHtmlInvoiceEditor
           transaction={selectedHtmlTransaction}
           language={language === 'fa' ? 'fa' : 'en'}

@@ -63,6 +63,52 @@ export interface WalletProformaTranslations {
   defaultServiceDescription: string;
 }
 
+export interface WalletInvoicePreviewTranslations {
+  documentTitle: string;
+  invoiceNumber: string;
+  date: string;
+  seller: string;
+  buyer: string;
+  name: string;
+  nationalId: string;
+  registrationNumber: string;
+  postalCode: string;
+  website: string;
+  phone: string;
+  address: string;
+  row: string;
+  code: string;
+  description: string;
+  unit: string;
+  quantity: string;
+  unitPrice: string;
+  discount: string;
+  total: string;
+  final: string;
+  charges: string;
+  subtotal: string;
+  tax: string;
+  payable: string;
+  payment: string;
+  bankName: string;
+  iban: string;
+  accountNumber: string;
+  accountName: string;
+  sellerSignature: string;
+  buyerSignature: string;
+  currency: string;
+  unavailable: string;
+  print: string;
+  openInvoice: string;
+  close: string;
+  loading: string;
+  retry: string;
+  forbidden: string;
+  unavailableInvoice: string;
+  loadFailed: string;
+  blockedPopup: string;
+}
+
 export interface WalletTranslations {
   title: string;
   comingSoon: string;
@@ -148,6 +194,7 @@ export interface WalletTranslations {
     issueRequestFailed: string;
     downloadFailed: string;
   };
+  invoicePreview: WalletInvoicePreviewTranslations;
   proforma: WalletProformaTranslations;
 }
 
@@ -287,6 +334,51 @@ export const walletTranslations: Record<'en' | 'fa', WalletTranslations> = {
       alreadyAssigned: 'Invoice is already linked to this transaction.',
       issueRequestFailed: 'Failed to submit invoice issue request.',
       downloadFailed: 'Failed to download invoice file.',
+    },
+    invoicePreview: {
+      documentTitle: 'Pro Forma Invoice',
+      invoiceNumber: 'Invoice number',
+      date: 'Date',
+      seller: 'Seller details',
+      buyer: 'Buyer details',
+      name: 'Person / company',
+      nationalId: 'National ID',
+      registrationNumber: 'Registration number',
+      postalCode: 'Postal code',
+      website: 'Website',
+      phone: 'Phone',
+      address: 'Address',
+      row: 'No.',
+      code: 'Service code',
+      description: 'Goods / service',
+      unit: 'Unit',
+      quantity: 'Quantity',
+      unitPrice: 'Unit price',
+      discount: 'Discount',
+      total: 'Total',
+      final: 'Final amount',
+      charges: 'Other charges',
+      subtotal: 'Services subtotal',
+      tax: 'Tax and duties',
+      payable: 'Amount payable',
+      payment: 'Payment details',
+      bankName: 'Bank',
+      iban: 'IBAN',
+      accountNumber: 'Account number',
+      accountName: 'Account name',
+      sellerSignature: 'Seller signature and stamp',
+      buyerSignature: 'Buyer signature and stamp',
+      currency: 'Amounts in rial',
+      unavailable: 'Unavailable',
+      print: 'Print / save PDF',
+      openInvoice: 'Open invoice',
+      close: 'Close',
+      loading: 'Loading invoice…',
+      retry: 'Retry',
+      forbidden: 'You are not allowed to view this invoice.',
+      unavailableInvoice: 'This invoice is unavailable.',
+      loadFailed: 'Could not load the invoice. Please try again.',
+      blockedPopup: 'Please allow pop-ups to open the invoice.',
     },
     proforma: {
       documentTitle: 'Customer Proforma Invoice',
@@ -469,6 +561,51 @@ export const walletTranslations: Record<'en' | 'fa', WalletTranslations> = {
       alreadyAssigned: 'فاکتور برای این تراکنش قبلاً ثبت شده است.',
       issueRequestFailed: 'ثبت درخواست صدور فاکتور ناموفق بود.',
       downloadFailed: 'دانلود فایل فاکتور ناموفق بود.',
+    },
+    invoicePreview: {
+      documentTitle: 'پیش‌فاکتور فروش کالا و خدمات',
+      invoiceNumber: 'شماره فاکتور',
+      date: 'تاریخ',
+      seller: 'مشخصات فروشنده',
+      buyer: 'مشخصات خریدار',
+      name: 'نام شخص / شرکت',
+      nationalId: 'شناسه ملی / کد ملی',
+      registrationNumber: 'شماره ثبت',
+      postalCode: 'کد پستی',
+      website: 'وب‌سایت',
+      phone: 'تلفن',
+      address: 'نشانی',
+      row: 'ردیف',
+      code: 'کد خدمت',
+      description: 'شرح کالا / خدمت',
+      unit: 'واحد',
+      quantity: 'تعداد',
+      unitPrice: 'مبلغ واحد',
+      discount: 'تخفیف',
+      total: 'مبلغ کل',
+      final: 'مبلغ نهایی',
+      charges: 'سایر هزینه‌ها',
+      subtotal: 'جمع مبلغ خدمات',
+      tax: 'مالیات و عوارض',
+      payable: 'مبلغ قابل پرداخت',
+      payment: 'اطلاعات پرداخت',
+      bankName: 'بانک',
+      iban: 'شماره شبا',
+      accountNumber: 'شماره حساب',
+      accountName: 'به نام',
+      sellerSignature: 'مهر و امضای فروشنده',
+      buyerSignature: 'مهر و امضای خریدار',
+      currency: 'مبالغ به ریال',
+      unavailable: 'در دسترس نیست',
+      print: 'چاپ / ذخیره PDF',
+      openInvoice: 'باز کردن فاکتور',
+      close: 'بستن',
+      loading: 'در حال بارگذاری فاکتور…',
+      retry: 'تلاش دوباره',
+      forbidden: 'اجازه مشاهده این فاکتور را ندارید.',
+      unavailableInvoice: 'این فاکتور در دسترس نیست.',
+      loadFailed: 'بارگذاری فاکتور انجام نشد. دوباره تلاش کنید.',
+      blockedPopup: 'لطفاً باز شدن پنجره جدید را مجاز کنید.',
     },
     proforma: {
       documentTitle: 'پیش‌فاکتور مشتری',

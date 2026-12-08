@@ -425,6 +425,95 @@ describe('transaction mobile records', () => {
     expect(quantity.getAttribute('aria-invalid')).toBe('false');
   });
 
+  it('creates from the typed payload and opens the returned invoice read-only', async () => {
+    const savedInvoice = {
+      id: 41,
+      invoice_number: 321,
+      transaction_uuid: 'one',
+      invoice_date: '1405-02-03',
+      seller_name: 'Saved seller',
+      buyer_name: 'Saved buyer',
+      account_holder: 'Saved account holder',
+      service_subtotal: 100,
+      tax: 10,
+      charges: 0,
+      payable_total: 110,
+      created_at: '2026-05-01T10:00:00Z',
+      updated_at: '2026-05-01T10:00:00Z',
+      items: [
+        {
+          id: 91,
+          position: 0,
+          service_code: 'S-1',
+          description: 'Saved service',
+          unit: 'hour',
+          quantity: '2.5',
+          unit_price: 1000,
+          discount_amount: 0,
+          line_total: 100,
+        },
+      ],
+    };
+    let createdPayload: any;
+    const create = async (payload: any) => {
+      createdPayload = payload;
+      return { success: true, message: 'Created', data: savedInvoice };
+    };
+    (adminPaymentsApi as any).createTransactionInvoice = create;
+
+    render(<AdminTransactionsSection />);
+    await openHtmlInvoice(screen.getAllByRole('article')[0]);
+    fireEvent.change(
+      screen.getAllByRole('textbox', { name: 'Person / company' })[0],
+      { target: { value: 'Entered seller' } }
+    );
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Goods / service 1' }),
+      {
+        target: { value: 'Entered service' },
+      }
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Total 1' }), {
+      target: { value: '100' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Quantity 1' }), {
+      target: { value: '2.5' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Account name' }), {
+      target: { value: 'Entered holder' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Submit HTML invoice' })
+    );
+
+    await screen.findByText('Saved service');
+    expect(screen.getByText('321')).toBeTruthy();
+    expect(
+      screen.queryByRole('textbox', { name: 'Goods / service 1' })
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open invoice' })).toBeTruthy();
+    expect(createdPayload).toMatchObject({
+      transaction_uuid: 'one',
+      seller_name: 'Entered seller',
+      account_holder: 'Entered holder',
+      service_subtotal: 10,
+      tax: 1,
+      charges: 0,
+      payable_total: 11,
+      items: [
+        expect.objectContaining({
+          description: 'Entered service',
+          quantity: '2.5',
+        }),
+      ],
+    });
+    const payload = createdPayload;
+    expect(payload.items[0]).not.toHaveProperty('line_total');
+    expect(payload).not.toHaveProperty('language');
+    expect(payload).not.toHaveProperty('notes');
+    expect(payload).not.toHaveProperty('subtotalManual');
+  });
+
   it('preserves the editable draft and pauses submission after an association conflict', async () => {
     const savedInvoice = {
       id: 44,
@@ -488,5 +577,91 @@ describe('transaction mobile records', () => {
       ).disabled
     ).toBe(true);
     expect(screen.queryByText('656')).toBeNull();
+  });
+
+  it('retrieves a saved invoice read-only without replacing its date or totals', async () => {
+    mockInvoiceListId = 42;
+    const savedInvoice = {
+      id: 42,
+      invoice_number: 654,
+      transaction_uuid: 'one',
+      invoice_date: '1404-09-17',
+      seller_name: 'Persisted seller',
+      buyer_name: 'Persisted buyer',
+      service_subtotal: 137,
+      tax: 14,
+      charges: null,
+      payable_total: 82,
+      created_at: '2025-12-08T10:00:00Z',
+      updated_at: '2025-12-08T10:00:00Z',
+      items: [
+        {
+          id: 92,
+          position: 0,
+          service_code: 'S-2',
+          description: 'Persisted service',
+          unit: 'piece',
+          quantity: '0.25',
+          unit_price: 333,
+          discount_amount: 251,
+          line_total: 82,
+        },
+      ],
+    };
+    (adminPaymentsApi as any).getTransactionInvoice = () =>
+      Promise.resolve({ success: true, message: 'OK', data: savedInvoice });
+
+    render(<AdminTransactionsSection />);
+    await waitFor(() => {
+      expect(
+        within(screen.getAllByRole('article')[0]).getByRole('button', {
+          name: 'View saved HTML invoice',
+        })
+      ).toBeTruthy();
+    });
+    fireEvent.click(
+      within(screen.getAllByRole('article')[0]).getByRole('button', {
+        name: 'View saved HTML invoice',
+      })
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Persisted service')).toBeTruthy();
+    });
+    expect(screen.getByText('1404-09-17')).toBeTruthy();
+    expect(screen.getByText('654')).toBeTruthy();
+    expect(screen.getByText('1,370')).toBeTruthy();
+    expect(screen.getAllByText('820').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('3,330')).toHaveLength(2);
+    expect(
+      screen.queryByRole('textbox', { name: 'Goods / service 1' })
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open invoice' })).toBeTruthy();
+  });
+
+  it('loads structured invoice details only after opening a listed invoice', async () => {
+    mockInvoiceListId = 45;
+    const getInvoice = testJest.fn(() =>
+      Promise.resolve({
+        success: false,
+        message: 'Forbidden',
+        error: { code: 'FORBIDDEN' },
+      })
+    );
+    (adminPaymentsApi as any).getTransactionInvoice = getInvoice;
+    render(<AdminTransactionsSection />);
+    expect(getInvoice).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(screen.getAllByRole('article')[0]).getByRole('button', {
+        name: 'View saved HTML invoice',
+      })
+    );
+    await waitFor(() => {
+      expect(
+        within(screen.getAllByRole('article')[0]).getByRole('button', {
+          name: 'Could not verify the saved invoice. Refresh and try again.',
+        })
+      ).toBeTruthy();
+    });
+    expect(getInvoice).toHaveBeenCalledWith('one');
   });
 });
