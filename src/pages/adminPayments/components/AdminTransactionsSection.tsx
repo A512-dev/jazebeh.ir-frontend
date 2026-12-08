@@ -52,6 +52,9 @@ const toRfc3339 = (value: string): string | undefined => {
   return parsed.toISOString();
 };
 
+// Temporary assumption until the transaction API supplies the tax-inclusive total.
+const afterTaxAmount = (amount: number) => amount + Math.round(amount * 0.1);
+
 interface AdminTransactionsSectionProps {
   refreshSignal?: number;
 }
@@ -687,7 +690,7 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                     {copy.transactions.table.amount}
                   </dt>
                   <dd>
-                    {item.amount.toLocaleString()} {item.currency}
+                    {afterTaxAmount(item.amount).toLocaleString()} {item.currency}
                   </dd>
                 </div>
                 <div>
@@ -874,7 +877,7 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                       copy.transactions.customerInfo.missingValue}
                   </td>
                   <td className='px-3 py-2'>
-                    {item.amount.toLocaleString()} {item.currency}
+                    {afterTaxAmount(item.amount).toLocaleString()} {item.currency}
                   </td>
                   <td className='px-3 py-2'>
                     <Button
@@ -1124,7 +1127,7 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
           <div className='space-y-3 text-sm'>
             <div className='rounded-md bg-gray-50 p-3 font-medium text-gray-800'>
               {copy.transactions.customerInfo.transactionAmount}:{' '}
-              {selectedCustomerTx.amount.toLocaleString()}{' '}
+              {afterTaxAmount(selectedCustomerTx.amount).toLocaleString()}{' '}
               {selectedCustomerTx.currency}
             </div>
             {[
