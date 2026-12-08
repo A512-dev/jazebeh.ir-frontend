@@ -1,7 +1,21 @@
-import { expect, it, jest } from '@jest/globals';
+import { afterEach, expect, it, jest } from '@jest/globals';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { openInvoiceDocument } from './openInvoiceDocument';
+
+const originalRevokeObjectURL = Object.getOwnPropertyDescriptor(
+  URL,
+  'revokeObjectURL'
+);
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  if (originalRevokeObjectURL) {
+    Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectURL);
+  } else {
+    delete (URL as any).revokeObjectURL;
+  }
+});
 
 it('opens a read-only document and prints only when its button is clicked', () => {
   const pageDocument = document.implementation.createHTMLDocument();
@@ -43,6 +57,66 @@ it('reports a blocked pop-up', () => {
   expect(alert).toHaveBeenCalledWith('Blocked');
   open.mockRestore();
   alert.mockRestore();
+});
+
+it('keeps print disabled until standalone images load, then releases blob URLs', async () => {
+  const pageDocument = document.implementation.createHTMLDocument();
+  const open = jest.spyOn(window, 'open').mockReturnValue({
+    document: pageDocument,
+    print: jest.fn(),
+    focus: jest.fn(),
+  } as unknown as Window);
+  const revoke = jest.fn();
+  Object.defineProperty(URL, 'revokeObjectURL', {
+    configurable: true,
+    value: revoke,
+  });
+  const released = jest.fn();
+  const source = document.createElement('div');
+  const image = document.createElement('img');
+  image.src = 'blob:invoice-logo';
+  source.append(image);
+  const originalComplete = Object.getOwnPropertyDescriptor(
+    HTMLImageElement.prototype,
+    'complete'
+  );
+  Object.defineProperty(HTMLImageElement.prototype, 'complete', {
+    configurable: true,
+    get: () => false,
+  });
+
+  openInvoiceDocument(source, 'Invoice', 'Print', 'Blocked', {
+    blobUrlsToRevoke: ['blob:invoice-logo'],
+    onResourcesReleased: released,
+  });
+
+  const button = pageDocument.querySelector('button')!;
+  const copiedImage = pageDocument.querySelector('img')!;
+  expect(button.disabled).toBe(true);
+  Object.defineProperty(copiedImage, 'complete', {
+    configurable: true,
+    value: false,
+  });
+  Object.defineProperty(copiedImage, 'naturalWidth', {
+    configurable: true,
+    value: 40,
+  });
+  copiedImage.dispatchEvent(new Event('load'));
+  await new Promise(resolve => globalThis.setTimeout(resolve, 0));
+
+  expect(button.disabled).toBe(false);
+  expect(revoke).toHaveBeenCalledWith('blob:invoice-logo');
+  expect(released).toHaveBeenCalledTimes(1);
+  if (originalComplete) {
+    Object.defineProperty(
+      HTMLImageElement.prototype,
+      'complete',
+      originalComplete
+    );
+  } else {
+    delete (HTMLImageElement.prototype as any).complete;
+  }
+  open.mockRestore();
 });
 
 it('keeps copied amounts and currency labels visible', () => {

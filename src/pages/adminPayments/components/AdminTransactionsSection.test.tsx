@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -9,16 +10,25 @@ import {
 import {
   beforeEach,
   describe,
+  afterEach,
   expect,
   it,
   jest as testJest,
 } from '@jest/globals';
 import { adminPaymentsApi } from '../api';
+import adminApiService, {
+  AdminBinaryResponse,
+} from '../../../services/adminApi';
 import AdminTransactionsSection from './AdminTransactionsSection';
 
 let mockInvoiceListId: number | null = null;
+const originalGetInvoiceImageAsset = adminApiService.getInvoiceImageAsset;
 
 beforeEach(() => {
+  adminApiService.getInvoiceImageAsset = async () => ({
+    success: false,
+    message: 'TEST_IMAGE_ASSET_UNAVAILABLE',
+  });
   mockInvoiceListId = null;
   (adminPaymentsApi as any).getTransactionInvoice = () =>
     Promise.resolve({
@@ -48,6 +58,10 @@ beforeEach(() => {
       this.removeAttribute('open');
     },
   });
+});
+
+afterEach(() => {
+  adminApiService.getInvoiceImageAsset = originalGetInvoiceImageAsset;
 });
 
 testJest.mock('../../../hooks/useLanguage', () => ({
@@ -167,6 +181,31 @@ describe('transaction mobile records', () => {
         }) as HTMLInputElement
       ).value
     ).toBe('Monthly platform fee');
+  });
+
+  it('shows invoice image retrieval errors while keeping the editor usable', async () => {
+    const pendingAssetResponses: Array<
+      (response: AdminBinaryResponse) => void
+    > = [];
+    adminApiService.getInvoiceImageAsset = () =>
+      new Promise(resolve => pendingAssetResponses.push(resolve));
+    render(<AdminTransactionsSection />);
+    await openHtmlInvoice(screen.getAllByRole('article')[0]);
+
+    expect(
+      await screen.findByText('Loading the invoice logo and stamp…')
+    ).toBeTruthy();
+    await act(async () => {
+      pendingAssetResponses.forEach(resolve =>
+        resolve({ success: false, message: 'ASSET_UNAVAILABLE' })
+      );
+    });
+    expect(
+      await screen.findByText('Could not load the invoice logo and stamp.')
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('textbox', { name: 'Goods / service 1' })
+    ).toBeTruthy();
   });
 
   it('clears a competing local HTML draft only after file attachment succeeds', async () => {

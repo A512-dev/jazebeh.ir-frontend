@@ -11,6 +11,7 @@ import {
 } from '../utils/invoicePayload';
 import { PROFORMA_SELLER_DEFAULTS } from '../../wallet/utils/proformaDefaults';
 import { openInvoiceDocument } from '../../../utils/invoiceDocument/openInvoiceDocument';
+import { useAdminInvoiceAssets } from '../hooks/useAdminInvoiceAssets';
 import './AdminHtmlInvoiceEditor.css';
 
 export interface AdminHtmlInvoiceDraft {
@@ -417,6 +418,8 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
   onClose,
 }) => {
   const documentRef = useRef<HTMLDivElement>(null);
+  const { state: invoiceAssets, leaseForStandalonePrint } =
+    useAdminInvoiceAssets();
   const initialDraft = useMemo(
     () =>
       savedInvoice
@@ -585,510 +588,554 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
       desktopCloseButtonMode='label'
       onClose={onClose}
     >
-      <div
-        ref={documentRef}
-        className='admin-html-invoice'
-        dir={language === 'fa' ? 'rtl' : 'ltr'}
-        lang={language}
-      >
-        <div className='admin-html-invoice__sheet'>
-          <header className='admin-html-invoice__header'>
-            <img
-              className='admin-html-invoice__logo'
-              src='/assets/invoice-logo.png'
-              alt='Jazebeh'
-            />
-            <div>
-              <h1 className='admin-html-invoice__title'>
-                {copy.transactions.htmlInvoice.documentTitle}
-              </h1>
-              <p className='admin-html-invoice__company'>{value.sellerName}</p>
-            </div>
-            <div className='admin-html-invoice__meta'>
-              <div className='admin-html-invoice__meta-row'>
-                <span>{copy.transactions.htmlInvoice.invoiceNumber}</span>
-                <Locked value={savedInvoice ? invoiceNumber : unavailable} />
-              </div>
-              <div className='admin-html-invoice__meta-row'>
-                <label htmlFor='html-invoice-date'>
-                  {copy.transactions.htmlInvoice.date}
-                </label>
-                <input
-                  id='html-invoice-date'
-                  className='admin-html-invoice__input'
-                  type='text'
-                  inputMode='numeric'
-                  placeholder='YYYY-MM-DD'
-                  value={value.date}
-                  readOnly={readOnly}
-                  onChange={event => update('date', event.target.value)}
+      <>
+        {invoiceAssets.status === 'loading' && (
+          <p className='mb-3 text-sm text-gray-600' role='status'>
+            {copy.transactions.htmlInvoice.assetsLoading}
+          </p>
+        )}
+        {invoiceAssets.status === 'error' && (
+          <p className='mb-3 text-sm text-red-700' role='alert'>
+            {copy.transactions.htmlInvoice.assetsFailed}
+          </p>
+        )}
+        <div
+          ref={documentRef}
+          className='admin-html-invoice'
+          dir={language === 'fa' ? 'rtl' : 'ltr'}
+          lang={language}
+        >
+          <div className='admin-html-invoice__sheet'>
+            <header className='admin-html-invoice__header'>
+              {invoiceAssets.status === 'ready' ? (
+                <img
+                  className='admin-html-invoice__logo'
+                  src={invoiceAssets.logoUrl}
+                  alt='Jazebeh'
                 />
+              ) : (
+                <span className='admin-html-invoice__logo' aria-hidden='true' />
+              )}
+              <div>
+                <h1 className='admin-html-invoice__title'>
+                  {copy.transactions.htmlInvoice.documentTitle}
+                </h1>
+                <p className='admin-html-invoice__company'>
+                  {value.sellerName}
+                </p>
               </div>
-            </div>
-          </header>
-
-          <section className='admin-html-invoice__section'>
-            <div className='admin-html-invoice__section-title'>
-              {copy.transactions.htmlInvoice.seller}
-            </div>
-            <div className='admin-html-invoice__grid'>
-              <Field
-                label={copy.transactions.htmlInvoice.name}
-                value={value.sellerName}
-                readOnly={readOnly}
-                onChange={next => update('sellerName', next)}
-              />
-              <Field
-                label={copy.transactions.htmlInvoice.nationalId}
-                value={value.sellerNationalId}
-                readOnly={readOnly}
-                onChange={next => update('sellerNationalId', next)}
-              />
-              <Field
-                label={copy.transactions.htmlInvoice.registrationNumber}
-                value={value.sellerRegistrationNumber}
-                readOnly={readOnly}
-                onChange={next => update('sellerRegistrationNumber', next)}
-              />
-              <Field
-                label={copy.transactions.htmlInvoice.postalCode}
-                value={value.sellerPostalCode}
-                readOnly={readOnly}
-                onChange={next => update('sellerPostalCode', next)}
-              />
-              <Field
-                label={copy.transactions.htmlInvoice.website}
-                value={value.sellerWebsite}
-                readOnly={readOnly}
-                onChange={next => update('sellerWebsite', next)}
-              />
-              <Field
-                full
-                label={copy.transactions.htmlInvoice.address}
-                value={value.sellerAddress}
-                readOnly={readOnly}
-                onChange={next => update('sellerAddress', next)}
-              />
-            </div>
-          </section>
-
-          <section className='admin-html-invoice__section'>
-            <div className='admin-html-invoice__section-title'>
-              {copy.transactions.htmlInvoice.buyer}
-            </div>
-            <div className='admin-html-invoice__grid'>
-              <Field
-                label={copy.transactions.htmlInvoice.name}
-                value={value.buyerName}
-                readOnly={readOnly}
-                onChange={next => update('buyerName', next)}
-              />
-              <Field
-                label={copy.transactions.htmlInvoice.nationalId}
-                value={value.buyerNationalId}
-                readOnly={readOnly}
-                onChange={next => update('buyerNationalId', next)}
-              />
-              <Field
-                label={copy.transactions.htmlInvoice.phone}
-                value={value.buyerPhone}
-                readOnly={readOnly}
-                onChange={next => update('buyerPhone', next)}
-              />
-              <Field
-                label={copy.transactions.htmlInvoice.postalCode}
-                value={value.buyerPostalCode}
-                readOnly={readOnly}
-                onChange={next => update('buyerPostalCode', next)}
-              />
-              <Field
-                full
-                label={copy.transactions.htmlInvoice.address}
-                value={value.buyerAddress}
-                readOnly={readOnly}
-                onChange={next => update('buyerAddress', next)}
-              />
-            </div>
-          </section>
-
-          <div className='admin-html-invoice__line-item'>
-            <table className='admin-html-invoice__table'>
-              <colgroup>
-                {[
-                  'row',
-                  'code',
-                  'description',
-                  'unit',
-                  'quantity',
-                  'unit-price',
-                  'total',
-                  'discount',
-                  'final',
-                ].map((column, index) => (
-                  <col
-                    className={`admin-html-invoice__column-${column}`}
-                    key={index}
+              <div className='admin-html-invoice__meta'>
+                <div className='admin-html-invoice__meta-row'>
+                  <span>{copy.transactions.htmlInvoice.invoiceNumber}</span>
+                  <Locked value={savedInvoice ? invoiceNumber : unavailable} />
+                </div>
+                <div className='admin-html-invoice__meta-row'>
+                  <label htmlFor='html-invoice-date'>
+                    {copy.transactions.htmlInvoice.date}
+                  </label>
+                  <input
+                    id='html-invoice-date'
+                    className='admin-html-invoice__input'
+                    type='text'
+                    inputMode='numeric'
+                    placeholder='YYYY-MM-DD'
+                    value={value.date}
+                    readOnly={readOnly}
+                    onChange={event => update('date', event.target.value)}
                   />
-                ))}
-              </colgroup>
-              <thead>
-                <tr>
-                  <th>{copy.transactions.htmlInvoice.row}</th>
-                  <th>{copy.transactions.htmlInvoice.code}</th>
-                  <th>{copy.transactions.htmlInvoice.description}</th>
-                  <th>{copy.transactions.htmlInvoice.unit}</th>
-                  <th>{copy.transactions.htmlInvoice.quantity}</th>
-                  <th>{copy.transactions.htmlInvoice.unitPrice}</th>
-                  <th>{copy.transactions.htmlInvoice.total}</th>
-                  <th>{copy.transactions.htmlInvoice.discount}</th>
-                  <th>{copy.transactions.htmlInvoice.final}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {value.items.map((item, index) => (
-                  <tr key={index}>
-                    <td>{index + 1}</td>
-                    <td>
-                      <input
-                        className='admin-html-invoice__input'
-                        readOnly={readOnly}
-                        value={item.serviceCode}
-                        onChange={event =>
-                          updateItem(index, 'serviceCode', event.target.value)
-                        }
-                        aria-label={`${copy.transactions.htmlInvoice.code} ${index + 1}`}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        className='admin-html-invoice__input'
-                        readOnly={readOnly}
-                        value={item.serviceDescription}
-                        onChange={event =>
-                          updateItem(
-                            index,
-                            'serviceDescription',
-                            event.target.value
-                          )
-                        }
-                        aria-label={`${copy.transactions.htmlInvoice.description} ${index + 1}`}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        className='admin-html-invoice__input'
-                        readOnly={readOnly}
-                        value={
-                          language === 'fa' && item.serviceUnit === 'unit'
-                            ? 'عدد'
-                            : item.serviceUnit
-                        }
-                        onChange={event =>
-                          updateItem(index, 'serviceUnit', event.target.value)
-                        }
-                        aria-label={`${copy.transactions.htmlInvoice.unit} ${index + 1}`}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        className='admin-html-invoice__input'
-                        readOnly={readOnly}
-                        inputMode='decimal'
-                        aria-invalid={hasInvalidQuantity(item.quantity)}
-                        title={
-                          hasInvalidQuantity(item.quantity)
-                            ? copy.transactions.htmlInvoice.invalidQuantity
-                            : undefined
-                        }
-                        value={item.quantity}
-                        onChange={event =>
-                          updateItem(index, 'quantity', event.target.value)
-                        }
-                        aria-label={`${copy.transactions.htmlInvoice.quantity} ${index + 1}`}
-                      />
-                    </td>
-                    <td>
-                      <div className='admin-html-invoice__money-value'>
-                        <input
-                          className='admin-html-invoice__input'
-                          readOnly={readOnly}
-                          inputMode='numeric'
-                          aria-invalid={hasInvalidAmount(item.unitPrice)}
-                          title={
-                            hasInvalidAmount(item.unitPrice)
-                              ? copy.transactions.htmlInvoice.invalidAmount
-                              : undefined
-                          }
-                          value={item.unitPrice}
-                          onChange={event =>
-                            updateItem(index, 'unitPrice', event.target.value)
-                          }
-                          aria-label={`${copy.transactions.htmlInvoice.unitPrice} ${index + 1}`}
-                        />
-                        <span>{currencyUnit}</span>
-                      </div>
-                    </td>
-                    <td>
-                      <div className='admin-html-invoice__money-value'>
-                        <input
-                          className='admin-html-invoice__input'
-                          readOnly={readOnly}
-                          inputMode='numeric'
-                          aria-invalid={
-                            hasInvalidAmount(
-                              item.grossTotal ??
-                                amounts.grossTotals[index] ??
-                                ''
-                            ) || hasInvalidGrossTotal(item)
-                          }
-                          value={
-                            item.grossTotal ?? amounts.grossTotals[index] ?? ''
-                          }
-                          onChange={event =>
-                            updateItem(index, 'grossTotal', event.target.value)
-                          }
-                          aria-label={`${copy.transactions.htmlInvoice.total} ${index + 1}`}
-                        />
-                        <span>{currencyUnit}</span>
-                      </div>
-                    </td>
-                    <td>
-                      <div className='admin-html-invoice__money-value'>
-                        <input
-                          className='admin-html-invoice__input'
-                          readOnly={readOnly}
-                          inputMode='numeric'
-                          aria-invalid={hasInvalidAmount(item.discount)}
-                          title={
-                            hasInvalidAmount(item.discount)
-                              ? copy.transactions.htmlInvoice.invalidAmount
-                              : undefined
-                          }
-                          value={item.discount}
-                          onChange={event =>
-                            updateItem(index, 'discount', event.target.value)
-                          }
-                          aria-label={`${copy.transactions.htmlInvoice.discount} ${index + 1}`}
-                        />
-                        <span>{currencyUnit}</span>
-                      </div>
-                    </td>
-                    <td>
-                      <span className='admin-html-invoice__calculated'>
-                        {amountText(parseAmount(item.lineTotal), language) ||
-                          unavailable}
-                        {parseAmount(item.lineTotal) !== undefined &&
-                          ` ${currencyUnit}`}
-                      </span>
-                      {!readOnly && value.items.length > 1 && (
-                        <button
-                          type='button'
-                          className='admin-html-invoice__override'
-                          onClick={() =>
-                            update(
-                              'items',
-                              value.items.filter(
-                                (_, itemIndex) => itemIndex !== index
-                              )
-                            )
-                          }
-                        >
-                          {copy.transactions.htmlInvoice.removeItem}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!readOnly && (
-              <Button variant='outline' onClick={addItem}>
-                {copy.transactions.htmlInvoice.addItem}
-              </Button>
-            )}
-          </div>
+                </div>
+              </div>
+            </header>
 
-          <div className='admin-html-invoice__totals'>
-            <div className='admin-html-invoice__bank'>
+            <section className='admin-html-invoice__section'>
               <div className='admin-html-invoice__section-title'>
-                {copy.transactions.htmlInvoice.payment}
+                {copy.transactions.htmlInvoice.seller}
               </div>
               <div className='admin-html-invoice__grid'>
                 <Field
-                  label={copy.transactions.htmlInvoice.bankName}
-                  value={value.bankName}
+                  label={copy.transactions.htmlInvoice.name}
+                  value={value.sellerName}
                   readOnly={readOnly}
-                  onChange={next => update('bankName', next)}
+                  onChange={next => update('sellerName', next)}
                 />
                 <Field
-                  label={copy.transactions.htmlInvoice.iban}
-                  value={value.iban}
+                  label={copy.transactions.htmlInvoice.nationalId}
+                  value={value.sellerNationalId}
                   readOnly={readOnly}
-                  onChange={next => update('iban', next)}
+                  onChange={next => update('sellerNationalId', next)}
                 />
                 <Field
-                  label={copy.transactions.htmlInvoice.accountNumber}
-                  value={value.accountNumber}
+                  label={copy.transactions.htmlInvoice.registrationNumber}
+                  value={value.sellerRegistrationNumber}
                   readOnly={readOnly}
-                  onChange={next => update('accountNumber', next)}
+                  onChange={next => update('sellerRegistrationNumber', next)}
+                />
+                <Field
+                  label={copy.transactions.htmlInvoice.postalCode}
+                  value={value.sellerPostalCode}
+                  readOnly={readOnly}
+                  onChange={next => update('sellerPostalCode', next)}
+                />
+                <Field
+                  label={copy.transactions.htmlInvoice.website}
+                  value={value.sellerWebsite}
+                  readOnly={readOnly}
+                  onChange={next => update('sellerWebsite', next)}
                 />
                 <Field
                   full
-                  label={copy.transactions.htmlInvoice.accountName}
-                  value={value.accountName}
+                  label={copy.transactions.htmlInvoice.address}
+                  value={value.sellerAddress}
                   readOnly={readOnly}
-                  onChange={next => update('accountName', next)}
+                  onChange={next => update('sellerAddress', next)}
                 />
               </div>
-            </div>
-            <dl className='admin-html-invoice__totals-list'>
-              <div className='admin-html-invoice__total-row'>
-                <dt>{copy.transactions.htmlInvoice.charges}</dt>
-                <dd>
-                  <div className='admin-html-invoice__money-value'>
-                    <input
-                      className='admin-html-invoice__input'
-                      inputMode='numeric'
-                      aria-label={copy.transactions.htmlInvoice.charges}
-                      readOnly={readOnly}
-                      aria-invalid={hasInvalidAmount(value.charges)}
-                      title={
-                        hasInvalidAmount(value.charges)
-                          ? copy.transactions.htmlInvoice.invalidAmount
-                          : undefined
-                      }
-                      value={value.charges}
-                      onChange={event => update('charges', event.target.value)}
-                    />
-                    <span>{currencyUnit}</span>
-                  </div>
-                </dd>
-              </div>
-              <div className='admin-html-invoice__total-row'>
-                <dt>{copy.transactions.htmlInvoice.subtotal}</dt>
-                <dd>
-                  <MoneyField
-                    label={copy.transactions.htmlInvoice.subtotal}
-                    value={value.subtotal}
-                    manual={value.subtotalManual}
-                    readOnly={readOnly}
-                    calculated={amounts.subtotal || unavailable}
-                    overrideLabel={copy.transactions.htmlInvoice.manualOverride}
-                    restoreLabel={copy.transactions.htmlInvoice.useCalculated}
-                    invalidLabel={copy.transactions.htmlInvoice.invalidAmount}
-                    currencyUnit={currencyUnit}
-                    onChange={next => update('subtotal', next)}
-                    onToggleManual={() =>
-                      update('subtotalManual', !value.subtotalManual)
-                    }
-                  />
-                </dd>
-              </div>
-              <div className='admin-html-invoice__total-row'>
-                <dt>{copy.transactions.htmlInvoice.tax}</dt>
-                <dd>
-                  <MoneyField
-                    label={copy.transactions.htmlInvoice.tax}
-                    value={value.tax}
-                    manual={value.taxManual}
-                    readOnly={readOnly}
-                    calculated={amounts.tax || unavailable}
-                    overrideLabel={copy.transactions.htmlInvoice.manualOverride}
-                    restoreLabel={copy.transactions.htmlInvoice.useCalculated}
-                    invalidLabel={copy.transactions.htmlInvoice.invalidAmount}
-                    currencyUnit={currencyUnit}
-                    onChange={next => update('tax', next)}
-                    onToggleManual={() => update('taxManual', !value.taxManual)}
-                  />
-                </dd>
-              </div>
-              <div className='admin-html-invoice__total-row'>
-                <dt>{copy.transactions.htmlInvoice.payable}</dt>
-                <dd>
-                  <MoneyField
-                    label={copy.transactions.htmlInvoice.payable}
-                    value={value.payable}
-                    manual={value.payableManual}
-                    readOnly={readOnly}
-                    calculated={amounts.payable || unavailable}
-                    overrideLabel={copy.transactions.htmlInvoice.manualOverride}
-                    restoreLabel={copy.transactions.htmlInvoice.useCalculated}
-                    invalidLabel={copy.transactions.htmlInvoice.invalidAmount}
-                    currencyUnit={currencyUnit}
-                    onChange={next => update('payable', next)}
-                    onToggleManual={() =>
-                      update('payableManual', !value.payableManual)
-                    }
-                  />
-                </dd>
-              </div>
-            </dl>
-          </div>
-          <p className='admin-html-invoice__currency'>
-            {copy.transactions.htmlInvoice.currency}
-          </p>
+            </section>
 
-          <div className='admin-html-invoice__signatures'>
-            <div className='admin-html-invoice__signature'>
-              {copy.transactions.htmlInvoice.sellerSignature}
-              <img
-                className='admin-html-invoice__stamp'
-                src='/assets/invoice-stamp.png'
-                alt=''
-              />
+            <section className='admin-html-invoice__section'>
+              <div className='admin-html-invoice__section-title'>
+                {copy.transactions.htmlInvoice.buyer}
+              </div>
+              <div className='admin-html-invoice__grid'>
+                <Field
+                  label={copy.transactions.htmlInvoice.name}
+                  value={value.buyerName}
+                  readOnly={readOnly}
+                  onChange={next => update('buyerName', next)}
+                />
+                <Field
+                  label={copy.transactions.htmlInvoice.nationalId}
+                  value={value.buyerNationalId}
+                  readOnly={readOnly}
+                  onChange={next => update('buyerNationalId', next)}
+                />
+                <Field
+                  label={copy.transactions.htmlInvoice.phone}
+                  value={value.buyerPhone}
+                  readOnly={readOnly}
+                  onChange={next => update('buyerPhone', next)}
+                />
+                <Field
+                  label={copy.transactions.htmlInvoice.postalCode}
+                  value={value.buyerPostalCode}
+                  readOnly={readOnly}
+                  onChange={next => update('buyerPostalCode', next)}
+                />
+                <Field
+                  full
+                  label={copy.transactions.htmlInvoice.address}
+                  value={value.buyerAddress}
+                  readOnly={readOnly}
+                  onChange={next => update('buyerAddress', next)}
+                />
+              </div>
+            </section>
+
+            <div className='admin-html-invoice__line-item'>
+              <table className='admin-html-invoice__table'>
+                <colgroup>
+                  {[
+                    'row',
+                    'code',
+                    'description',
+                    'unit',
+                    'quantity',
+                    'unit-price',
+                    'total',
+                    'discount',
+                    'final',
+                  ].map((column, index) => (
+                    <col
+                      className={`admin-html-invoice__column-${column}`}
+                      key={index}
+                    />
+                  ))}
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th>{copy.transactions.htmlInvoice.row}</th>
+                    <th>{copy.transactions.htmlInvoice.code}</th>
+                    <th>{copy.transactions.htmlInvoice.description}</th>
+                    <th>{copy.transactions.htmlInvoice.unit}</th>
+                    <th>{copy.transactions.htmlInvoice.quantity}</th>
+                    <th>{copy.transactions.htmlInvoice.unitPrice}</th>
+                    <th>{copy.transactions.htmlInvoice.total}</th>
+                    <th>{copy.transactions.htmlInvoice.discount}</th>
+                    <th>{copy.transactions.htmlInvoice.final}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {value.items.map((item, index) => (
+                    <tr key={index}>
+                      <td>{index + 1}</td>
+                      <td>
+                        <input
+                          className='admin-html-invoice__input'
+                          readOnly={readOnly}
+                          value={item.serviceCode}
+                          onChange={event =>
+                            updateItem(index, 'serviceCode', event.target.value)
+                          }
+                          aria-label={`${copy.transactions.htmlInvoice.code} ${index + 1}`}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className='admin-html-invoice__input'
+                          readOnly={readOnly}
+                          value={item.serviceDescription}
+                          onChange={event =>
+                            updateItem(
+                              index,
+                              'serviceDescription',
+                              event.target.value
+                            )
+                          }
+                          aria-label={`${copy.transactions.htmlInvoice.description} ${index + 1}`}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className='admin-html-invoice__input'
+                          readOnly={readOnly}
+                          value={
+                            language === 'fa' && item.serviceUnit === 'unit'
+                              ? 'عدد'
+                              : item.serviceUnit
+                          }
+                          onChange={event =>
+                            updateItem(index, 'serviceUnit', event.target.value)
+                          }
+                          aria-label={`${copy.transactions.htmlInvoice.unit} ${index + 1}`}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className='admin-html-invoice__input'
+                          readOnly={readOnly}
+                          inputMode='decimal'
+                          aria-invalid={hasInvalidQuantity(item.quantity)}
+                          title={
+                            hasInvalidQuantity(item.quantity)
+                              ? copy.transactions.htmlInvoice.invalidQuantity
+                              : undefined
+                          }
+                          value={item.quantity}
+                          onChange={event =>
+                            updateItem(index, 'quantity', event.target.value)
+                          }
+                          aria-label={`${copy.transactions.htmlInvoice.quantity} ${index + 1}`}
+                        />
+                      </td>
+                      <td>
+                        <div className='admin-html-invoice__money-value'>
+                          <input
+                            className='admin-html-invoice__input'
+                            readOnly={readOnly}
+                            inputMode='numeric'
+                            aria-invalid={hasInvalidAmount(item.unitPrice)}
+                            title={
+                              hasInvalidAmount(item.unitPrice)
+                                ? copy.transactions.htmlInvoice.invalidAmount
+                                : undefined
+                            }
+                            value={item.unitPrice}
+                            onChange={event =>
+                              updateItem(index, 'unitPrice', event.target.value)
+                            }
+                            aria-label={`${copy.transactions.htmlInvoice.unitPrice} ${index + 1}`}
+                          />
+                          <span>{currencyUnit}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <div className='admin-html-invoice__money-value'>
+                          <input
+                            className='admin-html-invoice__input'
+                            readOnly={readOnly}
+                            inputMode='numeric'
+                            aria-invalid={
+                              hasInvalidAmount(
+                                item.grossTotal ??
+                                  amounts.grossTotals[index] ??
+                                  ''
+                              ) || hasInvalidGrossTotal(item)
+                            }
+                            value={
+                              item.grossTotal ??
+                              amounts.grossTotals[index] ??
+                              ''
+                            }
+                            onChange={event =>
+                              updateItem(
+                                index,
+                                'grossTotal',
+                                event.target.value
+                              )
+                            }
+                            aria-label={`${copy.transactions.htmlInvoice.total} ${index + 1}`}
+                          />
+                          <span>{currencyUnit}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <div className='admin-html-invoice__money-value'>
+                          <input
+                            className='admin-html-invoice__input'
+                            readOnly={readOnly}
+                            inputMode='numeric'
+                            aria-invalid={hasInvalidAmount(item.discount)}
+                            title={
+                              hasInvalidAmount(item.discount)
+                                ? copy.transactions.htmlInvoice.invalidAmount
+                                : undefined
+                            }
+                            value={item.discount}
+                            onChange={event =>
+                              updateItem(index, 'discount', event.target.value)
+                            }
+                            aria-label={`${copy.transactions.htmlInvoice.discount} ${index + 1}`}
+                          />
+                          <span>{currencyUnit}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <span className='admin-html-invoice__calculated'>
+                          {amountText(parseAmount(item.lineTotal), language) ||
+                            unavailable}
+                          {parseAmount(item.lineTotal) !== undefined &&
+                            ` ${currencyUnit}`}
+                        </span>
+                        {!readOnly && value.items.length > 1 && (
+                          <button
+                            type='button'
+                            className='admin-html-invoice__override'
+                            onClick={() =>
+                              update(
+                                'items',
+                                value.items.filter(
+                                  (_, itemIndex) => itemIndex !== index
+                                )
+                              )
+                            }
+                          >
+                            {copy.transactions.htmlInvoice.removeItem}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!readOnly && (
+                <Button variant='outline' onClick={addItem}>
+                  {copy.transactions.htmlInvoice.addItem}
+                </Button>
+              )}
             </div>
-            <div className='admin-html-invoice__signature'>
-              {copy.transactions.htmlInvoice.buyerSignature}
+
+            <div className='admin-html-invoice__totals'>
+              <div className='admin-html-invoice__bank'>
+                <div className='admin-html-invoice__section-title'>
+                  {copy.transactions.htmlInvoice.payment}
+                </div>
+                <div className='admin-html-invoice__grid'>
+                  <Field
+                    label={copy.transactions.htmlInvoice.bankName}
+                    value={value.bankName}
+                    readOnly={readOnly}
+                    onChange={next => update('bankName', next)}
+                  />
+                  <Field
+                    label={copy.transactions.htmlInvoice.iban}
+                    value={value.iban}
+                    readOnly={readOnly}
+                    onChange={next => update('iban', next)}
+                  />
+                  <Field
+                    label={copy.transactions.htmlInvoice.accountNumber}
+                    value={value.accountNumber}
+                    readOnly={readOnly}
+                    onChange={next => update('accountNumber', next)}
+                  />
+                  <Field
+                    full
+                    label={copy.transactions.htmlInvoice.accountName}
+                    value={value.accountName}
+                    readOnly={readOnly}
+                    onChange={next => update('accountName', next)}
+                  />
+                </div>
+              </div>
+              <dl className='admin-html-invoice__totals-list'>
+                <div className='admin-html-invoice__total-row'>
+                  <dt>{copy.transactions.htmlInvoice.charges}</dt>
+                  <dd>
+                    <div className='admin-html-invoice__money-value'>
+                      <input
+                        className='admin-html-invoice__input'
+                        inputMode='numeric'
+                        aria-label={copy.transactions.htmlInvoice.charges}
+                        readOnly={readOnly}
+                        aria-invalid={hasInvalidAmount(value.charges)}
+                        title={
+                          hasInvalidAmount(value.charges)
+                            ? copy.transactions.htmlInvoice.invalidAmount
+                            : undefined
+                        }
+                        value={value.charges}
+                        onChange={event =>
+                          update('charges', event.target.value)
+                        }
+                      />
+                      <span>{currencyUnit}</span>
+                    </div>
+                  </dd>
+                </div>
+                <div className='admin-html-invoice__total-row'>
+                  <dt>{copy.transactions.htmlInvoice.subtotal}</dt>
+                  <dd>
+                    <MoneyField
+                      label={copy.transactions.htmlInvoice.subtotal}
+                      value={value.subtotal}
+                      manual={value.subtotalManual}
+                      readOnly={readOnly}
+                      calculated={amounts.subtotal || unavailable}
+                      overrideLabel={
+                        copy.transactions.htmlInvoice.manualOverride
+                      }
+                      restoreLabel={copy.transactions.htmlInvoice.useCalculated}
+                      invalidLabel={copy.transactions.htmlInvoice.invalidAmount}
+                      currencyUnit={currencyUnit}
+                      onChange={next => update('subtotal', next)}
+                      onToggleManual={() =>
+                        update('subtotalManual', !value.subtotalManual)
+                      }
+                    />
+                  </dd>
+                </div>
+                <div className='admin-html-invoice__total-row'>
+                  <dt>{copy.transactions.htmlInvoice.tax}</dt>
+                  <dd>
+                    <MoneyField
+                      label={copy.transactions.htmlInvoice.tax}
+                      value={value.tax}
+                      manual={value.taxManual}
+                      readOnly={readOnly}
+                      calculated={amounts.tax || unavailable}
+                      overrideLabel={
+                        copy.transactions.htmlInvoice.manualOverride
+                      }
+                      restoreLabel={copy.transactions.htmlInvoice.useCalculated}
+                      invalidLabel={copy.transactions.htmlInvoice.invalidAmount}
+                      currencyUnit={currencyUnit}
+                      onChange={next => update('tax', next)}
+                      onToggleManual={() =>
+                        update('taxManual', !value.taxManual)
+                      }
+                    />
+                  </dd>
+                </div>
+                <div className='admin-html-invoice__total-row'>
+                  <dt>{copy.transactions.htmlInvoice.payable}</dt>
+                  <dd>
+                    <MoneyField
+                      label={copy.transactions.htmlInvoice.payable}
+                      value={value.payable}
+                      manual={value.payableManual}
+                      readOnly={readOnly}
+                      calculated={amounts.payable || unavailable}
+                      overrideLabel={
+                        copy.transactions.htmlInvoice.manualOverride
+                      }
+                      restoreLabel={copy.transactions.htmlInvoice.useCalculated}
+                      invalidLabel={copy.transactions.htmlInvoice.invalidAmount}
+                      currencyUnit={currencyUnit}
+                      onChange={next => update('payable', next)}
+                      onToggleManual={() =>
+                        update('payableManual', !value.payableManual)
+                      }
+                    />
+                  </dd>
+                </div>
+              </dl>
             </div>
-          </div>
-          {!readOnly && (
-            <p className='admin-html-invoice__notice'>
-              {conflictMessage ||
-                copy.transactions.htmlInvoice.previewUnavailable}
+            <p className='admin-html-invoice__currency'>
+              {copy.transactions.htmlInvoice.currency}
             </p>
-          )}
-          <div className='admin-html-invoice__actions'>
-            {readOnly && savedInvoice && (
-              <Button
-                variant='outline'
-                onClick={() => {
-                  if (documentRef.current)
-                    openInvoiceDocument(
-                      documentRef.current,
-                      copy.transactions.htmlInvoice.documentTitle,
-                      language === 'fa'
-                        ? 'چاپ / ذخیره PDF'
-                        : 'Print / save PDF',
-                      language === 'fa'
-                        ? 'لطفاً باز شدن پنجره جدید را مجاز کنید.'
-                        : 'Please allow pop-ups to open the invoice.'
-                    );
-                }}
-              >
-                {language === 'fa' ? 'باز کردن فاکتور' : 'Open invoice'}
-              </Button>
-            )}
-            <Button variant='outline' onClick={onClose}>
-              {copy.transactions.htmlInvoice.close}
-            </Button>
+
+            <div className='admin-html-invoice__signatures'>
+              <div className='admin-html-invoice__signature'>
+                {copy.transactions.htmlInvoice.sellerSignature}
+                {invoiceAssets.status === 'ready' && (
+                  <img
+                    className='admin-html-invoice__stamp'
+                    src={invoiceAssets.stampUrl}
+                    alt=''
+                  />
+                )}
+              </div>
+              <div className='admin-html-invoice__signature'>
+                {copy.transactions.htmlInvoice.buyerSignature}
+              </div>
+            </div>
             {!readOnly && (
-              <Button
-                disabled={
-                  submitting ||
-                  submissionBlocked ||
-                  !onSubmit ||
-                  !isInvoiceDraftValid(value)
-                }
-                onClick={() => onSubmit?.(value, amounts)}
-              >
-                {submitting
-                  ? copy.transactions.htmlInvoice.submitting
-                  : copy.transactions.htmlInvoice.submit}
-              </Button>
+              <p className='admin-html-invoice__notice'>
+                {conflictMessage ||
+                  copy.transactions.htmlInvoice.previewUnavailable}
+              </p>
             )}
+            <div className='admin-html-invoice__actions'>
+              {readOnly && savedInvoice && (
+                <Button
+                  variant='outline'
+                  disabled={invoiceAssets.status === 'loading'}
+                  onClick={() => {
+                    if (
+                      documentRef.current &&
+                      invoiceAssets.status !== 'loading'
+                    ) {
+                      openInvoiceDocument(
+                        documentRef.current,
+                        copy.transactions.htmlInvoice.documentTitle,
+                        language === 'fa'
+                          ? 'چاپ / ذخیره PDF'
+                          : 'Print / save PDF',
+                        language === 'fa'
+                          ? 'لطفاً باز شدن پنجره جدید را مجاز کنید.'
+                          : 'Please allow pop-ups to open the invoice.',
+                        invoiceAssets.status === 'ready'
+                          ? leaseForStandalonePrint()
+                          : undefined
+                      );
+                    }
+                  }}
+                >
+                  {language === 'fa' ? 'باز کردن فاکتور' : 'Open invoice'}
+                </Button>
+              )}
+              <Button variant='outline' onClick={onClose}>
+                {copy.transactions.htmlInvoice.close}
+              </Button>
+              {!readOnly && (
+                <Button
+                  disabled={
+                    submitting ||
+                    submissionBlocked ||
+                    !onSubmit ||
+                    !isInvoiceDraftValid(value)
+                  }
+                  onClick={() => onSubmit?.(value, amounts)}
+                >
+                  {submitting
+                    ? copy.transactions.htmlInvoice.submitting
+                    : copy.transactions.htmlInvoice.submit}
+                </Button>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      </>
     </SatrapDialog>
   );
 };

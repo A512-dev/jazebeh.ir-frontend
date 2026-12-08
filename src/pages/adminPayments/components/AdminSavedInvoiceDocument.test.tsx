@@ -63,6 +63,8 @@ it('renders saved values, sorts copied items, and converts tomans to rials exact
       invoice={completeInvoice}
       language='en'
       copy={getWalletCopy('en').invoicePreview}
+      logoUrl='blob:logo'
+      stampUrl='blob:stamp'
     />
   );
 
@@ -122,6 +124,8 @@ it('keeps incomplete invoices sparse and renders customer text as text', () => {
       invoice={invoice}
       language='fa'
       copy={getWalletCopy('fa').invoicePreview}
+      logoUrl='blob:logo'
+      stampUrl='blob:stamp'
     />
   );
 
@@ -176,6 +180,8 @@ it('keeps zero amounts present and converts safe integer values exactly', () => 
       invoice={invoice}
       language='en'
       copy={getWalletCopy('en').invoicePreview}
+      logoUrl='blob:logo'
+      stampUrl='blob:stamp'
     />
   );
 

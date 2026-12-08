@@ -198,6 +198,8 @@ export interface AdminPaymentsCopy {
       invalidQuantity: string;
       lookupLoading: string;
       lookupFailed: string;
+      assetsLoading: string;
+      assetsFailed: string;
       savedInvoice: string;
       deleting: string;
       deleteHtmlTitle: string;
@@ -465,11 +467,14 @@ const en: AdminPaymentsCopy = {
       iban: 'IBAN',
       accountNumber: 'Account number',
       accountName: 'Account name',
-      invalidAmount: 'Enter a rial amount divisible by 10 within the supported range.',
+      invalidAmount:
+        'Enter a rial amount divisible by 10 within the supported range.',
       invalidQuantity: 'Enter a valid decimal quantity.',
       lookupLoading: 'Checking saved invoice…',
       lookupFailed:
         'Could not verify the saved invoice. Refresh and try again.',
+      assetsLoading: 'Loading the invoice logo and stamp…',
+      assetsFailed: 'Could not load the invoice logo and stamp.',
       savedInvoice: 'View saved HTML invoice',
       deleting: 'Deleting…',
       deleteHtmlTitle: 'Delete saved HTML invoice?',
@@ -743,6 +748,8 @@ const fa: AdminPaymentsCopy = {
       invalidQuantity: 'تعداد اعشاری معتبر وارد کنید.',
       lookupLoading: 'در حال بررسی فاکتور ذخیره‌شده…',
       lookupFailed: 'بررسی فاکتور ذخیره‌شده انجام نشد. دوباره تلاش کنید.',
+      assetsLoading: 'در حال دریافت نشان و مهر فاکتور…',
+      assetsFailed: 'دریافت نشان و مهر فاکتور انجام نشد.',
       savedInvoice: 'مشاهده فاکتور HTML ذخیره‌شده',
       deleting: 'در حال حذف…',
       deleteHtmlTitle: 'فاکتور HTML ذخیره‌شده حذف شود؟',

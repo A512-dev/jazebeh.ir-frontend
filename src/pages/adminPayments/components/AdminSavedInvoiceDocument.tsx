@@ -8,6 +8,8 @@ interface AdminSavedInvoiceDocumentProps {
   invoice: TransactionInvoice;
   language: 'en' | 'fa';
   copy: WalletInvoicePreviewTranslations;
+  logoUrl?: string;
+  stampUrl?: string;
 }
 
 const hasValue = (value: unknown): boolean =>
@@ -69,6 +71,8 @@ const AdminSavedInvoiceDocument: React.FC<AdminSavedInvoiceDocumentProps> = ({
   invoice,
   language,
   copy,
+  logoUrl,
+  stampUrl,
 }) => {
   const items = [...(invoice.items || [])].sort(
     (first, second) => first.position - second.position
@@ -111,11 +115,15 @@ const AdminSavedInvoiceDocument: React.FC<AdminSavedInvoiceDocumentProps> = ({
     >
       <div className='admin-html-invoice__sheet'>
         <header className='admin-html-invoice__header'>
-          <img
-            className='admin-html-invoice__logo'
-            src='/assets/invoice-logo.png'
-            alt='Jazebeh'
-          />
+          {logoUrl ? (
+            <img
+              className='admin-html-invoice__logo'
+              src={logoUrl}
+              alt='Jazebeh'
+            />
+          ) : (
+            <span className='admin-html-invoice__logo' aria-hidden='true' />
+          )}
           <div>
             <h1 className='admin-html-invoice__title'>{copy.documentTitle}</h1>
             <p className='admin-html-invoice__company'>
@@ -371,11 +379,13 @@ const AdminSavedInvoiceDocument: React.FC<AdminSavedInvoiceDocumentProps> = ({
         <div className='admin-html-invoice__signatures'>
           <div className='admin-html-invoice__signature'>
             {copy.sellerSignature}
-            <img
-              className='admin-html-invoice__stamp'
-              src='/assets/invoice-stamp.png'
-              alt=''
-            />
+            {stampUrl && (
+              <img
+                className='admin-html-invoice__stamp'
+                src={stampUrl}
+                alt=''
+              />
+            )}
           </div>
           <div className='admin-html-invoice__signature'>
             {copy.buyerSignature}

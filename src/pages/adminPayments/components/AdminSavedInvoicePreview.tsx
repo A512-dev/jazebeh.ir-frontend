@@ -3,6 +3,7 @@ import SatrapDialog from '../../../components/admin/SatrapDialog';
 import { openInvoiceDocument } from '../../../utils/invoiceDocument/openInvoiceDocument';
 import { TransactionInvoice } from '../../../types/payments';
 import { WalletInvoicePreviewTranslations } from '../../wallet/translations';
+import { useAdminInvoiceAssets } from '../hooks/useAdminInvoiceAssets';
 import AdminSavedInvoiceDocument from './AdminSavedInvoiceDocument';
 
 export type AdminSavedInvoicePreviewState =
@@ -35,6 +36,7 @@ const AdminSavedInvoicePreview: React.FC<AdminSavedInvoicePreviewProps> = ({
   onRetry,
 }) => {
   const documentRef = useRef<HTMLDivElement>(null);
+  const { state: assets, leaseForStandalonePrint } = useAdminInvoiceAssets();
   const open = state.status !== 'closed';
 
   const errorMessage =
@@ -47,12 +49,13 @@ const AdminSavedInvoicePreview: React.FC<AdminSavedInvoicePreviewProps> = ({
       : '';
 
   const openStandaloneDocument = () => {
-    if (!documentRef.current) return;
+    if (!documentRef.current || assets.status === 'loading') return;
     openInvoiceDocument(
       documentRef.current,
       copy.documentTitle,
       copy.print,
-      copy.blockedPopup
+      copy.blockedPopup,
+      assets.status === 'ready' ? leaseForStandalonePrint() : undefined
     );
   };
 
@@ -80,17 +83,31 @@ const AdminSavedInvoicePreview: React.FC<AdminSavedInvoicePreviewProps> = ({
       )}
 
       {state.status === 'ready' && (
-        <div
-          ref={documentRef}
-          dir={language === 'fa' ? 'rtl' : 'ltr'}
-          lang={language}
-        >
-          <AdminSavedInvoiceDocument
-            invoice={state.invoice}
-            language={language}
-            copy={copy}
-          />
-        </div>
+        <>
+          {state.status === 'ready' && assets.status === 'loading' && (
+            <p className='py-4 text-center text-gray-700' role='status'>
+              {copy.loading}
+            </p>
+          )}
+          {state.status === 'ready' && assets.status === 'error' && (
+            <p className='py-4 text-center text-red-700' role='alert'>
+              {copy.loadFailed}
+            </p>
+          )}
+          <div
+            ref={documentRef}
+            dir={language === 'fa' ? 'rtl' : 'ltr'}
+            lang={language}
+          >
+            <AdminSavedInvoiceDocument
+              invoice={state.invoice}
+              language={language}
+              copy={copy}
+              logoUrl={assets.status === 'ready' ? assets.logoUrl : undefined}
+              stampUrl={assets.status === 'ready' ? assets.stampUrl : undefined}
+            />
+          </div>
+        </>
       )}
 
       {open && (
@@ -99,6 +116,7 @@ const AdminSavedInvoicePreview: React.FC<AdminSavedInvoicePreviewProps> = ({
             <button
               type='button'
               onClick={openStandaloneDocument}
+              disabled={assets.status === 'loading'}
               className='inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-5 py-2 text-sm font-medium text-white hover:bg-sky-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700'
             >
               {copy.openInvoice}

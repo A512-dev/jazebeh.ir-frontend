@@ -19,13 +19,27 @@ export function openInvoiceDocument(
   source: HTMLElement,
   title: string,
   printLabel: string,
-  blockedMessage: string
+  blockedMessage: string,
+  options: {
+    blobUrlsToRevoke?: string[];
+    onResourcesReleased?: () => void;
+  } = {}
 ): void {
+  let resourcesReleased = false;
+  const releaseResources = () => {
+    if (resourcesReleased) return;
+    resourcesReleased = true;
+    options.blobUrlsToRevoke?.forEach(url => URL.revokeObjectURL(url));
+    options.onResourcesReleased?.();
+  };
+
   const page = window.open('', '_blank');
   if (!page) {
+    releaseResources();
     window.alert(blockedMessage);
     return;
   }
+  page.addEventListener?.('beforeunload', releaseResources, { once: true });
 
   const doc = page.document;
   doc.title = title;
@@ -87,5 +101,24 @@ export function openInvoiceDocument(
     )
     .forEach(element => element.remove());
   doc.body.append(toolbar, copy);
+  const images = Array.from(doc.images);
+  button.disabled = images.some(
+    image => !image.complete || image.naturalWidth === 0
+  );
+  const imageLoads = images.map(
+    image =>
+      new Promise<boolean>(resolve => {
+        if (image.complete) {
+          resolve(image.naturalWidth > 0);
+          return;
+        }
+        image.addEventListener('load', () => resolve(true), { once: true });
+        image.addEventListener('error', () => resolve(false), { once: true });
+      })
+  );
+  void Promise.all(imageLoads).then(results => {
+    button.disabled = results.some(loaded => !loaded);
+    releaseResources();
+  });
   page.focus();
 }
