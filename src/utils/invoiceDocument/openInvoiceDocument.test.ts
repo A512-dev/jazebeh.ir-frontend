@@ -1,4 +1,6 @@
 import { expect, it, jest } from '@jest/globals';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { openInvoiceDocument } from './openInvoiceDocument';
 
 it('opens a read-only document and prints only when its button is clicked', () => {
@@ -41,4 +43,36 @@ it('reports a blocked pop-up', () => {
   expect(alert).toHaveBeenCalledWith('Blocked');
   open.mockRestore();
   alert.mockRestore();
+});
+
+it('keeps copied and read-only amounts visible while hiding currency labels', () => {
+  const style = document.createElement('style');
+  style.textContent = readFileSync(
+    join(process.cwd(), 'src/utils/invoiceDocument/adminDocument.css'),
+    'utf8'
+  );
+  document.head.append(style);
+  const container = document.createElement('div');
+  container.className = 'invoice-document';
+  container.innerHTML = `
+    <div class="admin-html-invoice__money-value"><span class="admin-html-invoice__input">123</span><span>rial</span></div>
+    <div class="admin-html-invoice__money-value"><span>456</span><span>rial</span></div>
+    <div class="admin-html-invoice__money-value"><span>Unavailable</span></div>
+  `;
+  document.body.append(container);
+
+  const rows = container.querySelectorAll('.admin-html-invoice__money-value');
+  rows.forEach(row => {
+    expect(window.getComputedStyle(row.firstElementChild!).display).not.toBe(
+      'none'
+    );
+    if (row.children.length > 1) {
+      expect(window.getComputedStyle(row.lastElementChild!).display).toBe(
+        'none'
+      );
+    }
+  });
+
+  container.remove();
+  style.remove();
 });

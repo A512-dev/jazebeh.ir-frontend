@@ -179,7 +179,7 @@
   min-width: 0;
 }
 .invoice-document .admin-html-invoice__money-field .admin-html-invoice__label,
-.invoice-document .admin-html-invoice__money-value span {
+.invoice-document .admin-html-invoice__money-value > span:not(:first-child) {
   display: none;
 }
 .invoice-document .admin-html-invoice__currency {
