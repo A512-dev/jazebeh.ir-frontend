@@ -135,6 +135,11 @@ const openHtmlInvoice = async (record: HTMLElement) => {
 };
 
 describe('transaction mobile records', () => {
+  it('displays the assumed tax-inclusive amount in both transaction layouts', () => {
+    render(<AdminTransactionsSection />);
+    expect(screen.getAllByText('110 IRR')).toHaveLength(4);
+  });
+
   it('expands multiple records and resets expansion on page change', async () => {
     render(<AdminTransactionsSection />);
     await waitForLookups();
