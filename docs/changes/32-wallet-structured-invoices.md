@@ -85,4 +85,27 @@
 
 ### Outstanding
 
-- Batch 5 remains: integration tests, final verification, and handoff review.
+- Manual browser validation remains: desktop and mobile layouts in Persian and English, dialog close and keyboard focus, wide item-table scrolling, standalone new-tab rendering, browser Print / Save as PDF, and page continuation for long invoices.
+- Existing admin invoice and wallet proforma smoke checks still need a browser environment.
+
+## Batch 5 — Integration tests and final review
+
+### Completed
+
+- Confirmed the history integration coverage exercises all four invoice states, transaction UUID routing, file download, issuance guards and duplicate clicks, cooldown feedback, conflict refresh, current-page refresh, and queued refresh during an active history fetch.
+- Confirmed preview lifecycle coverage for changed saved values after reopening, closing during a request, switching transactions, retry, and authentication changes. Document tests cover complete and incomplete saved invoices; the existing standalone invoice document utility tests are included in the focused run.
+- Fixed the `onRefresh` Jest mock typings so the history integration tests satisfy the component's `void | Promise<void>` callback contract.
+- Refreshed Graphify and reviewed the final source diff. The only pending source change is that test typing fix; no unrelated changes were found.
+
+### Checks
+
+- Focused customer API, history, refresh, preview, document, print utility, translations, and wallet page suite — passed (9 suites, 63 tests).
+- `npm run type-check` — passed.
+- ESLint on changed application and test files — passed. Including the unchanged `openInvoiceDocument.test.ts` in the ESLint command reports its existing `jest/no-conditional-expect` at line 70; the utility test itself passes in the focused test run.
+- Prettier check and `git diff --check` — passed.
+- `graphify update .` — completed; no graph topology changes were detected.
+
+### Outstanding
+
+- Browser-only layout, dialog focus, new-tab, print/PDF, long-document pagination, and admin/proforma smoke checks listed above require a browser preview environment.
+- Changes remain uncommitted pending confirmation for Batch 5.

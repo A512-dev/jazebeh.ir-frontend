@@ -56,7 +56,7 @@ const defaultProps = (items: TransactionHistoryItem[]) => ({
   formatDatetime: () => 'date',
   onNext: jest.fn(),
   onPrev: jest.fn(),
-  onRefresh: jest.fn(() => undefined),
+  onRefresh: jest.fn<void | Promise<void>, []>(() => undefined),
   onViewInvoice: jest.fn(),
   copy: getWalletCopy('en'),
 });
@@ -222,7 +222,7 @@ it('prevents duplicate invoice issuance while a request is pending', async () =>
 it.each(['CONFLICT_ERROR', 'INVOICE_ALREADY_ASSIGNED'])(
   'shows conflict feedback and refreshes history for %s',
   async errorCode => {
-    const refresh = jest.fn(() => undefined);
+    const refresh = jest.fn<void | Promise<void>, []>(() => undefined);
     jest.spyOn(apiService, 'notifyInvoiceIssueRequest').mockResolvedValue({
       success: false,
       message: 'invoice conflict',
@@ -245,7 +245,7 @@ it.each(['CONFLICT_ERROR', 'INVOICE_ALREADY_ASSIGNED'])(
 );
 
 it('preserves cooldown feedback without refreshing history', async () => {
-  const refresh = jest.fn(() => undefined);
+  const refresh = jest.fn<void | Promise<void>, []>(() => undefined);
   jest.spyOn(apiService, 'notifyInvoiceIssueRequest').mockResolvedValue({
     success: false,
     message: 'rate limited',
