@@ -550,6 +550,13 @@ describe('transaction mobile records', () => {
     );
 
     await screen.findByText('Saved service');
+    await waitFor(() => {
+      expect(
+        within(screen.getAllByRole('article')[0]).getByRole('button', {
+          name: 'Delete saved HTML invoice?',
+        })
+      ).toBeTruthy();
+    });
     expect(screen.getByText('321')).toBeTruthy();
     expect(
       screen.queryByRole('textbox', { name: 'Goods / service 1' })
@@ -726,5 +733,91 @@ describe('transaction mobile records', () => {
       ).toBeTruthy();
     });
     expect(getInvoice).toHaveBeenCalledWith('one');
+  });
+
+  it('deletes a structured invoice before enabling either replacement action', async () => {
+    mockInvoiceListId = 43;
+    const savedInvoice = {
+      id: 43,
+      invoice_number: 655,
+      transaction_uuid: 'one',
+      invoice_date: '1404-09-17',
+      seller_name: 'Persisted seller',
+      created_at: '2025-12-08T10:00:00Z',
+      updated_at: '2025-12-08T10:00:00Z',
+      items: [],
+    };
+    let firstTransactionLookups = 0;
+    (adminPaymentsApi as any).getTransactionInvoice = (uuid: string) => {
+      if (uuid !== 'one') {
+        return Promise.resolve({
+          success: false,
+          message: 'Not found',
+          error: { code: 'TRANSACTION_INVOICE_NOT_FOUND' },
+        });
+      }
+      firstTransactionLookups += 1;
+      return Promise.resolve(
+        firstTransactionLookups <= 1
+          ? { success: true, message: 'OK', data: savedInvoice }
+          : {
+              success: false,
+              message: 'Not found',
+              error: { code: 'TRANSACTION_INVOICE_NOT_FOUND' },
+            }
+      );
+    };
+    let deleteCalled = false;
+    (adminPaymentsApi as any).deleteTransactionInvoice = () => {
+      deleteCalled = true;
+      mockInvoiceListId = null;
+      return Promise.resolve({ success: true, message: 'Deleted', data: null });
+    };
+
+    render(<AdminTransactionsSection />);
+    await waitFor(() => {
+      expect(
+        within(screen.getAllByRole('article')[0]).getByRole('button', {
+          name: 'View saved HTML invoice',
+        })
+      ).toBeTruthy();
+    });
+    fireEvent.click(
+      within(screen.getAllByRole('article')[0]).getByRole('button', {
+        name: 'View saved HTML invoice',
+      })
+    );
+    await screen.findByText('1404-09-17');
+    fireEvent.click(
+      within(screen.getAllByRole('article')[0]).getByRole('button', {
+        name: 'Delete saved HTML invoice?',
+      })
+    );
+    expect(screen.getByText('Delete saved HTML invoice?')).toBeTruthy();
+    const deleteButtons = screen.getAllByRole('button', {
+      name: 'Delete invoice',
+    });
+    fireEvent.click(deleteButtons[deleteButtons.length - 1]);
+
+    await waitFor(() => {
+      expect(
+        within(screen.getAllByRole('article')[0]).getByRole('button', {
+          name: 'Create HTML invoice',
+        })
+      ).toBeTruthy();
+    });
+    expect(deleteCalled).toBe(true);
+    expect(
+      (
+        within(screen.getAllByRole('article')[0]).getByRole('button', {
+          name: 'Attach',
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(false);
+    expect(
+      within(screen.getAllByRole('article')[0]).getByRole('button', {
+        name: 'Attach',
+      })
+    ).toBeTruthy();
   });
 });

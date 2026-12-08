@@ -554,6 +554,37 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
       }
       return;
     }
+    htmlMutationRef.current = transaction.uuid;
+    setHtmlMutationUuid(transaction.uuid);
+    try {
+      const response = await adminPaymentsApi.deleteTransactionInvoice(
+        transaction.uuid
+      );
+      if (response.success) {
+        setHtmlConflictUuid(null);
+        setDeleteTarget(null);
+        setTransactionInvoiceId(transaction.uuid, null);
+        setInvoiceLookup(transaction.uuid, { status: 'absent' });
+        await Promise.all([
+          lookupTransactionInvoice(transaction.uuid, true),
+          loadTransactions(),
+        ]);
+        showSuccess(copy.transactions.htmlInvoice.deleted, TOAST_DURATION_MS);
+        return;
+      }
+      if (response.error?.code === 'TRANSACTION_INVOICE_CONFLICT') {
+        await lookupTransactionInvoice(transaction.uuid, true);
+      }
+      showError(
+        response.message || copy.transactions.htmlInvoice.deleteFailed,
+        TOAST_DURATION_MS
+      );
+    } catch {
+      showError(copy.transactions.htmlInvoice.deleteFailed, TOAST_DURATION_MS);
+    } finally {
+      htmlMutationRef.current = null;
+      setHtmlMutationUuid(null);
+    }
   };
 
   useEffect(() => {
@@ -768,6 +799,20 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                     <Trash2 className='h-4 w-4' />
                   </Button>
                 )}
+                {hasHtml && !invoiceConflict && !invalidFile && (
+                  <Button
+                    size='sm'
+                    variant='outline'
+                    className='min-h-11'
+                    onClick={() =>
+                      setDeleteTarget({ transaction: item, format: 'html' })
+                    }
+                    aria-label={copy.transactions.htmlInvoice.deleteHtmlTitle}
+                    disabled={htmlMutationUuid === item.uuid}
+                  >
+                    <Trash2 className='h-4 w-4' />
+                  </Button>
+                )}
               </div>
             </article>
           );
@@ -919,6 +964,25 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                       >
                         <FileText className='h-4 w-4' />
                       </Button>
+                      {hasHtml && !invoiceConflict && !invalidFile && (
+                        <Button
+                          size='sm'
+                          variant='outline'
+                          onClick={() =>
+                            setDeleteTarget({
+                              transaction: item,
+                              format: 'html',
+                            })
+                          }
+                          title={copy.transactions.htmlInvoice.deleteHtmlTitle}
+                          aria-label={
+                            copy.transactions.htmlInvoice.deleteHtmlTitle
+                          }
+                          disabled={htmlMutationUuid === item.uuid}
+                        >
+                          <Trash2 className='h-4 w-4' />
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>
