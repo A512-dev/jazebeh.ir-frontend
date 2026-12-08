@@ -319,9 +319,6 @@ const AdminDepositReceiptsSection: React.FC<
               <th className='px-3 py-2 min-w-[200px]'>
                 {copy.receipts.table.note}
               </th>
-              <th className='px-3 py-2 min-w-[200px]'>
-                {copy.receipts.table.reason}
-              </th>
               <th className='px-3 py-2'>{copy.receipts.table.download}</th>
               <th className='px-3 py-2'>{copy.receipts.table.approve}</th>
               <th className='px-3 py-2'>{copy.receipts.table.reject}</th>
@@ -356,11 +353,6 @@ const AdminDepositReceiptsSection: React.FC<
                 <td className='px-3 py-2 min-w-[200px] max-w-xs whitespace-pre-wrap break-words'>
                   {renderNote(item.note)}
                 </td>
-                <td className='px-3 py-2 min-w-[200px]'>
-                  {item.rejection_note || item.status_reason || (
-                    <span className='text-gray-400'>-</span>
-                  )}
-                </td>
                 <td className='px-3 py-2'>
                   <Button
                     size='sm'
@@ -394,10 +386,7 @@ const AdminDepositReceiptsSection: React.FC<
             ))}
             {items.length === 0 && !loading && (
               <tr>
-                <td
-                  className='px-3 py-4 text-center text-gray-500'
-                  colSpan={10}
-                >
+                <td className='px-3 py-4 text-center text-gray-500' colSpan={9}>
                   {copy.receipts.noData}
                 </td>
               </tr>
