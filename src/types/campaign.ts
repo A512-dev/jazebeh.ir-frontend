@@ -445,6 +445,11 @@ export interface ListSmartTargetingTagsParams {
   sort_direction?: SmartTargetingSortDirection;
 }
 
+export interface ListBundleSmartTargetingTagsParams extends ListSmartTargetingTagsParams {
+  /** Restrict results to this owned campaign's saved selection in the bundle. */
+  selected_campaign_uuid?: string;
+}
+
 export interface ListSmartTargetingTagsResponse {
   items: SmartTargetingTagItem[];
   pagination: PaginationInfo;
@@ -473,7 +478,7 @@ export interface SmartTargetingSelectionResponse {
 }
 
 export interface StartSmartTargetingCapacityCalculationRequest {
-  /** An empty or omitted UI selection is serialized explicitly as A+B+C. */
+  /** At least one score class must be selected before requesting capacity. */
   score_classes?: AudienceGrade[];
 }
 

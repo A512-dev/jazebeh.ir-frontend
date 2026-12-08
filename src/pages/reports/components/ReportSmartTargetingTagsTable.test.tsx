@@ -82,6 +82,7 @@ const response = (items = [tag()], page = 1, totalPages = 1) => ({
   } as ListSmartTargetingTagsResponse,
 });
 const props = () => ({
+  campaignUuid: 'campaign-uuid',
   bundleId: 494,
   accessToken: 'token',
   selectedTagIds: [8],
@@ -93,6 +94,7 @@ beforeEach(() => {
   mockLanguage = 'en';
 });
 afterEach(() => {
+  jest.useRealTimers();
   jest.restoreAllMocks();
 });
 
@@ -408,29 +410,40 @@ it('integrates in Performance, uses the row UUID and ignores stale selection aft
   expect(selection).toHaveBeenCalledTimes(2);
 });
 
-it('filters selections across bundle pages, combines search, and restores all tags', async () => {
+it('requests selected tags once with server-side filtering and combines search and capacity', async () => {
   const list = jest
     .spyOn(apiService, 'listBundleSmartTargetingTags')
     .mockImplementation(async (_id, query) => {
-      if (query.page_size !== 100) return response([tag(7)], 1, 3);
-      if (query.search) return response([tag(8)], 1, 1);
-      return response(
-        [tag(query.page === 1 ? 7 : query.page === 2 ? 8 : 9)],
-        query.page,
-        3
-      );
+      if (!query.selected_campaign_uuid) return response([tag(7)]);
+      return response(query.search ? [tag(8)] : [tag(8), tag(9)]);
     });
   render(
     <ReportSmartTargetingTagsTable {...props()} selectedTagIds={[8, 9]} />
   );
-  await screen.findByRole('row', { name: /Tag 7/ });
+  fireEvent.change(screen.getByRole('spinbutton'), {
+    target: { value: '500' },
+  });
+  await waitFor(() =>
+    expect(list).toHaveBeenLastCalledWith(
+      494,
+      expect.objectContaining({ capacity: 500 }),
+      expect.any(AbortSignal)
+    )
+  );
+  const calls = list.mock.calls.length;
   fireEvent.click(screen.getByRole('checkbox', { name: 'Selected tags only' }));
   await screen.findByRole('row', { name: /Tag 9/ });
   expect(screen.queryByRole('row', { name: /Tag 7/ })).toBeNull();
   expect(screen.getByRole('row', { name: /Tag 8/ })).toBeTruthy();
-  expect(list).toHaveBeenCalledWith(
+  expect(list).toHaveBeenCalledTimes(calls + 1);
+  expect(list).toHaveBeenLastCalledWith(
     494,
-    expect.objectContaining({ page: 3, page_size: 100 }),
+    expect.objectContaining({
+      page: 1,
+      page_size: 20,
+      capacity: 500,
+      selected_campaign_uuid: 'campaign-uuid',
+    }),
     expect.any(AbortSignal)
   );
   fireEvent.change(screen.getByRole('searchbox'), {
@@ -442,11 +455,20 @@ it('filters selections across bundle pages, combines search, and restores all ta
   expect(screen.getByRole('row', { name: /Tag 8/ })).toBeTruthy();
   expect(list).toHaveBeenLastCalledWith(
     494,
-    expect.objectContaining({ search: 'health', page: 1, page_size: 100 }),
+    expect.objectContaining({
+      search: 'health',
+      capacity: 500,
+      page: 1,
+      page_size: 20,
+      selected_campaign_uuid: 'campaign-uuid',
+    }),
     expect.any(AbortSignal)
   );
   fireEvent.click(screen.getByRole('checkbox', { name: 'Selected tags only' }));
   await screen.findByRole('row', { name: /Tag 7/ });
+  expect(list.mock.calls[list.mock.calls.length - 1][1]).not.toHaveProperty(
+    'selected_campaign_uuid'
+  );
 });
 
 it('shows an empty selected filter without fetching and disables it until selection is known', async () => {
@@ -481,35 +503,267 @@ it('shows an empty selected filter without fetching and disables it until select
   expect(list).toHaveBeenCalledTimes(calls);
 });
 
-it('paginates selected results from cache without scanning the bundle again', async () => {
-  const items = Array.from({ length: 25 }, (_, index) => tag(index + 1));
+it('loads only the requested selected page instead of scanning the catalog', async () => {
+  const items = Array.from({ length: 11 }, (_, index) => tag(index + 1));
   const list = jest
     .spyOn(apiService, 'listBundleSmartTargetingTags')
-    .mockResolvedValue(response(items));
+    .mockImplementation(async (_id, query) => {
+      if (!query.selected_campaign_uuid) return response([tag(99)]);
+      const result = response(
+        items.slice(
+          (query.page - 1) * query.page_size,
+          query.page * query.page_size
+        ),
+        query.page,
+        2
+      );
+      result.data.pagination.total_items = items.length;
+      return result;
+    });
   render(
     <ReportSmartTargetingTagsTable
       {...props()}
       selectedTagIds={items.map(row => row.tag_id)}
     />
   );
-  await screen.findByRole('row', { name: /Tag 25/ });
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Selected tags only' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Rows per page' }), {
+    target: { value: '10' },
+  });
   await waitFor(() =>
-    expect(screen.queryByRole('row', { name: /Tag 25/ })).toBeNull()
+    expect(list).toHaveBeenLastCalledWith(
+      494,
+      expect.objectContaining({ page_size: 10, search: '' }),
+      expect.any(AbortSignal)
+    )
   );
+  const calls = list.mock.calls.length;
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Selected tags only' }));
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(calls + 1));
   await waitFor(() =>
     expect(
       (screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement)
         .disabled
     ).toBe(false)
   );
-  const calls = list.mock.calls.length;
+  expect(screen.queryByRole('row', { name: /Tag 11/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  await screen.findByRole('row', { name: /Tag 25/ });
-  expect(list).toHaveBeenCalledTimes(calls);
+  await screen.findByRole('row', { name: /Tag 11/ });
+  expect(list).toHaveBeenCalledTimes(calls + 2);
+  expect(list).toHaveBeenLastCalledWith(
+    494,
+    expect.objectContaining({
+      page: 2,
+      page_size: 10,
+      selected_campaign_uuid: 'campaign-uuid',
+    }),
+    expect.any(AbortSignal)
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
   await waitFor(() =>
-    expect(screen.queryByRole('row', { name: /Tag 25/ })).toBeNull()
+    expect(screen.queryByRole('row', { name: /Tag 11/ })).toBeNull()
   );
-  expect(list).toHaveBeenCalledTimes(calls);
+  expect(list).toHaveBeenCalledTimes(calls + 3);
+  expect(
+    list.mock.calls
+      .filter(([, query]) => query.selected_campaign_uuid)
+      .every(([, query]) => query.page_size === 10)
+  ).toBe(true);
+});
+
+it('refreshes from page one without retaining old pages and preserves the active filters', async () => {
+  let refreshed = false;
+  const list = jest
+    .spyOn(apiService, 'listBundleSmartTargetingTags')
+    .mockImplementation(async (_id, query) =>
+      response(
+        [
+          {
+            ...tag(query.page + (refreshed ? 2 : 0)),
+            test_phase_avg_ctr: refreshed ? 0.75 : 0.1,
+          },
+        ],
+        query.page,
+        3
+      )
+    );
+  render(<ReportSmartTargetingTagsTable {...props()} />);
+  fireEvent.change(screen.getByRole('searchbox'), {
+    target: { value: 'health' },
+  });
+  fireEvent.change(screen.getByRole('spinbutton'), {
+    target: { value: '500' },
+  });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), {
+    target: { value: 'overall_avg_ctr' },
+  });
+  await waitFor(() =>
+    expect(list).toHaveBeenLastCalledWith(
+      494,
+      expect.objectContaining({
+        search: 'health',
+        capacity: 500,
+        sort_by: 'overall_avg_ctr',
+        page: 1,
+      }),
+      expect.any(AbortSignal)
+    )
+  );
+  await screen.findByRole('row', { name: /Tag 1/ });
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  await screen.findByRole('row', { name: /Tag 2/ });
+  refreshed = true;
+  const calls = list.mock.calls.length;
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  const row = await screen.findByRole('row', { name: /Tag 3/ });
+  expect(within(row).getByText('75%')).toBeTruthy();
+  expect(screen.queryByRole('row', { name: /Tag [12]/ })).toBeNull();
+  expect(list).toHaveBeenCalledTimes(calls + 1);
+  expect(list).toHaveBeenLastCalledWith(
+    494,
+    expect.objectContaining({
+      page: 1,
+      page_size: 20,
+      search: 'health',
+      capacity: 500,
+      sort_by: 'overall_avg_ctr',
+      sort_direction: 'desc',
+    }),
+    expect.any(AbortSignal)
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  await screen.findByRole('row', { name: /Tag 4/ });
+  expect(screen.getByRole('row', { name: /Tag 3/ })).toBeTruthy();
+  expect(screen.queryByRole('row', { name: /Tag [12]/ })).toBeNull();
+});
+
+it('refreshes selected-only results from the server when the result set shrinks', async () => {
+  const original = Array.from({ length: 11 }, (_, index) => tag(index + 1));
+  let refreshed = false;
+  const list = jest
+    .spyOn(apiService, 'listBundleSmartTargetingTags')
+    .mockImplementation(async (_id, query) => {
+      if (!query.selected_campaign_uuid) return response([tag(99)]);
+      const items = refreshed
+        ? [{ ...tag(1), test_phase_avg_ctr: 0.88 }]
+        : original;
+      const result = response(
+        items.slice(
+          (query.page - 1) * query.page_size,
+          query.page * query.page_size
+        ),
+        query.page,
+        Math.ceil(items.length / query.page_size)
+      );
+      result.data.pagination.total_items = items.length;
+      return result;
+    });
+  render(
+    <ReportSmartTargetingTagsTable
+      {...props()}
+      selectedTagIds={original.map(row => row.tag_id)}
+    />
+  );
+  fireEvent.change(screen.getByRole('combobox', { name: 'Rows per page' }), {
+    target: { value: '10' },
+  });
+  await waitFor(() =>
+    expect(list).toHaveBeenLastCalledWith(
+      494,
+      expect.objectContaining({ search: '', page_size: 10 }),
+      expect.any(AbortSignal)
+    )
+  );
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Selected tags only' }));
+  await waitFor(() =>
+    expect(
+      (screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement)
+        .disabled
+    ).toBe(false)
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  await screen.findByRole('row', { name: /Tag 11/ });
+  refreshed = true;
+  const calls = list.mock.calls.length;
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await waitFor(() =>
+    expect(
+      within(screen.getByRole('row', { name: /Tag 1\b/ })).getByText('88%')
+    ).toBeTruthy()
+  );
+  expect(screen.queryByRole('row', { name: /Tag 11/ })).toBeNull();
+  expect(
+    (
+      screen.getByRole('checkbox', {
+        name: 'Selected tags only',
+      }) as HTMLInputElement
+    ).checked
+  ).toBe(true);
+  expect(
+    (screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement).disabled
+  ).toBe(true);
+  expect(list).toHaveBeenCalledTimes(calls + 1);
+  expect(list).toHaveBeenLastCalledWith(
+    494,
+    expect.objectContaining({
+      page: 1,
+      page_size: 10,
+      selected_campaign_uuid: 'campaign-uuid',
+    }),
+    expect.any(AbortSignal)
+  );
+});
+
+it('rejects negative, fractional and unsafe capacities locally and recovers for zero, the safe maximum and clearing', async () => {
+  jest.useFakeTimers();
+  const list = jest
+    .spyOn(apiService, 'listBundleSmartTargetingTags')
+    .mockResolvedValue(response());
+  render(<ReportSmartTargetingTagsTable {...props()} />);
+  await act(async () => {
+    jest.advanceTimersByTime(300);
+  });
+  list.mockClear();
+  const input = screen.getByRole('spinbutton');
+  expect(input.getAttribute('min')).toBe('0');
+  expect(input.getAttribute('max')).toBe(String(Number.MAX_SAFE_INTEGER));
+  for (const value of [
+    '-1',
+    '0.5',
+    '1.0000000000000001',
+    '9007199254740991.1',
+    '9007199254740992',
+    '1e100',
+  ]) {
+    fireEvent.change(input, { target: { value } });
+    await act(async () => {
+      jest.advanceTimersByTime(350);
+    });
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Enter a whole number between 0 and'
+    );
+    expect(list).not.toHaveBeenCalled();
+  }
+  for (const value of [
+    '0',
+    '1.0',
+    '1e3',
+    String(Number.MAX_SAFE_INTEGER),
+    '',
+  ]) {
+    fireEvent.change(input, { target: { value } });
+    await act(async () => {
+      jest.advanceTimersByTime(350);
+    });
+    expect(input.getAttribute('aria-invalid')).toBe('false');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(list).toHaveBeenLastCalledWith(
+      494,
+      expect.objectContaining({
+        page: 1,
+        capacity: value === '' ? undefined : Number(value),
+      }),
+      expect.any(AbortSignal)
+    );
+  }
 });

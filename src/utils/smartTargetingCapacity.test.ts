@@ -39,7 +39,28 @@ describe('Smart Targeting exact-capacity helpers', () => {
 
     expect(normalized?.usable_unique_audience_count).toBe(0);
     expect(
+      isCurrentUsableSmartTargetingCapacity(
+        normalized,
+        [10, 20],
+        ['A', 'B', 'C']
+      )
+    ).toBe(true);
+  });
+
+  it('rejects cleared local classes while accepting legacy all-class responses with an explicit selection', () => {
+    const normalized = normalizeSmartTargetingCapacityCalculation({
+      ...calculation,
+      selected_score_classes: [],
+    });
+    expect(
       isCurrentUsableSmartTargetingCapacity(normalized, [10, 20], [])
+    ).toBe(false);
+    expect(
+      isCurrentUsableSmartTargetingCapacity(
+        normalized,
+        [10, 20],
+        ['A', 'B', 'C']
+      )
     ).toBe(true);
   });
 

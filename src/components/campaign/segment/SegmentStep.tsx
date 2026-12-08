@@ -1117,7 +1117,7 @@ const LevelStep: React.FC<{
         isCurrentUsableSmartTargetingCapacity(
           next,
           current.selectedTagIds,
-          next?.selected_score_classes
+          current.smartTargetingScoreClasses
         );
       if (
         JSON.stringify(current.smartTargetingCapacityCalculation ?? null) ===
@@ -1136,15 +1136,7 @@ const LevelStep: React.FC<{
                 smartTargetingExactCapacityInvalidatedCalculationId: null,
                 smartTargetingExactCapacityFreshCalculationId: null,
                 smartTargetingExactCapacityInputKey:
-                  getSmartTargetingExactCapacityInputKey({
-                    ...campaign,
-                    segment: {
-                      ...current,
-                      smartTargetingScoreClasses:
-                        next?.selected_score_classes ??
-                        current.smartTargetingScoreClasses,
-                    },
-                  }),
+                  getSmartTargetingExactCapacityInputKey(campaign),
               }
             : {}),
         },

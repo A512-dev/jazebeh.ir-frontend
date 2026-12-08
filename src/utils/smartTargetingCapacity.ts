@@ -9,6 +9,15 @@ export const SMART_TARGETING_CAPACITY_POLL_INTERVAL_MS = 4_000;
 export const SMART_TARGETING_CAPACITY_MAX_POLL_RETRIES = 3;
 
 const SCORE_CLASS_ORDER: AudienceGrade[] = ['A', 'B', 'C'];
+
+export const hasValidSmartTargetingScoreClasses = (
+  value: unknown
+): value is AudienceGrade[] =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.length <= SCORE_CLASS_ORDER.length &&
+  value.every(item => SCORE_CLASS_ORDER.includes(item)) &&
+  new Set(value).size === value.length;
 // `status` is the source of truth for the exact-capacity UI.  In particular,
 // do not keep the calculation action blocked for a stale metadata flag or for
 // legacy/unknown in-progress values: the API exposes `calculating` while work
@@ -42,7 +51,8 @@ export const normalizeSmartTargetingScoreClasses = (
   return SCORE_CLASS_ORDER.filter(scoreClass => normalized.has(scoreClass));
 };
 
-/** Empty and A+B+C are equivalent because both mean all score classes. */
+/** Legacy server data uses an empty restriction to mean all score classes.
+ * Validate local selections before using this compatibility key. */
 export const getEffectiveScoreClassKey = (value: unknown): string => {
   const scoreClasses = normalizeSmartTargetingScoreClasses(value);
   return scoreClasses.length === 0 || scoreClasses.length === 3
@@ -237,7 +247,12 @@ export const isCurrentUsableSmartTargetingCapacity = (
   selectedScoreClasses: unknown
 ): boolean => {
   const selectedTagKey = getSelectedTagKey(selectedTagIds);
-  if (!calculation || !selectedTagKey) return false;
+  if (
+    !calculation ||
+    !selectedTagKey ||
+    !hasValidSmartTargetingScoreClasses(selectedScoreClasses)
+  )
+    return false;
 
   return (
     calculation.is_current &&

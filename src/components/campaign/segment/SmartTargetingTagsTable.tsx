@@ -1332,14 +1332,14 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
           role='region'
           aria-label={copy.title}
         >
-          <table className='w-full min-w-[1240px] divide-y divide-gray-200'>
+          <table className='w-full min-w-[1120px] divide-y divide-gray-200 text-xs'>
             <thead className='sticky top-0 z-10 bg-gray-50'>
               <tr>
                 {[
                   { label: copy.columns.selection },
                   {
                     label: copy.columns.usedInBundle,
-                    className: 'w-16 text-center',
+                    className: 'w-12 text-center',
                   },
                   { label: copy.columns.tagId },
                   { label: copy.columns.tagDisplayTitle },
@@ -1353,7 +1353,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
                   <th
                     key={label}
                     scope='col'
-                    className={`px-4 py-3 text-start text-xs font-semibold uppercase tracking-wide text-gray-500 ${className ?? ''}`}
+                    className={`px-2 py-2.5 text-start text-xs font-semibold uppercase leading-4 text-gray-500 ${className ?? ''}`}
                   >
                     {label}
                   </th>
@@ -1368,7 +1368,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
                     key={row.tag_id}
                     className={checked ? 'bg-primary-50/40' : ''}
                   >
-                    <td className='px-4 py-4 align-top'>
+                    <td className='px-2 py-3 align-top'>
                       <input
                         type='checkbox'
                         checked={checked}
@@ -1381,7 +1381,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
                         className='h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50'
                       />
                     </td>
-                    <td className='w-16 px-4 py-4 text-center align-top'>
+                    <td className='w-12 px-2 py-3 text-center align-top'>
                       {row.used_in_bundle ? (
                         <span
                           aria-label={copy.usedInBundleTooltip}
@@ -1395,30 +1395,30 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
                         </span>
                       ) : null}
                     </td>
-                    <td className='px-4 py-4 align-top text-sm text-gray-700'>
+                    <td className='whitespace-nowrap px-2 py-3 align-top text-gray-700'>
                       <bdi dir='ltr'>{row.tag_id}</bdi>
                     </td>
-                    <td className='max-w-sm px-4 py-4 align-top'>
-                      <p className='font-medium text-gray-900'>
+                    <td className='min-w-48 max-w-xs px-2 py-3 align-top'>
+                      <p className='break-words font-medium text-gray-900'>
                         {row.tag_display_title?.trim() || unavailable}
                       </p>
                     </td>
-                    <td className='px-4 py-4 align-top text-sm text-gray-700'>
+                    <td className='whitespace-nowrap px-2 py-3 align-top text-gray-700'>
                       {formatMetric(row.tag_capacity)}
                     </td>
-                    <td className='px-4 py-4 align-top text-sm text-gray-700'>
+                    <td className='whitespace-nowrap px-2 py-3 align-top text-gray-700'>
                       {formatMetric(row.bundle_persona_fit_score)}
                     </td>
-                    <td className='px-4 py-4 align-top text-sm text-gray-700'>
+                    <td className='whitespace-nowrap px-2 py-3 align-top text-gray-700'>
                       {formatCtr(row.test_phase_avg_ctr)}
                     </td>
-                    <td className='px-4 py-4 align-top text-sm text-gray-700'>
+                    <td className='whitespace-nowrap px-2 py-3 align-top text-gray-700'>
                       {formatCtr(row.overall_avg_ctr)}
                     </td>
-                    <td className='px-4 py-4 align-top text-sm text-gray-700'>
+                    <td className='whitespace-nowrap px-2 py-3 align-top text-gray-700'>
                       {formatCtr(row.test_phase_avg_atr)}
                     </td>
-                    <td className='px-4 py-4 align-top text-sm text-gray-700'>
+                    <td className='whitespace-nowrap px-2 py-3 align-top text-gray-700'>
                       {formatCtr(row.overall_avg_atr)}
                     </td>
                   </tr>

@@ -26,13 +26,30 @@ export const recommendedAmounts = [
   500_000_000, 1_000_000_000, 2_000_000_000,
 ];
 
-export const normalizeAmountDigits = (value: string): string =>
-  value
+export const normalizeAmountDigits = (value: string): string => {
+  const normalized = value
     .replace(/[۰-۹٠-٩]/g, digit => {
       const code = digit.charCodeAt(0);
       return String(code - (code >= 0x06f0 ? 0x06f0 : 0x0660));
     })
-    .replace(/[^0-9]/g, '');
+    .replace(/٬/g, ',')
+    .trim();
+  // Validate complete pasted/grouped amounts before discarding separators.
+  // Invalid syntax stays visible and fails the wallet's digits-only check.
+  return /^\d{1,3}(?:,\d{3})+$/.test(normalized)
+    ? normalized.replace(/,/g, '')
+    : normalized;
+};
+
+export const formatWalletAmountInput = (value: string): string => {
+  if (!/^\d+$/.test(value)) return value;
+  const firstGroupLength = value.length % 3 || 3;
+  const groups = [value.slice(0, firstGroupLength)];
+  for (let index = firstGroupLength; index < value.length; index += 3) {
+    groups.push(value.slice(index, index + 3));
+  }
+  return groups.join(',');
+};
 
 export const formatChargeDescription = (
   amount: number,

@@ -23,6 +23,7 @@ import { serializeCampaignPayload } from '../../../utils/campaignUtils';
 import { SmartTargetingTestSamplingPreviewResponse } from '../../../types/campaign';
 import {
   getEffectiveScoreClassKey,
+  hasValidSmartTargetingScoreClasses,
   isCurrentUsableSmartTargetingCapacity,
   isSmartTargetingCapacityActive,
   isSmartTargetingCapacityFailed,
@@ -91,6 +92,9 @@ const BudgetStep: React.FC = () => {
     campaignData.id &&
     campaignData.segment.bundleId &&
     (campaignData.segment.selectedTagIds?.length ?? 0) > 0 &&
+    hasValidSmartTargetingScoreClasses(
+      campaignData.segment.smartTargetingScoreClasses
+    ) &&
     savedCapacityInputs?.campaignUuid === campaignData.uuid &&
     savedCapacityInputs.contextKey === capacityContextKey &&
     !campaignData.segment.smartTargetingSelectionDirty &&

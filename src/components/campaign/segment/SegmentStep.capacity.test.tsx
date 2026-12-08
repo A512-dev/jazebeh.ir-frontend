@@ -6,7 +6,10 @@ import type SmartTargetingExactCapacity from './SmartTargetingExactCapacity';
 import type { CampaignData, CampaignSegment } from '../../../types/campaign';
 import { apiService } from '../../../services/api';
 import { useCampaign } from '../../../hooks/useCampaign';
-import { getSmartTargetingCapacityContextKey } from '../../../utils/smartTargetingExecutionCalculation';
+import {
+  getSmartTargetingCapacityContextKey,
+  getSmartTargetingExactCapacityInputKey,
+} from '../../../utils/smartTargetingExecutionCalculation';
 import SegmentStep from './SegmentStep';
 
 let mockCapacityProps: React.ComponentProps<typeof SmartTargetingExactCapacity>;
@@ -90,7 +93,7 @@ async function setup() {
         phase: 'execution',
         audienceTargetingMethod: 'smart_targeting',
         selectedTagIds: [1],
-        smartTargetingScoreClasses: [],
+        smartTargetingScoreClasses: ['A', 'B', 'C'],
         smartTargetingSelectedRawCapacity: 1000,
         job: '-',
         jobCategory: '-',
@@ -318,6 +321,31 @@ it('retains saved inputs across a step remount while capacity is still running',
         status: 'calculated',
       }),
       smartTargetingExactCapacityRequired: false,
+    }),
+    'uuid'
+  );
+});
+
+it('certifies a legacy all-class result against explicit local classes without changing its input key', async () => {
+  const { context, rerender } = await setup();
+  const key = getSmartTargetingCapacityContextKey(context.campaignData);
+  context.campaignData.segment.smartTargetingCapacitySavedInputs = {
+    campaignUuid: 'uuid',
+    contextKey: key,
+  };
+  rerender(<SegmentStep />);
+  act(() =>
+    mockCapacityProps.onCalculationChange(
+      { ...result, selected_score_classes: [] } as any,
+      'poll',
+      key
+    )
+  );
+  expect(context.updateLevel).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      smartTargetingExactCapacityRequired: false,
+      smartTargetingExactCapacityInputKey:
+        getSmartTargetingExactCapacityInputKey(context.campaignData),
     }),
     'uuid'
   );

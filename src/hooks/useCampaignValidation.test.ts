@@ -26,6 +26,7 @@ const createValidCampaign = (): CampaignData => ({
     audienceTargetingMethod: 'standard',
     selectedTagIds: [],
     smartTargetingSelectedRawCapacity: 0,
+    smartTargetingScoreClasses: ['A', 'B', 'C'],
     capacityTooLow: false,
     capacity: 600,
     audienceGrades: ['A'],
@@ -67,6 +68,21 @@ describe('useCampaignValidation transitions', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('blocks execution progression and finishing when all score classes are cleared', () => {
+    const campaign = createValidCampaign();
+    campaign.segment.audienceTargetingMethod = 'smart_targeting';
+    campaign.segment.selectedTagIds = [10];
+    campaign.segment.smartTargetingSelectedRawCapacity = 1500;
+    campaign.segment.smartTargetingScoreClasses = [];
+    const { result } = renderHook(() => useCampaignValidation(campaign, 4));
+    expect(result.current.canProceedToNextStep(1)).toBe(false);
+    expect(result.current.isStepAccessible(3)).toBe(false);
+    expect(result.current.canFinishCampaign()).toBe(false);
+    expect(result.current.getStepErrors(1)).toContain(
+      'Please select at least one audience score class'
+    );
   });
 
   it('requires every preceding step before the payment step can finish', () => {

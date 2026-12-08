@@ -106,8 +106,7 @@ const budgetEn = {
   testMessageLineNumberRequired:
     'Please choose a line number for SMS campaigns.',
   testMessageRequirementContent: 'Content',
-  testMessageRequirementAdlink:
-    'Link',
+  testMessageRequirementAdlink: 'Link',
   testMessageRequirementPlatformOrLineNumber: 'Service/Line number',
   reset: 'Reset',
 };
@@ -218,8 +217,7 @@ const budgetFa = {
   testMessageLineNumberRequired:
     'برای پلتفرم پیامکی، انتخاب سرشماره الزامی است.',
   testMessageRequirementContent: 'محتوا',
-  testMessageRequirementAdlink:
-    'لینک',
+  testMessageRequirementAdlink: 'لینک',
   testMessageRequirementPlatformOrLineNumber: 'سرشماره/سرویس',
   reset: 'بازنشانی',
 };
