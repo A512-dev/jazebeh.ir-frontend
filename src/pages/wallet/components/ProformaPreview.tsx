@@ -188,11 +188,6 @@ const ProformaPreview: React.FC<{
         </div>
         <main className='sheet'>
           <header className='header'>
-            <img
-              className='logo'
-              src='/assets/invoice-logo.png'
-              alt='Jazebeh'
-            />
             <div className='title'>
               <h1>{text.title}</h1>
               <div className='sub'>{text.company}</div>
@@ -324,7 +319,6 @@ const ProformaPreview: React.FC<{
           <div className='signatures'>
             <div className='sign'>
               {text.sellerSign}
-              <img className='stamp' src='/assets/invoice-stamp.png' alt='' />
             </div>
             <div className='sign'>{text.buyerSign}</div>
           </div>
