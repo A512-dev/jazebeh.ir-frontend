@@ -317,9 +317,7 @@ const ProformaPreview: React.FC<{
             {text.notes} {display(data.notes)}
           </div>
           <div className='signatures'>
-            <div className='sign'>
-              {text.sellerSign}
-            </div>
+            <div className='sign'>{text.sellerSign}</div>
             <div className='sign'>{text.buyerSign}</div>
           </div>
           <footer className='footer'>
