@@ -12,6 +12,7 @@ export interface TransactionHistoryItem {
   datetime: string; // ISO string from backend
   external_ref?: string | null;
   customer_invoice_uuid?: string | null;
+  transaction_invoice_id?: number | null;
   balance_before: Record<string, number>;
   balance_after: Record<string, number>;
   metadata?: Record<string, any>;
@@ -247,6 +248,8 @@ export interface AdminTransactionInvoice {
   updated_at: string;
   items: AdminTransactionInvoiceItem[];
 }
+
+export type TransactionInvoice = AdminTransactionInvoice;
 
 export type AdminDeleteTransactionInvoiceResponse = null;
 

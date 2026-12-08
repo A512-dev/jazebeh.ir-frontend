@@ -63,6 +63,7 @@ import {
 } from '../config/environment';
 import {
   GetTransactionHistoryParams,
+  TransactionInvoice,
   TransactionHistoryResponse,
 } from '../types/payments';
 import {
@@ -1978,6 +1979,20 @@ class ApiService {
     return this.request<TransactionHistoryResponse>(endpoint, {
       method: 'GET',
     });
+  }
+
+  async getTransactionInvoice(
+    transactionUuid: string,
+    options: { signal?: AbortSignal } = {}
+  ): Promise<ApiResponse<TransactionInvoice>> {
+    return this.request<TransactionInvoice>(
+      `/payments/transaction-invoices/${encodeURIComponent(transactionUuid)}`,
+      {
+        method: 'GET',
+        cache: 'no-store',
+        signal: options.signal,
+      }
+    );
   }
 
   async notifyInvoiceIssueRequest(
