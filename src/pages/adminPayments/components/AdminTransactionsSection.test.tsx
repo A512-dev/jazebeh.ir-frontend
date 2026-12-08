@@ -209,15 +209,15 @@ describe('transaction mobile records', () => {
           name: 'Goods / service 1',
         }) as HTMLInputElement
       ).value
-    ).toBe('');
+    ).toBe('Jazebeh wallet top-up');
   });
 
   it('retains monetary overrides for a transaction across pagination', async () => {
     render(<AdminTransactionsSection />);
     const first = screen.getAllByRole('article')[0];
     await openHtmlInvoice(first);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
-      target: { value: '15' },
+    fireEvent.change(screen.getByRole('textbox', { name: 'Total 1' }), {
+      target: { value: '150' },
     });
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Manual override' })[0]
@@ -250,15 +250,15 @@ describe('transaction mobile records', () => {
     render(<AdminTransactionsSection />);
     await openHtmlInvoice(screen.getAllByRole('article')[0]);
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
-      target: { value: '15' },
+    fireEvent.change(screen.getByRole('textbox', { name: 'Total 1' }), {
+      target: { value: '1500' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add line item' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 2' }), {
-      target: { value: '5' },
+    fireEvent.change(screen.getByRole('textbox', { name: 'Total 2' }), {
+      target: { value: '500' },
     });
     fireEvent.change(screen.getByRole('textbox', { name: 'Other charges' }), {
-      target: { value: '3' },
+      target: { value: '30' },
     });
 
     expect(
@@ -267,21 +267,21 @@ describe('transaction mobile records', () => {
           name: 'Services subtotal',
         }) as HTMLInputElement
       ).value
-    ).toBe('20');
+    ).toBe('2,000');
     expect(
       (
         screen.getByRole('textbox', {
           name: 'Tax and duties',
         }) as HTMLInputElement
       ).value
-    ).toBe('2');
+    ).toBe('200');
     expect(
       (
         screen.getByRole('textbox', {
           name: 'Amount payable',
         }) as HTMLInputElement
       ).value
-    ).toBe('25');
+    ).toBe('2,230');
 
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Manual override' })[0]
@@ -289,7 +289,7 @@ describe('transaction mobile records', () => {
     fireEvent.change(
       screen.getByRole('textbox', { name: 'Services subtotal' }),
       {
-        target: { value: '250' },
+        target: { value: '2500' },
       }
     );
 
@@ -299,10 +299,10 @@ describe('transaction mobile records', () => {
           name: 'Amount payable',
         }) as HTMLInputElement
       ).value
-    ).toBe('278');
+    ).toBe('2,780');
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
-      target: { value: '30' },
+    fireEvent.change(screen.getByRole('textbox', { name: 'Total 1' }), {
+      target: { value: '300' },
     });
     expect(
       (
@@ -310,14 +310,14 @@ describe('transaction mobile records', () => {
           name: 'Services subtotal',
         }) as HTMLInputElement
       ).value
-    ).toBe('250');
+    ).toBe('2500');
   });
 
   it('accepts Persian digits and rounds the default tax half away from zero', async () => {
     render(<AdminTransactionsSection />);
     await openHtmlInvoice(screen.getAllByRole('article')[0]);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
-      target: { value: '۱۵' },
+    fireEvent.change(screen.getByRole('textbox', { name: 'Total 1' }), {
+      target: { value: '۵۰' },
     });
 
     expect(
@@ -326,10 +326,10 @@ describe('transaction mobile records', () => {
           name: 'Tax and duties',
         }) as HTMLInputElement
       ).value
-    ).toBe('2');
+    ).toBe('10');
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
-      target: { value: '-15' },
+    fireEvent.change(screen.getByRole('textbox', { name: 'Total 1' }), {
+      target: { value: '-۵۰' },
     });
     expect(
       (
@@ -337,13 +337,13 @@ describe('transaction mobile records', () => {
           name: 'Tax and duties',
         }) as HTMLInputElement
       ).value
-    ).toBe('-2');
+    ).toBe('-10');
   });
 
   it('keeps zero values and incomplete monetary input safe', async () => {
     render(<AdminTransactionsSection />);
     await openHtmlInvoice(screen.getAllByRole('article')[0]);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Total 1' }), {
       target: { value: '0' },
     });
     expect(
@@ -354,7 +354,7 @@ describe('transaction mobile records', () => {
       ).value
     ).toBe('0');
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Total 1' }), {
       target: { value: '10.' },
     });
     expect(
@@ -366,30 +366,33 @@ describe('transaction mobile records', () => {
     ).toBe('Unavailable');
   });
 
-  it('keeps line totals manual when quantity, price, or discount changes', async () => {
+  it('keeps entered totals independent of quantity and unit price', async () => {
     render(<AdminTransactionsSection />);
     await openHtmlInvoice(screen.getAllByRole('article')[0]);
 
-    const lineTotal = screen.getByRole('textbox', { name: 'Final amount 1' });
-    fireEvent.change(lineTotal, { target: { value: '125' } });
+    const grossTotal = screen.getByRole('textbox', { name: 'Total 1' });
+    fireEvent.change(grossTotal, { target: { value: '1250' } });
+    await waitFor(() =>
+      expect((grossTotal as HTMLInputElement).value).toBe('1250')
+    );
     fireEvent.change(screen.getByRole('textbox', { name: 'Quantity 1' }), {
       target: { value: '2.5' },
     });
     fireEvent.change(screen.getByRole('textbox', { name: 'Unit price 1' }), {
       target: { value: '900' },
     });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Discount 1' }), {
-      target: { value: '25' },
-    });
-
-    expect((lineTotal as HTMLInputElement).value).toBe('125');
+    expect((grossTotal as HTMLInputElement).value).toBe('1250');
     expect(
       (
         screen.getByRole('textbox', {
           name: 'Services subtotal',
         }) as HTMLInputElement
       ).value
-    ).toBe('125');
+    ).toBe('1,250');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Discount 1' }), {
+      target: { value: '250' },
+    });
+    expect(screen.getByText('1,000 rial')).toBeTruthy();
     expect(
       screen
         .getByRole('textbox', { name: 'Quantity 1' })
@@ -401,7 +404,7 @@ describe('transaction mobile records', () => {
     render(<AdminTransactionsSection />);
     await openHtmlInvoice(screen.getAllByRole('article')[0]);
 
-    const lineTotal = screen.getByRole('textbox', { name: 'Final amount 1' });
+    const lineTotal = screen.getByRole('textbox', { name: 'Total 1' });
     fireEvent.change(lineTotal, {
       target: { value: '9007199254740992' },
     });
@@ -484,7 +487,7 @@ describe('transaction mobile records', () => {
     expect(detach).toHaveBeenCalledTimes(1);
   });
 
-  it('creates from the typed payload and keeps the returned invoice read-only', async () => {
+  it('creates from the typed payload and opens the returned invoice read-only', async () => {
     const savedInvoice = {
       id: 41,
       invoice_number: 321,
@@ -532,11 +535,11 @@ describe('transaction mobile records', () => {
         target: { value: 'Entered service' },
       }
     );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Total 1' }), {
+      target: { value: '100' },
+    });
     fireEvent.change(screen.getByRole('textbox', { name: 'Quantity 1' }), {
       target: { value: '2.5' },
-    });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Final amount 1' }), {
-      target: { value: '100' },
     });
     fireEvent.change(screen.getByRole('textbox', { name: 'Account name' }), {
       target: { value: 'Entered holder' },
@@ -545,15 +548,7 @@ describe('transaction mobile records', () => {
       screen.getByRole('button', { name: 'Submit HTML invoice' })
     );
 
-    await waitFor(() => {
-      expect(
-        (
-          screen.getByRole('textbox', {
-            name: 'Goods / service 1',
-          }) as HTMLInputElement
-        ).readOnly
-      ).toBe(true);
-    });
+    await screen.findByText('Saved service');
     await waitFor(() => {
       expect(
         within(screen.getAllByRole('article')[0]).getByRole('button', {
@@ -562,30 +557,18 @@ describe('transaction mobile records', () => {
       ).toBeTruthy();
     });
     expect(screen.getByText('321')).toBeTruthy();
-    await waitFor(() => {
-      expect(
-        (
-          screen.getByRole('textbox', {
-            name: 'Goods / service 1',
-          }) as HTMLInputElement
-        ).value
-      ).toBe('Saved service');
-    });
     expect(
-      (
-        screen.getByRole('textbox', {
-          name: 'Goods / service 1',
-        }) as HTMLInputElement
-      ).value
-    ).toBe('Saved service');
+      screen.queryByRole('textbox', { name: 'Goods / service 1' })
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open invoice' })).toBeTruthy();
     expect(createdPayload).toMatchObject({
       transaction_uuid: 'one',
       seller_name: 'Entered seller',
       account_holder: 'Entered holder',
-      service_subtotal: 100,
-      tax: 10,
+      service_subtotal: 10,
+      tax: 1,
       charges: 0,
-      payable_total: 110,
+      payable_total: 11,
       items: [
         expect.objectContaining({
           description: 'Entered service',
