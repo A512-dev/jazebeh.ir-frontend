@@ -97,10 +97,6 @@ it('renders the saved invoice and opens a standalone copy only on button click',
   expect(title).toBe(copy.documentTitle);
   expect(printLabel).toBe(copy.print);
   expect(blockedMessage).toBe(copy.blockedPopup);
-  expect(openDocument.mock.calls[0]?.[4]?.blobUrlsToRevoke).toEqual([
-    'blob:logo',
-    'blob:stamp',
-  ]);
   openDocument.mock.calls[0]?.[4]?.onResourcesReleased?.();
 });
 

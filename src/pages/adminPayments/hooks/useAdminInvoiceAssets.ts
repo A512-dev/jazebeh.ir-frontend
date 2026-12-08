@@ -7,7 +7,6 @@ export type AdminInvoiceAssetsState =
   | { status: 'ready'; logoUrl: string; stampUrl: string };
 
 export interface InvoicePrintAssetLease {
-  blobUrlsToRevoke: string[];
   onResourcesReleased: () => void;
 }
 
@@ -24,7 +23,7 @@ export const useAdminInvoiceAssets = () => {
     status: 'loading',
   });
   const ownedUrlsRef = useRef(new Set<string>());
-  const printLeasesRef = useRef(new Set<string>());
+  const printLeasesRef = useRef(new Map<string, number>());
 
   useEffect(() => {
     const controller = new AbortController();
@@ -82,15 +81,27 @@ export const useAdminInvoiceAssets = () => {
   }, []);
 
   const leaseForStandalonePrint = useCallback((): InvoicePrintAssetLease => {
-    const blobUrlsToRevoke = Array.from(ownedUrlsRef.current);
-    blobUrlsToRevoke.forEach(url => printLeasesRef.current.add(url));
+    const urls = Array.from(ownedUrlsRef.current);
+    urls.forEach(url =>
+      printLeasesRef.current.set(
+        url,
+        (printLeasesRef.current.get(url) || 0) + 1
+      )
+    );
     let released = false;
     return {
-      blobUrlsToRevoke,
       onResourcesReleased: () => {
         if (released) return;
         released = true;
-        blobUrlsToRevoke.forEach(url => printLeasesRef.current.delete(url));
+        urls.forEach(url => {
+          const remaining = (printLeasesRef.current.get(url) || 1) - 1;
+          if (remaining > 0) {
+            printLeasesRef.current.set(url, remaining);
+          } else {
+            printLeasesRef.current.delete(url);
+            if (!ownedUrlsRef.current.has(url)) revokeObjectUrl(url);
+          }
+        });
       },
     };
   }, []);

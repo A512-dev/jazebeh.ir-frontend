@@ -21,7 +21,6 @@ export function openInvoiceDocument(
   printLabel: string,
   blockedMessage: string,
   options: {
-    blobUrlsToRevoke?: string[];
     onResourcesReleased?: () => void;
   } = {}
 ): void {
@@ -29,7 +28,6 @@ export function openInvoiceDocument(
   const releaseResources = () => {
     if (resourcesReleased) return;
     resourcesReleased = true;
-    options.blobUrlsToRevoke?.forEach(url => URL.revokeObjectURL(url));
     options.onResourcesReleased?.();
   };
 
@@ -118,7 +116,6 @@ export function openInvoiceDocument(
   );
   void Promise.all(imageLoads).then(results => {
     button.disabled = results.some(loaded => !loaded);
-    releaseResources();
   });
   page.focus();
 }

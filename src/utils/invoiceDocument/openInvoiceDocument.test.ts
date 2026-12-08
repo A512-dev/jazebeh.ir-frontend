@@ -59,13 +59,16 @@ it('reports a blocked pop-up', () => {
   alert.mockRestore();
 });
 
-it('keeps print disabled until standalone images load, then releases blob URLs', async () => {
+it('keeps images available after loading until the print window closes', async () => {
   const pageDocument = document.implementation.createHTMLDocument();
-  const open = jest.spyOn(window, 'open').mockReturnValue({
-    document: pageDocument,
-    print: jest.fn(),
-    focus: jest.fn(),
-  } as unknown as Window);
+  const page = new EventTarget();
+  const open = jest.spyOn(window, 'open').mockReturnValue(
+    Object.assign(page, {
+      document: pageDocument,
+      print: jest.fn(),
+      focus: jest.fn(),
+    }) as unknown as Window
+  );
   const revoke = jest.fn();
   Object.defineProperty(URL, 'revokeObjectURL', {
     configurable: true,
@@ -86,7 +89,6 @@ it('keeps print disabled until standalone images load, then releases blob URLs',
   });
 
   openInvoiceDocument(source, 'Invoice', 'Print', 'Blocked', {
-    blobUrlsToRevoke: ['blob:invoice-logo'],
     onResourcesReleased: released,
   });
 
@@ -105,7 +107,8 @@ it('keeps print disabled until standalone images load, then releases blob URLs',
   await new Promise(resolve => globalThis.setTimeout(resolve, 0));
 
   expect(button.disabled).toBe(false);
-  expect(revoke).toHaveBeenCalledWith('blob:invoice-logo');
+  expect(released).not.toHaveBeenCalled();
+  page.dispatchEvent(new Event('beforeunload'));
   expect(released).toHaveBeenCalledTimes(1);
   if (originalComplete) {
     Object.defineProperty(

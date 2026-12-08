@@ -59,11 +59,16 @@ it('loads both private image assets and leases blob URLs for standalone printing
     expect.objectContaining({ signal: expect.any(AbortSignal) })
   );
   const lease = result.current.leaseForStandalonePrint();
-  expect(lease.blobUrlsToRevoke).toEqual(['blob:logo', 'blob:stamp']);
+  const secondLease = result.current.leaseForStandalonePrint();
 
   unmount();
   expect(revoke).not.toHaveBeenCalled();
   lease.onResourcesReleased();
+  expect(revoke).not.toHaveBeenCalled();
+  secondLease.onResourcesReleased();
+  expect(revoke).toHaveBeenCalledTimes(2);
+  expect(revoke).toHaveBeenCalledWith('blob:logo');
+  expect(revoke).toHaveBeenCalledWith('blob:stamp');
 });
 
 it('reports private asset failures and aborts both requests on unmount', async () => {
