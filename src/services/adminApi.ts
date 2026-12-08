@@ -1,6 +1,11 @@
 import { ApiResponse } from './api';
 import { getApiUrl } from '../config/environment';
 import {
+  AdminCreateTransactionInvoiceRequest,
+  AdminDeleteTransactionInvoiceResponse,
+  AdminTransactionInvoice,
+} from '../types/payments';
+import {
   AdminCaptchaInitResponse,
   AdminCaptchaVerifyRequest,
   AdminLoginInitResponse,
@@ -799,6 +804,43 @@ class AdminApiService {
     });
 
     return this.withFallbackData(response, { success: true, message: 'OK' });
+  }
+
+  async createTransactionInvoice(
+    payload: AdminCreateTransactionInvoiceRequest
+  ): Promise<ApiResponse<AdminTransactionInvoice>> {
+    return this.requestJson<AdminTransactionInvoice>(
+      '/admin/payments/transaction-invoices',
+      {
+        method: 'POST',
+        headers: this.getAdminAuthHeaders(),
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
+  async getTransactionInvoice(
+    transactionUuid: string
+  ): Promise<ApiResponse<AdminTransactionInvoice>> {
+    return this.requestJson<AdminTransactionInvoice>(
+      `/admin/payments/transaction-invoices/${encodeURIComponent(transactionUuid)}`,
+      {
+        method: 'GET',
+        headers: this.getAdminAuthHeaders('none'),
+      }
+    );
+  }
+
+  async deleteTransactionInvoice(
+    transactionUuid: string
+  ): Promise<ApiResponse<AdminDeleteTransactionInvoiceResponse>> {
+    return this.requestJson<AdminDeleteTransactionInvoiceResponse>(
+      `/admin/payments/transaction-invoices/${encodeURIComponent(transactionUuid)}`,
+      {
+        method: 'DELETE',
+        headers: this.getAdminAuthHeaders('none'),
+      }
+    );
   }
 
   async getCustomersShares(
