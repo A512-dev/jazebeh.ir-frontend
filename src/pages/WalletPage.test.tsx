@@ -23,11 +23,24 @@ jest.mock('./wallet/hooks/useWalletHistory', () => ({
     error: null,
     goNext: () => undefined,
     goPrev: () => undefined,
+    refresh: () => undefined,
   }),
 }));
 jest.mock('./wallet/components/WalletHeader', () => () => null);
 jest.mock('./wallet/components/BalanceSummary', () => () => null);
-jest.mock('./wallet/components/HistoryTable', () => () => null);
+jest.mock(
+  './wallet/components/HistoryTable',
+  () =>
+    ({
+      onViewInvoice,
+    }: {
+      onViewInvoice: (transactionUuid: string) => void;
+    }) => (
+      <button onClick={() => onViewInvoice('selected-transaction-uuid')}>
+        Open structured invoice
+      </button>
+    )
+);
 jest.mock(
   './wallet/components/PaymentSummaryModal',
   () =>
@@ -36,6 +49,39 @@ jest.mock(
 );
 
 describe('wallet charge submission', () => {
+  it('mounts the structured invoice preview in the history flow', async () => {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    const getInvoice = jest
+      .spyOn(apiService, 'getTransactionInvoice')
+      .mockResolvedValue({
+        success: true,
+        message: 'ok',
+        data: {
+          id: 1,
+          invoice_number: 14,
+          transaction_uuid: 'selected-transaction-uuid',
+          buyer_name: 'Fresh structured invoice',
+          created_at: '2026-05-01T00:00:00Z',
+          updated_at: '2026-05-01T00:00:00Z',
+          items: [],
+        },
+      });
+
+    render(<WalletPage />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open structured invoice' })
+    );
+
+    expect(await screen.findByText('Fresh structured invoice')).toBeTruthy();
+    expect(getInvoice).toHaveBeenCalledWith(
+      'selected-transaction-uuid',
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
+    jest.restoreAllMocks();
+  });
+
   it('updates visible validation messages when the language changes', () => {
     mockLanguage = 'en';
     const { rerender } = render(<WalletPage />);

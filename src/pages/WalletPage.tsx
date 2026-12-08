@@ -6,9 +6,11 @@ import WalletHeader from './wallet/components/WalletHeader';
 import BalanceSummary from './wallet/components/BalanceSummary';
 import ChargeForm from './wallet/components/ChargeForm';
 import HistoryTable from './wallet/components/HistoryTable';
+import TransactionInvoicePreview from './wallet/components/TransactionInvoicePreview';
 import PaymentSummaryModal from './wallet/components/PaymentSummaryModal';
 import { useWalletBalance } from './wallet/hooks/useWalletBalance';
 import { useWalletHistory } from './wallet/hooks/useWalletHistory';
+import { useTransactionInvoicePreview } from './wallet/hooks/useTransactionInvoicePreview';
 import { formatWalletDatetime, recommendedAmounts } from './wallet/utils';
 import {
   WalletCopy,
@@ -54,7 +56,14 @@ const WalletPage: React.FC = () => {
     error: historyError,
     goNext: nextHistory,
     goPrev: prevHistory,
+    refresh: refreshHistory,
   } = useWalletHistory(accessToken);
+  const {
+    state: invoicePreviewState,
+    open: openInvoicePreview,
+    close: closeInvoicePreview,
+    retry: retryInvoicePreview,
+  } = useTransactionInvoicePreview(accessToken, refreshHistory);
 
   const [chargeAmount, setChargeAmount] = useState<number | ''>('');
   const [chargeInput, setChargeInput] = useState('');
@@ -246,6 +255,8 @@ const WalletPage: React.FC = () => {
               formatDatetime={iso => formatWalletDatetime(iso, language)}
               onNext={nextHistory}
               onPrev={prevHistory}
+              onRefresh={refreshHistory}
+              onViewInvoice={openInvoicePreview}
               copy={walletCopy}
             />
           </div>
@@ -260,6 +271,14 @@ const WalletPage: React.FC = () => {
         onConfirm={handlePaymentContinue}
         onCancel={() => setShowPaymentModal(false)}
         copy={walletCopy}
+      />
+
+      <TransactionInvoicePreview
+        state={invoicePreviewState}
+        language={language === 'fa' ? 'fa' : 'en'}
+        copy={walletCopy.invoicePreview}
+        onClose={closeInvoicePreview}
+        onRetry={retryInvoicePreview}
       />
 
       {showDepositModal && (

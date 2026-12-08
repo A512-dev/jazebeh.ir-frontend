@@ -61,6 +61,28 @@
 - ESLint, Prettier, and `git diff --check` — passed.
 - Graphify refreshed after the Batch 3 source changes.
 
+### Commit
+
+- `452343e` — Step 3 Batch 3: Add invoice preview lifecycle.
+
+## Batch 4 — Action routing and stale-history recovery
+
+### Completed
+
+- Extended history invoice actions to `download`, `view`, `notify`, and `disabled` in the required priority order. File download takes priority; structured invoice rows use the document icon and localized title/accessible label.
+- Structured invoice actions pass `row.source.uuid` to the preview, never `transaction_invoice_id`. Credit top-ups, agency shares, and refunds retain their dash display.
+- Guarded issuance against either invoice field and duplicate pending submissions. Existing success and cooldown feedback remain; conflict codes (`CONFLICT_ERROR`, `INVOICE_ALREADY_ASSIGNED`, and `TRANSACTION_INVOICE_CONFLICT`) show the conflict message and refresh history.
+- Passed current-page refresh and preview actions from `WalletPage`. `useWalletHistory` reuses page fetching and queues one follow-up page request when refresh is requested during an active fetch.
+- Mounted `TransactionInvoicePreview` in the wallet page flow. History refreshes replace row data so the next invoice action reflects changed ownership.
+- Added history tests for all invoice states, UUID routing, file download, non-cash rows, issuance guards and duplicate clicks, cooldown and conflict feedback, action updates after refreshed data, plus current-page and queued refresh tests and WalletPage preview mounting.
+
+### Checks
+
+- Focused history, refresh, wallet page, and preview tests — passed (28 tests).
+- `npm run type-check` — passed.
+- ESLint, Prettier, and `git diff --check` — passed.
+- Graphify refreshed after the Batch 4 source changes.
+
 ### Outstanding
 
-- Batches 4–5 remain unstarted: wallet history integration and final integration review.
+- Batch 5 remains: integration tests, final verification, and handoff review.

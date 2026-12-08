@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { BellRing, Download } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { BellRing, Download, FileText } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import { useTranslation } from '../../../hooks/useTranslation';
 import { TransactionHistoryItem } from '../../../types/payments';
@@ -20,11 +20,13 @@ interface HistoryTableProps {
   formatDatetime: (iso: string) => string;
   onNext: () => void;
   onPrev: () => void;
+  onRefresh: () => void | Promise<void>;
+  onViewInvoice: (transactionUuid: string) => void;
   copy: WalletCopy;
 }
 
 type HistoryKind = 'charge-free' | 'charge-credit' | 'agency-share' | 'refund';
-type InvoiceAction = 'download' | 'notify' | 'disabled';
+type InvoiceAction = 'download' | 'view' | 'notify' | 'disabled';
 
 interface HistoryRow {
   id: string;
@@ -102,11 +104,14 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
   formatDatetime,
   onNext,
   onPrev,
+  onRefresh,
+  onViewInvoice,
   copy,
 }) => {
   const { t } = useTranslation();
   const { showError, showSuccess } = useToast();
   const [loadingActionId, setLoadingActionId] = useState<string | null>(null);
+  const notificationPendingRef = useRef(false);
   const rows = useMemo(() => buildHistoryRows(items), [items]);
 
   const kindLabel = (kind: HistoryKind) => {
@@ -151,6 +156,7 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
     if (!accessToken || row.kind !== 'charge-free') return 'disabled';
     const hasInvoiceUUID = Boolean(row.source.customer_invoice_uuid);
     if (hasInvoiceUUID) return 'download';
+    if (row.source.transaction_invoice_id != null) return 'view';
     return 'notify';
   };
 
@@ -191,9 +197,12 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
     if (
       row.kind !== 'charge-free' ||
       !accessToken ||
-      row.source.customer_invoice_uuid
+      row.source.customer_invoice_uuid ||
+      row.source.transaction_invoice_id != null ||
+      notificationPendingRef.current
     )
       return;
+    notificationPendingRef.current = true;
     setLoadingActionId(row.id);
     apiService.setAccessToken(accessToken);
 
@@ -203,6 +212,19 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
       });
       if (!resp.success) {
         const errorCode = resp.error?.code || resp.message;
+        if (
+          errorCode === 'CONFLICT_ERROR' ||
+          errorCode === 'INVOICE_ALREADY_ASSIGNED' ||
+          errorCode === 'TRANSACTION_INVOICE_CONFLICT'
+        ) {
+          showError(copy.invoiceErrors.alreadyAssigned);
+          try {
+            void Promise.resolve(onRefresh()).catch(() => {});
+          } catch {
+            // Preserve the conflict feedback if a refresh callback throws.
+          }
+          return;
+        }
         showError(
           getInvoiceErrorMessage(errorCode) ||
             resp.message ||
@@ -217,6 +239,7 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
           copy.invoiceErrors.issueRequestFailed
       );
     } finally {
+      notificationPendingRef.current = false;
       setLoadingActionId(null);
     }
   };
@@ -227,6 +250,10 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
       await handleDownloadInvoice(row);
       return;
     }
+    if (action === 'view') {
+      onViewInvoice(row.source.uuid);
+      return;
+    }
     if (action === 'notify') {
       await handleNotifyInvoiceIssue(row);
     }
@@ -235,6 +262,7 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
   const renderInvoiceIcon = (row: HistoryRow) => {
     const action = resolveInvoiceAction(row);
     if (action === 'download') return <Download className='h-4 w-4' />;
+    if (action === 'view') return <FileText className='h-4 w-4' />;
     if (action === 'notify') return <BellRing className='h-4 w-4' />;
     return <Download className='h-4 w-4' />;
   };
@@ -248,6 +276,7 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
   const getInvoiceActionLabel = (row: HistoryRow) => {
     const action = resolveInvoiceAction(row);
     if (action === 'notify') return copy.table.invoiceNotifyIssue;
+    if (action === 'view') return copy.table.invoiceView;
     return copy.table.invoiceDownload;
   };
 

@@ -10,6 +10,7 @@ export interface WalletTableTranslations {
   creditIncrease: string;
   invoice: string;
   invoiceDownload: string;
+  invoiceView: string;
   invoiceNotifyIssue: string;
   description: string;
   noTransactions: string;
@@ -282,6 +283,7 @@ export const walletTranslations: Record<'en' | 'fa', WalletTranslations> = {
       creditIncrease: 'Credit Increase',
       invoice: 'Invoice',
       invoiceDownload: 'Download invoice',
+      invoiceView: 'View invoice',
       invoiceNotifyIssue: 'Notify invoice issuer',
       description: 'Description',
       noTransactions: 'No transactions',
@@ -510,6 +512,7 @@ export const walletTranslations: Record<'en' | 'fa', WalletTranslations> = {
       creditIncrease: 'افزایش اعتبار',
       invoice: 'فاکتور',
       invoiceDownload: 'دانلود فاکتور',
+      invoiceView: 'مشاهده فاکتور',
       invoiceNotifyIssue: 'درخواست فاکتور',
       description: 'توضیحات',
       noTransactions: 'تراکنشی یافت نشد',
