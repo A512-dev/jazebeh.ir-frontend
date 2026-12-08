@@ -5,7 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { FileUp, Link2, UserCircle } from 'lucide-react';
+import { Download, FileText, FileUp, UserCircle } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import MobileExpandableFields from '../../../components/admin/MobileExpandableFields';
 import SatrapDialog from '../../../components/admin/SatrapDialog';
@@ -15,11 +15,33 @@ import { useToast } from '../../../hooks/useToast';
 import { adminPaymentsTranslations } from '../translations';
 import { useAdminTransactions } from '../hooks/useAdminTransactions';
 import { AdminTransactionItem } from '../../../types/payments';
+import { AdminTransactionInvoice } from '../../../types/payments';
 import { adminPaymentsApi } from '../api';
 import { formatAdminPaymentsDateTime } from '../utils';
+import { getAdminInvoiceLifecycleState } from '../utils/invoiceLifecycle';
+import AdminHtmlInvoiceEditor, {
+  AdminHtmlInvoiceDraft,
+} from './AdminHtmlInvoiceEditor';
+import {
+  buildAdminTransactionInvoiceRequest,
+  isInvoiceDraftValid,
+} from '../utils/invoicePayload';
 
 const DEFAULT_PAGE_SIZE = 20;
 const TOAST_DURATION_MS = 15_000;
+const isUuid = (value?: string | null) =>
+  Boolean(
+    value &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      value
+    )
+  );
+
+type InvoiceLookup =
+  | { status: 'loading' }
+  | { status: 'absent' }
+  | { status: 'saved'; invoice: AdminTransactionInvoice }
+  | { status: 'error'; message: string };
 
 const toRfc3339 = (value: string): string | undefined => {
   if (!value) return undefined;
@@ -43,11 +65,17 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
     [language]
   );
   const { showError, showSuccess } = useToast();
-  const { data, loading, params, refresh, setInvoiceAttached } =
-    useAdminTransactions({
-      page: 1,
-      page_size: DEFAULT_PAGE_SIZE,
-    });
+  const {
+    data,
+    loading,
+    params,
+    refresh,
+    setInvoiceAttached,
+    setTransactionInvoiceId,
+  } = useAdminTransactions({
+    page: 1,
+    page_size: DEFAULT_PAGE_SIZE,
+  });
 
   const appliedFilters = useRef(
     JSON.stringify(['', '', '', DEFAULT_PAGE_SIZE])
@@ -64,7 +92,97 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
   const [selectedCustomerTx, setSelectedCustomerTx] =
     useState<AdminTransactionItem | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedHtmlTx, setSelectedHtmlTx] =
+    useState<AdminTransactionItem | null>(null);
+  const [htmlDrafts, setHtmlDrafts] = useState<
+    Map<string, AdminHtmlInvoiceDraft>
+  >(() => new Map());
   const [attaching, setAttaching] = useState(false);
+  const attachingRef = useRef(false);
+  const [invoiceLookups, setInvoiceLookups] = useState<
+    Map<string, InvoiceLookup>
+  >(() => new Map());
+  const invoiceLookupsRef = useRef(invoiceLookups);
+  const mountedRef = useRef(false);
+  const lookupQueueRef = useRef<Array<() => Promise<void>>>([]);
+  const lookupPromisesRef = useRef(new Map<string, Promise<InvoiceLookup>>());
+  const activeLookupsRef = useRef(0);
+  const [htmlMutationUuid, setHtmlMutationUuid] = useState<string | null>(null);
+  const htmlMutationRef = useRef<string | null>(null);
+  const [htmlConflictUuid, setHtmlConflictUuid] = useState<string | null>(null);
+
+  const setInvoiceLookup = useCallback(
+    (uuid: string, lookup: InvoiceLookup) => {
+      const next = new Map(invoiceLookupsRef.current);
+      next.set(uuid, lookup);
+      invoiceLookupsRef.current = next;
+      if (mountedRef.current) setInvoiceLookups(next);
+    },
+    []
+  );
+
+  const pumpLookupQueue = useCallback(() => {
+    while (activeLookupsRef.current < 4 && lookupQueueRef.current.length) {
+      const task = lookupQueueRef.current.shift();
+      if (!task) continue;
+      activeLookupsRef.current += 1;
+      void task().finally(() => {
+        activeLookupsRef.current -= 1;
+        pumpLookupQueue();
+      });
+    }
+  }, []);
+
+  const lookupTransactionInvoice = useCallback(
+    (uuid: string, force = false): Promise<InvoiceLookup> => {
+      const pending = lookupPromisesRef.current.get(uuid);
+      if (pending) return pending;
+      const cached = invoiceLookupsRef.current.get(uuid);
+      if (!force && cached && cached.status !== 'loading') {
+        return Promise.resolve(cached);
+      }
+
+      setInvoiceLookup(uuid, { status: 'loading' });
+      let resolveLookup!: (lookup: InvoiceLookup) => void;
+      const promise = new Promise<InvoiceLookup>(resolve => {
+        resolveLookup = resolve;
+      });
+      lookupPromisesRef.current.set(uuid, promise);
+      lookupQueueRef.current.push(async () => {
+        try {
+          const response = await adminPaymentsApi.getTransactionInvoice(uuid);
+          const lookup: InvoiceLookup =
+            response.success && response.data
+              ? { status: 'saved', invoice: response.data }
+              : response.error?.code === 'TRANSACTION_INVOICE_NOT_FOUND'
+                ? { status: 'absent' }
+                : { status: 'error', message: response.message };
+          setInvoiceLookup(uuid, lookup);
+          resolveLookup(lookup);
+        } catch (error) {
+          const lookup: InvoiceLookup = {
+            status: 'error',
+            message: error instanceof Error ? error.message : 'Lookup failed',
+          };
+          setInvoiceLookup(uuid, lookup);
+          resolveLookup(lookup);
+        } finally {
+          lookupPromisesRef.current.delete(uuid);
+        }
+      });
+      pumpLookupQueue();
+      return promise;
+    },
+    [pumpLookupQueue, setInvoiceLookup]
+  );
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const getErrorMessage = useCallback(
     (errorCode?: string) => {
       switch (errorCode) {
@@ -151,14 +269,25 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
 
   const handleAttachInvoice = async () => {
     if (!selectedTx) return;
-    if (attaching) return;
+    if (attachingRef.current) return;
     if (!selectedFile) {
       showError(copy.transactions.errors.fileRequired, TOAST_DURATION_MS);
       return;
     }
 
+    attachingRef.current = true;
     setAttaching(true);
     try {
+      const association = await lookupTransactionInvoice(selectedTx.uuid, true);
+      if (association.status !== 'absent') {
+        showError(
+          association.status === 'error'
+            ? copy.transactions.htmlInvoice.lookupFailed
+            : copy.transactions.htmlInvoice.invoiceConflict,
+          TOAST_DURATION_MS
+        );
+        return;
+      }
       const uploadRes = await adminPaymentsApi.uploadMultimediaByAdmin(
         selectedTx.customer_id,
         selectedFile
@@ -179,6 +308,17 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
       });
 
       if (!linkRes.success) {
+        if (linkRes.error?.code === 'TRANSACTION_INVOICE_CONFLICT') {
+          await Promise.all([
+            lookupTransactionInvoice(selectedTx.uuid, true),
+            loadTransactions(),
+          ]);
+          showError(
+            copy.transactions.htmlInvoice.invoiceConflict,
+            TOAST_DURATION_MS
+          );
+          return;
+        }
         showError(
           getErrorMessage(linkRes.error?.code) ||
             linkRes.message ||
@@ -189,6 +329,11 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
       }
 
       setInvoiceAttached(selectedTx.uuid, uploadRes.data.uuid);
+      setHtmlDrafts(previous => {
+        const next = new Map(previous);
+        next.delete(selectedTx.uuid);
+        return next;
+      });
       showSuccess(copy.transactions.success.invoiceAttached, TOAST_DURATION_MS);
       setSelectedTx(null);
       setSelectedFile(null);
@@ -199,7 +344,99 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
         TOAST_DURATION_MS
       );
     } finally {
+      attachingRef.current = false;
       setAttaching(false);
+    }
+  };
+
+  const openFileInvoiceAction = (item: AdminTransactionItem) => {
+    if (!item.customer_invoice_uuid && !item.transaction_invoice_id) {
+      setSelectedTx(item);
+      setSelectedFile(null);
+    }
+  };
+
+  const openHtmlInvoiceAction = async (item: AdminTransactionItem) => {
+    if (item.customer_invoice_uuid && !item.transaction_invoice_id) {
+      showError(copy.transactions.invoice.mutuallyExclusive, TOAST_DURATION_MS);
+      return;
+    }
+    if (!item.transaction_invoice_id) {
+      setSelectedHtmlTx(item);
+      return;
+    }
+    const lookup = await lookupTransactionInvoice(item.uuid, true);
+    if (
+      lookup.status === 'saved' ||
+      (lookup.status === 'absent' && !item.transaction_invoice_id)
+    ) {
+      setSelectedHtmlTx(item);
+    } else if (lookup.status === 'absent') {
+      await loadTransactions();
+      showError(copy.transactions.htmlInvoice.unavailable, TOAST_DURATION_MS);
+    } else if (lookup.status === 'error') {
+      showError(copy.transactions.htmlInvoice.lookupFailed, TOAST_DURATION_MS);
+    }
+  };
+
+  const handleCreateHtmlInvoice = async (
+    item: AdminTransactionItem,
+    draft: AdminHtmlInvoiceDraft,
+    effectiveAmounts: { subtotal: string; tax: string; payable: string }
+  ) => {
+    if (htmlMutationRef.current || !isInvoiceDraftValid(draft)) return;
+    const payload = buildAdminTransactionInvoiceRequest(
+      item.uuid,
+      draft,
+      effectiveAmounts
+    );
+    htmlMutationRef.current = item.uuid;
+    setHtmlMutationUuid(item.uuid);
+    try {
+      const response = await adminPaymentsApi.createTransactionInvoice(payload);
+      if (response.success && response.data) {
+        setTransactionInvoiceId(item.uuid, response.data.id);
+        setInvoiceLookup(item.uuid, {
+          status: 'saved',
+          invoice: response.data,
+        });
+        setHtmlConflictUuid(null);
+        setHtmlDrafts(previous => {
+          const next = new Map(previous);
+          next.delete(item.uuid);
+          return next;
+        });
+        showSuccess(copy.transactions.htmlInvoice.created, TOAST_DURATION_MS);
+        if (!Number.isSafeInteger(response.data.invoice_number)) {
+          showError(
+            copy.transactions.htmlInvoice.lookupFailed,
+            TOAST_DURATION_MS
+          );
+        }
+        return;
+      }
+
+      if (response.error?.code === 'TRANSACTION_INVOICE_CONFLICT') {
+        setHtmlConflictUuid(item.uuid);
+        await Promise.all([
+          lookupTransactionInvoice(item.uuid, true),
+          loadTransactions(),
+        ]);
+        showError(
+          copy.transactions.htmlInvoice.invoiceConflict,
+          TOAST_DURATION_MS
+        );
+        return;
+      }
+      showError(
+        response.message || copy.transactions.htmlInvoice.createFailed,
+        TOAST_DURATION_MS
+      );
+    } catch {
+      showError(copy.transactions.htmlInvoice.createFailed, TOAST_DURATION_MS);
+    } finally {
+      htmlMutationRef.current = null;
+      setHtmlMutationUuid(null);
     }
   };
 
@@ -209,6 +446,23 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
     // refreshSignal intentionally triggers list recall after receipt status updates.
     // Use stable `refresh` to avoid callback-identity loops from `loadTransactions`.
   }, [refreshSignal, refresh]);
+
+  const selectedInvoiceLookup = selectedHtmlTx
+    ? invoiceLookups.get(selectedHtmlTx.uuid)
+    : undefined;
+  const selectedHtmlTransaction = selectedHtmlTx
+    ? data.items.find(item => item.uuid === selectedHtmlTx.uuid) ||
+      selectedHtmlTx
+    : null;
+  const hasDraftConflict = Boolean(
+    selectedHtmlTx &&
+    htmlConflictUuid === selectedHtmlTx.uuid &&
+    htmlDrafts.has(selectedHtmlTx.uuid)
+  );
+  const selectedSavedInvoice =
+    !hasDraftConflict && selectedInvoiceLookup?.status === 'saved'
+      ? selectedInvoiceLookup.invoice
+      : undefined;
 
   return (
     <div className='rounded-lg border border-gray-200 bg-white p-4 shadow-sm space-y-4'>
@@ -256,6 +510,19 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
       <div className='space-y-3 lg:hidden'>
         {data.items.map(item => {
           const alreadyAttached = Boolean(item.customer_invoice_uuid);
+          const hasHtml = Boolean(item.transaction_invoice_id);
+          const invoiceConflict = alreadyAttached && hasHtml;
+          const invalidFile =
+            alreadyAttached && !isUuid(item.customer_invoice_uuid);
+          const invoiceLookup = invoiceLookups.get(item.uuid);
+          const lifecycle = getAdminInvoiceLifecycleState({
+            hasFile: alreadyAttached,
+            hasHtml,
+            hasDraft: htmlDrafts.has(item.uuid),
+            pending:
+              (attaching && selectedTx?.uuid === item.uuid) ||
+              htmlMutationUuid === item.uuid,
+          });
           return (
             <article
               key={item.uuid}
@@ -311,6 +578,11 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                 </dl>
               </MobileExpandableFields>
               <div className='mt-3 flex flex-wrap gap-2'>
+                {(invoiceConflict || invalidFile) && (
+                  <span role='status'>
+                    {copy.transactions.invoice.associationConflict}
+                  </span>
+                )}
                 <Button
                   size='sm'
                   variant='outline'
@@ -324,22 +596,42 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                   size='sm'
                   variant='outline'
                   className='min-h-11'
-                  disabled={alreadyAttached}
-                  onClick={() => {
-                    setSelectedTx(item);
-                    setSelectedFile(null);
-                  }}
+                  disabled={alreadyAttached || !lifecycle.canCreateFile}
+                  onClick={() => openFileInvoiceAction(item)}
                   aria-label={
                     alreadyAttached
-                      ? copy.transactions.invoice.alreadyAttached
+                      ? copy.transactions.invoice.view
                       : copy.transactions.invoice.openModal
                   }
                 >
                   {alreadyAttached ? (
-                    <Link2 className='h-4 w-4' />
+                    <Download className='h-4 w-4' />
                   ) : (
                     <FileUp className='h-4 w-4' />
                   )}
+                </Button>
+                <Button
+                  size='sm'
+                  variant='outline'
+                  className='min-h-11'
+                  disabled={
+                    (alreadyAttached && !hasHtml) ||
+                    invoiceLookup?.status === 'loading' ||
+                    htmlMutationUuid === item.uuid ||
+                    (!hasHtml && !lifecycle.canCreateHtml)
+                  }
+                  onClick={() => openHtmlInvoiceAction(item)}
+                  aria-label={
+                    invoiceLookup?.status === 'error'
+                      ? copy.transactions.htmlInvoice.lookupFailed
+                      : hasHtml
+                        ? copy.transactions.htmlInvoice.savedInvoice
+                        : lifecycle.canCreateHtml
+                          ? copy.transactions.htmlInvoice.openModal
+                          : copy.transactions.invoice.mutuallyExclusive
+                  }
+                >
+                  <FileText className='h-4 w-4' />
                 </Button>
               </div>
             </article>
@@ -370,11 +662,27 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                 {copy.transactions.table.externalRef}
               </th> */}
               <th className='px-3 py-2'>{copy.transactions.table.invoice}</th>
+              <th className='px-3 py-2'>
+                {copy.transactions.table.htmlInvoice}
+              </th>
             </tr>
           </thead>
           <tbody className='divide-y divide-gray-100'>
             {data.items.map(item => {
               const alreadyAttached = Boolean(item.customer_invoice_uuid);
+              const hasHtml = Boolean(item.transaction_invoice_id);
+              const invoiceConflict = alreadyAttached && hasHtml;
+              const invalidFile =
+                alreadyAttached && !isUuid(item.customer_invoice_uuid);
+              const invoiceLookup = invoiceLookups.get(item.uuid);
+              const lifecycle = getAdminInvoiceLifecycleState({
+                hasFile: alreadyAttached,
+                hasHtml,
+                hasDraft: htmlDrafts.has(item.uuid),
+                pending:
+                  (attaching && selectedTx?.uuid === item.uuid) ||
+                  htmlMutationUuid === item.uuid,
+              });
               return (
                 <tr key={item.uuid} className='bg-white'>
                   <td className='px-3 py-2'>
@@ -403,33 +711,68 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                   {/* <td className='px-3 py-2'>{item.source}</td> */}
                   {/* <td className='px-3 py-2'>{item.external_ref || '-'}</td> */}
                   <td className='px-3 py-2'>
-                    <Button
-                      size='sm'
-                      variant='outline'
-                      disabled={alreadyAttached}
-                      onClick={() => {
-                        setSelectedTx(item);
-                        setSelectedFile(null);
-                      }}
-                      title={
-                        alreadyAttached
-                          ? copy.transactions.invoice.alreadyAttached
-                          : copy.transactions.invoice.openModal
-                      }
-                    >
-                      {alreadyAttached ? (
-                        <Link2 className='h-4 w-4' />
-                      ) : (
-                        <FileUp className='h-4 w-4' />
-                      )}
-                    </Button>
+                    <div className='flex justify-center gap-2'>
+                      <Button
+                        size='sm'
+                        variant='outline'
+                        disabled={alreadyAttached || !lifecycle.canCreateFile}
+                        onClick={() => openFileInvoiceAction(item)}
+                        title={
+                          alreadyAttached
+                            ? copy.transactions.invoice.view
+                            : copy.transactions.invoice.openModal
+                        }
+                      >
+                        {alreadyAttached ? (
+                          <Download className='h-4 w-4' />
+                        ) : (
+                          <FileUp className='h-4 w-4' />
+                        )}
+                      </Button>
+                    </div>
+                  </td>
+                  <td className='px-3 py-2'>
+                    <div className='flex justify-center gap-2'>
+                      <Button
+                        size='sm'
+                        variant='outline'
+                        disabled={
+                          alreadyAttached && !hasHtml
+                            ? true
+                            : invoiceLookup?.status === 'loading' ||
+                              htmlMutationUuid === item.uuid ||
+                              (!hasHtml && !lifecycle.canCreateHtml)
+                        }
+                        onClick={() => openHtmlInvoiceAction(item)}
+                        title={
+                          invoiceLookup?.status === 'error'
+                            ? copy.transactions.htmlInvoice.lookupFailed
+                            : hasHtml
+                              ? copy.transactions.htmlInvoice.savedInvoice
+                              : lifecycle.canCreateHtml
+                                ? copy.transactions.htmlInvoice.openModal
+                                : copy.transactions.invoice.mutuallyExclusive
+                        }
+                        aria-label={
+                          invoiceLookup?.status === 'error'
+                            ? copy.transactions.htmlInvoice.lookupFailed
+                            : hasHtml
+                              ? copy.transactions.htmlInvoice.savedInvoice
+                              : lifecycle.canCreateHtml
+                                ? copy.transactions.htmlInvoice.openModal
+                                : copy.transactions.invoice.mutuallyExclusive
+                        }
+                      >
+                        <FileText className='h-4 w-4' />
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               );
             })}
             {data.items.length === 0 && !loading && (
               <tr>
-                <td className='px-3 py-4 text-center text-gray-500' colSpan={5}>
+                <td className='px-3 py-4 text-center text-gray-500' colSpan={6}>
                   {copy.transactions.errors.noData}
                 </td>
               </tr>
@@ -489,6 +832,7 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
             </label>
             <input
               type='file'
+              aria-label={copy.transactions.invoice.chooseFile}
               onChange={e => setSelectedFile(e.target.files?.[0] || null)}
               className='w-full min-w-0 max-w-full rounded border border-gray-300 px-2 py-1 text-base sm:text-sm'
               disabled={attaching}
@@ -580,6 +924,41 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
             ))}
           </div>
         </SatrapDialog>
+      )}
+
+      {selectedHtmlTx && selectedHtmlTransaction && (
+        <AdminHtmlInvoiceEditor
+          transaction={selectedHtmlTransaction}
+          language={language === 'fa' ? 'fa' : 'en'}
+          copy={copy}
+          draft={htmlDrafts.get(selectedHtmlTx.uuid)}
+          savedInvoice={selectedSavedInvoice}
+          submitting={htmlMutationUuid === selectedHtmlTx.uuid}
+          submissionBlocked={hasDraftConflict}
+          conflictMessage={
+            hasDraftConflict
+              ? copy.transactions.htmlInvoice.invoiceConflict
+              : undefined
+          }
+          onSubmit={(draft, effectiveAmounts) =>
+            handleCreateHtmlInvoice(
+              selectedHtmlTransaction,
+              draft,
+              effectiveAmounts
+            )
+          }
+          onDraftChange={draft =>
+            setHtmlDrafts(previous => {
+              const next = new Map(previous);
+              next.set(selectedHtmlTx.uuid, draft);
+              return next;
+            })
+          }
+          onClose={() => {
+            setSelectedHtmlTx(null);
+            setHtmlConflictUuid(null);
+          }}
+        />
       )}
     </div>
   );
