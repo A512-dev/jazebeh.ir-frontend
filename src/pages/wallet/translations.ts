@@ -98,6 +98,7 @@ export interface WalletInvoicePreviewTranslations {
   buyerSignature: string;
   currency: string;
   unavailable: string;
+  print: string;
   openInvoice: string;
   close: string;
   loading: string;
@@ -369,6 +370,7 @@ export const walletTranslations: Record<'en' | 'fa', WalletTranslations> = {
       buyerSignature: 'Buyer signature and stamp',
       currency: 'Amounts in rial',
       unavailable: 'Unavailable',
+      print: 'Print / save PDF',
       openInvoice: 'Open invoice',
       close: 'Close',
       loading: 'Loading invoice…',
@@ -595,6 +597,7 @@ export const walletTranslations: Record<'en' | 'fa', WalletTranslations> = {
       buyerSignature: 'مهر و امضای خریدار',
       currency: 'مبالغ به ریال',
       unavailable: 'در دسترس نیست',
+      print: 'چاپ / ذخیره PDF',
       openInvoice: 'باز کردن فاکتور',
       close: 'بستن',
       loading: 'در حال بارگذاری فاکتور…',

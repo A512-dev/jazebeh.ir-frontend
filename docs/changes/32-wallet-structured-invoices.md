@@ -40,6 +40,27 @@
 - Prettier check and `git diff --check` — passed.
 - Graphify refreshed after the Batch 2 source changes.
 
+### Commit
+
+- `45279e5` — Step 2 Batch 2: Add read-only wallet invoice document.
+
+## Batch 3 — Preview lifecycle and printing
+
+### Completed
+
+- Added `useTransactionInvoicePreview` with the requested closed, loading, ready, and error states, plus open, close, and retry actions.
+- Each open fetches the selected transaction UUID with a fresh uncached request. Duplicate pending opens are ignored; switching transactions and closing abort active requests; generation checks discard stale responses; unmount and token changes clear the preview and cancel work.
+- Used existing normalized error codes because the shared API response does not expose HTTP status: unauthorized closes, forbidden displays denied access, invoice-not-found errors display unavailable and refresh history, and other failures offer Retry.
+- Added `TransactionInvoicePreview` with `SatrapDialog`, loading and error feedback, persistent Close actions, and a ready state that opens a standalone document through `openInvoiceDocument`. The standalone print label and blocked-popup feedback are localized.
+- Added hook and dialog tests for fresh values after reopening, duplicate opens, transaction switching, close and unmount cancellation, retry, authentication changes, unavailable and unauthorized errors, modal actions, and print-button routing.
+
+### Checks
+
+- Focused preview, document, and invoice-document utility tests — passed (15 tests).
+- `npm run type-check` — passed.
+- ESLint, Prettier, and `git diff --check` — passed.
+- Graphify refreshed after the Batch 3 source changes.
+
 ### Outstanding
 
-- Batches 3–5 remain unstarted: preview lifecycle and printing, wallet history integration, and final integration review.
+- Batches 4–5 remain unstarted: wallet history integration and final integration review.
