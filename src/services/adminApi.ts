@@ -50,6 +50,15 @@ import {
 const ADMIN_ACCESS_TOKEN_KEY = 'admin_access_token';
 const ADMIN_REFRESH_TOKEN_KEY = 'admin_refresh_token';
 
+export type AdminInvoiceImageAsset = 'logo' | 'stamp';
+
+export interface AdminBinaryResponse {
+  success: boolean;
+  message: string;
+  blob?: Blob;
+  error?: { code: string; details?: unknown };
+}
+
 // Global modal/redirect guard
 let adminSessionModalShown = false;
 
@@ -830,6 +839,71 @@ class AdminApiService {
         headers: this.getAdminAuthHeaders('none'),
       }
     );
+  }
+
+  async getInvoiceImageAsset(
+    asset: AdminInvoiceImageAsset,
+    options: { signal?: AbortSignal } = {}
+  ): Promise<AdminBinaryResponse> {
+    const url = getApiUrl(
+      `/admin/payments/invoice-assets/${encodeURIComponent(asset)}`
+    );
+    const token = this.getAccessToken();
+
+    try {
+      const response = await fetch(url, {
+        method: 'GET',
+        cache: 'no-store',
+        headers: {
+          Accept: 'image/png',
+          'X-Requested-With': 'XMLHttpRequest',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        signal: this.createTimeoutSignal(20000, options.signal),
+      });
+
+      if (response.status === 401) {
+        this.handleUnauthorized();
+        return {
+          success: false,
+          message: 'UNAUTHORIZED',
+          error: { code: 'UNAUTHORIZED', details: null },
+        };
+      }
+
+      if (!response.ok) {
+        const payload = await this.parseJsonResponse(response);
+        const normalized = this.normalizeErrorPayload(
+          payload,
+          response.status,
+          this.getStatusErrorCode(response.status)
+        );
+        return {
+          success: false,
+          message: normalized.message,
+          error: { code: normalized.code, details: normalized.details },
+        };
+      }
+
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.toLowerCase().startsWith('image/png')) {
+        return { success: false, message: 'INVALID_RESPONSE' };
+      }
+
+      const blob = await response.blob();
+      if (!blob.size) return { success: false, message: 'INVALID_RESPONSE' };
+      return { success: true, message: 'OK', blob };
+    } catch (error) {
+      return {
+        success: false,
+        message:
+          error instanceof DOMException && error.name === 'AbortError'
+            ? 'REQUEST_ABORTED'
+            : error instanceof TypeError
+              ? 'NETWORK_ERROR'
+              : 'UNKNOWN_ERROR',
+      };
+    }
   }
 
   async deleteTransactionInvoice(

@@ -157,6 +157,66 @@ describe('admin transaction invoice API methods', () => {
     expect(conflict.error?.code).toBe('TRANSACTION_INVOICE_CONFLICT');
   });
 
+  it('downloads invoice image assets through the authenticated private endpoint', async () => {
+    const image = new Blob(['png-data'], { type: 'image/png' });
+    const controller = new AbortController();
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'image/png' }),
+      blob: async () => image,
+    } as Response);
+
+    const result = await adminApiService.getInvoiceImageAsset('logo', {
+      signal: controller.signal,
+    });
+
+    expect(result).toMatchObject({ success: true, blob: image });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://localhost:8080/api/v1/admin/payments/invoice-assets/logo',
+      expect.objectContaining({
+        method: 'GET',
+        cache: 'no-store',
+        headers: expect.objectContaining({
+          Accept: 'image/png',
+          Authorization: 'Bearer admin-token',
+          'X-Requested-With': 'XMLHttpRequest',
+        }),
+        signal: expect.any(AbortSignal),
+      })
+    );
+    expect(String(fetchMock.mock.calls[0]?.[0])).not.toContain('admin-token');
+  });
+
+  it('returns JSON errors and rejects successful non-PNG responses', async () => {
+    fetchMock.mockResolvedValueOnce(
+      response(
+        {
+          message: 'Invoice asset access denied',
+          error: { code: 'INVOICE_ASSET_FORBIDDEN' },
+        },
+        403
+      )
+    );
+    await expect(
+      adminApiService.getInvoiceImageAsset('stamp')
+    ).resolves.toMatchObject({
+      success: false,
+      message: 'Invoice asset access denied',
+      error: { code: 'INVOICE_ASSET_FORBIDDEN' },
+    });
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      blob: async () => new Blob(['not an image']),
+    } as Response);
+    await expect(
+      adminApiService.getInvoiceImageAsset('stamp')
+    ).resolves.toMatchObject({ success: false, message: 'INVALID_RESPONSE' });
+  });
+
   it('deletes through the authenticated transaction-scoped route', async () => {
     fetchMock.mockResolvedValue(
       response({

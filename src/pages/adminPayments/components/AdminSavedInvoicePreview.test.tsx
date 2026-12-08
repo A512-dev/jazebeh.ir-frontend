@@ -1,6 +1,7 @@
 import React from 'react';
-import { beforeEach, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import adminApiService from '../../../services/adminApi';
 import * as invoiceDocument from '../../../utils/invoiceDocument/openInvoiceDocument';
 import { getWalletCopy } from '../../wallet/translations';
 import AdminSavedInvoicePreview, {
@@ -8,6 +9,10 @@ import AdminSavedInvoicePreview, {
 } from './AdminSavedInvoicePreview';
 
 const copy = getWalletCopy('en').invoicePreview;
+const originalCreateObjectURL = Object.getOwnPropertyDescriptor(
+  URL,
+  'createObjectURL'
+);
 
 const invoice = {
   id: 1,
@@ -27,9 +32,33 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close = function () {
     this.open = false;
   };
+  jest
+    .spyOn(adminApiService, 'getInvoiceImageAsset')
+    .mockImplementation(() => new Promise(() => {}));
 });
 
-it('renders the saved invoice and opens a standalone copy only on button click', () => {
+afterEach(() => {
+  jest.restoreAllMocks();
+  if (originalCreateObjectURL) {
+    Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL);
+  } else {
+    delete (URL as any).createObjectURL;
+  }
+});
+
+it('renders the saved invoice and opens a standalone copy only on button click', async () => {
+  jest.spyOn(adminApiService, 'getInvoiceImageAsset').mockResolvedValue({
+    success: true,
+    message: 'OK',
+    blob: new Blob(['png'], { type: 'image/png' }),
+  });
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    value: jest
+      .fn()
+      .mockReturnValueOnce('blob:logo')
+      .mockReturnValueOnce('blob:stamp'),
+  });
   const openDocument = jest
     .spyOn(invoiceDocument, 'openInvoiceDocument')
     .mockImplementation(() => {});
@@ -49,8 +78,17 @@ it('renders the saved invoice and opens a standalone copy only on button click',
     />
   );
 
-  expect(screen.getByText('Saved buyer')).toBeTruthy();
+  expect(await screen.findByText('Saved buyer')).toBeTruthy();
   expect(openDocument).not.toHaveBeenCalled();
+  await waitFor(() =>
+    expect(
+      (
+        screen.getByRole('button', {
+          name: copy.openInvoice,
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(false)
+  );
   fireEvent.click(screen.getByRole('button', { name: copy.openInvoice }));
   expect(openDocument).toHaveBeenCalledTimes(1);
   const [source, title, printLabel, blockedMessage] =
@@ -59,6 +97,7 @@ it('renders the saved invoice and opens a standalone copy only on button click',
   expect(title).toBe(copy.documentTitle);
   expect(printLabel).toBe(copy.print);
   expect(blockedMessage).toBe(copy.blockedPopup);
+  openDocument.mock.calls[0]?.[4]?.onResourcesReleased?.();
 });
 
 it('keeps Close available while loading', () => {

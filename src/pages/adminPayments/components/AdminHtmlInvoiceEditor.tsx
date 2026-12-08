@@ -11,6 +11,7 @@ import {
 } from '../utils/invoicePayload';
 import { PROFORMA_SELLER_DEFAULTS } from '../../wallet/utils/proformaDefaults';
 import { openInvoiceDocument } from '../../../utils/invoiceDocument/openInvoiceDocument';
+import { useAdminInvoiceAssets } from '../hooks/useAdminInvoiceAssets';
 import './AdminHtmlInvoiceEditor.css';
 
 export interface AdminHtmlInvoiceDraft {
@@ -417,6 +418,8 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
   onClose,
 }) => {
   const documentRef = useRef<HTMLDivElement>(null);
+  const { state: invoiceAssets, leaseForStandalonePrint } =
+    useAdminInvoiceAssets();
   const initialDraft = useMemo(
     () =>
       savedInvoice
@@ -586,6 +589,16 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
       onClose={onClose}
     >
       <>
+        {invoiceAssets.status === 'loading' && (
+          <p className='mb-3 text-sm text-gray-600' role='status'>
+            {copy.transactions.htmlInvoice.assetsLoading}
+          </p>
+        )}
+        {invoiceAssets.status === 'error' && (
+          <p className='mb-3 text-sm text-red-700' role='alert'>
+            {copy.transactions.htmlInvoice.assetsFailed}
+          </p>
+        )}
         <div
           ref={documentRef}
           className='admin-html-invoice'
@@ -594,6 +607,15 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
         >
           <div className='admin-html-invoice__sheet'>
             <header className='admin-html-invoice__header'>
+              {invoiceAssets.status === 'ready' ? (
+                <img
+                  className='admin-html-invoice__logo'
+                  src={invoiceAssets.logoUrl}
+                  alt='Jazebeh'
+                />
+              ) : (
+                <span className='admin-html-invoice__logo' aria-hidden='true' />
+              )}
               <div>
                 <h1 className='admin-html-invoice__title'>
                   {copy.transactions.htmlInvoice.documentTitle}
@@ -1045,6 +1067,13 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
             <div className='admin-html-invoice__signatures'>
               <div className='admin-html-invoice__signature'>
                 {copy.transactions.htmlInvoice.sellerSignature}
+                {invoiceAssets.status === 'ready' && (
+                  <img
+                    className='admin-html-invoice__stamp'
+                    src={invoiceAssets.stampUrl}
+                    alt=''
+                  />
+                )}
               </div>
               <div className='admin-html-invoice__signature'>
                 {copy.transactions.htmlInvoice.buyerSignature}
@@ -1060,8 +1089,12 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
               {readOnly && savedInvoice && (
                 <Button
                   variant='outline'
+                  disabled={invoiceAssets.status === 'loading'}
                   onClick={() => {
-                    if (documentRef.current) {
+                    if (
+                      documentRef.current &&
+                      invoiceAssets.status !== 'loading'
+                    ) {
                       openInvoiceDocument(
                         documentRef.current,
                         copy.transactions.htmlInvoice.documentTitle,
@@ -1070,7 +1103,10 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                           : 'Print / save PDF',
                         language === 'fa'
                           ? 'لطفاً باز شدن پنجره جدید را مجاز کنید.'
-                          : 'Please allow pop-ups to open the invoice.'
+                          : 'Please allow pop-ups to open the invoice.',
+                        invoiceAssets.status === 'ready'
+                          ? leaseForStandalonePrint()
+                          : undefined
                       );
                     }
                   }}

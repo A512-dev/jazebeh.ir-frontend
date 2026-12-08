@@ -59,6 +59,69 @@ it('reports a blocked pop-up', () => {
   alert.mockRestore();
 });
 
+it('keeps images available after loading until the print window closes', async () => {
+  const pageDocument = document.implementation.createHTMLDocument();
+  const page = new EventTarget();
+  const open = jest.spyOn(window, 'open').mockReturnValue(
+    Object.assign(page, {
+      document: pageDocument,
+      print: jest.fn(),
+      focus: jest.fn(),
+    }) as unknown as Window
+  );
+  const revoke = jest.fn();
+  Object.defineProperty(URL, 'revokeObjectURL', {
+    configurable: true,
+    value: revoke,
+  });
+  const released = jest.fn();
+  const source = document.createElement('div');
+  const image = document.createElement('img');
+  image.src = 'blob:invoice-logo';
+  source.append(image);
+  const originalComplete = Object.getOwnPropertyDescriptor(
+    HTMLImageElement.prototype,
+    'complete'
+  );
+  Object.defineProperty(HTMLImageElement.prototype, 'complete', {
+    configurable: true,
+    get: () => false,
+  });
+
+  openInvoiceDocument(source, 'Invoice', 'Print', 'Blocked', {
+    onResourcesReleased: released,
+  });
+
+  const button = pageDocument.querySelector('button')!;
+  const copiedImage = pageDocument.querySelector('img')!;
+  expect(button.disabled).toBe(true);
+  Object.defineProperty(copiedImage, 'complete', {
+    configurable: true,
+    value: false,
+  });
+  Object.defineProperty(copiedImage, 'naturalWidth', {
+    configurable: true,
+    value: 40,
+  });
+  copiedImage.dispatchEvent(new Event('load'));
+  await new Promise(resolve => globalThis.setTimeout(resolve, 0));
+
+  expect(button.disabled).toBe(false);
+  expect(released).not.toHaveBeenCalled();
+  page.dispatchEvent(new Event('beforeunload'));
+  expect(released).toHaveBeenCalledTimes(1);
+  if (originalComplete) {
+    Object.defineProperty(
+      HTMLImageElement.prototype,
+      'complete',
+      originalComplete
+    );
+  } else {
+    delete (HTMLImageElement.prototype as any).complete;
+  }
+  open.mockRestore();
+});
+
 it('keeps copied amounts and currency labels visible', () => {
   const style = document.createElement('style');
   style.textContent = readFileSync(
