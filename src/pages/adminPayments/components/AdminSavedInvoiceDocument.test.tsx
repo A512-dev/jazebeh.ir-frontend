@@ -2,8 +2,8 @@ import React from 'react';
 import { expect, it } from '@jest/globals';
 import { render, screen, within } from '@testing-library/react';
 import { TransactionInvoice } from '../../../types/payments';
-import { getWalletCopy } from '../translations';
-import TransactionInvoiceDocument from './TransactionInvoiceDocument';
+import { getWalletCopy } from '../../wallet/translations';
+import AdminSavedInvoiceDocument from './AdminSavedInvoiceDocument';
 
 const completeInvoice: TransactionInvoice = {
   id: 8,
@@ -59,7 +59,7 @@ const completeInvoice: TransactionInvoice = {
 
 it('renders saved values, sorts copied items, and converts tomans to rials exactly', () => {
   render(
-    <TransactionInvoiceDocument
+    <AdminSavedInvoiceDocument
       invoice={completeInvoice}
       language='en'
       copy={getWalletCopy('en').invoicePreview}
@@ -118,7 +118,7 @@ it('keeps incomplete invoices sparse and renders customer text as text', () => {
     items: [],
   };
   render(
-    <TransactionInvoiceDocument
+    <AdminSavedInvoiceDocument
       invoice={invoice}
       language='fa'
       copy={getWalletCopy('fa').invoicePreview}
@@ -172,7 +172,7 @@ it('keeps zero amounts present and converts safe integer values exactly', () => 
     items: [],
   };
   render(
-    <TransactionInvoiceDocument
+    <AdminSavedInvoiceDocument
       invoice={invoice}
       language='en'
       copy={getWalletCopy('en').invoicePreview}

@@ -19,7 +19,7 @@ import { AdminTransactionInvoice } from '../../../types/payments';
 import { adminPaymentsApi } from '../api';
 import { formatAdminPaymentsDateTime } from '../utils';
 import { getAdminInvoiceLifecycleState } from '../utils/invoiceLifecycle';
-import TransactionInvoicePreview from '../../wallet/components/TransactionInvoicePreview';
+import AdminSavedInvoicePreview from './AdminSavedInvoicePreview';
 import { getWalletCopy } from '../../wallet/translations';
 import AdminHtmlInvoiceEditor, {
   AdminHtmlInvoiceDraft,
@@ -1192,7 +1192,7 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
       )}
 
       {selectedHtmlTx && selectedSavedInvoice && (
-        <TransactionInvoicePreview
+        <AdminSavedInvoicePreview
           state={{
             status: 'ready',
             transactionUuid: selectedHtmlTx.uuid,

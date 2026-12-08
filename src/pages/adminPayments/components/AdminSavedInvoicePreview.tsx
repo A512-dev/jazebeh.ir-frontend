@@ -1,19 +1,33 @@
 import React, { useRef } from 'react';
 import SatrapDialog from '../../../components/admin/SatrapDialog';
 import { openInvoiceDocument } from '../../../utils/invoiceDocument/openInvoiceDocument';
-import { PreviewState } from '../hooks/useTransactionInvoicePreview';
-import { WalletInvoicePreviewTranslations } from '../translations';
-import TransactionInvoiceDocument from './TransactionInvoiceDocument';
+import { TransactionInvoice } from '../../../types/payments';
+import { WalletInvoicePreviewTranslations } from '../../wallet/translations';
+import AdminSavedInvoiceDocument from './AdminSavedInvoiceDocument';
 
-interface TransactionInvoicePreviewProps {
-  state: PreviewState;
+export type AdminSavedInvoicePreviewState =
+  | { status: 'closed' }
+  | { status: 'loading'; transactionUuid: string }
+  | {
+      status: 'ready';
+      transactionUuid: string;
+      invoice: TransactionInvoice;
+    }
+  | {
+      status: 'error';
+      transactionUuid: string;
+      kind: 'forbidden' | 'unavailable' | 'load-failed';
+    };
+
+interface AdminSavedInvoicePreviewProps {
+  state: AdminSavedInvoicePreviewState;
   language: 'en' | 'fa';
   copy: WalletInvoicePreviewTranslations;
   onClose: () => void;
   onRetry: () => void;
 }
 
-const TransactionInvoicePreview: React.FC<TransactionInvoicePreviewProps> = ({
+const AdminSavedInvoicePreview: React.FC<AdminSavedInvoicePreviewProps> = ({
   state,
   language,
   copy,
@@ -71,7 +85,7 @@ const TransactionInvoicePreview: React.FC<TransactionInvoicePreviewProps> = ({
           dir={language === 'fa' ? 'rtl' : 'ltr'}
           lang={language}
         >
-          <TransactionInvoiceDocument
+          <AdminSavedInvoiceDocument
             invoice={state.invoice}
             language={language}
             copy={copy}
@@ -112,4 +126,4 @@ const TransactionInvoicePreview: React.FC<TransactionInvoicePreviewProps> = ({
   );
 };
 
-export default TransactionInvoicePreview;
+export default AdminSavedInvoicePreview;

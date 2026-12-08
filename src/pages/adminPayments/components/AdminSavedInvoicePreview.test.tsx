@@ -2,9 +2,10 @@ import React from 'react';
 import { beforeEach, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react';
 import * as invoiceDocument from '../../../utils/invoiceDocument/openInvoiceDocument';
-import { getWalletCopy } from '../translations';
-import TransactionInvoicePreview from './TransactionInvoicePreview';
-import { PreviewState } from '../hooks/useTransactionInvoicePreview';
+import { getWalletCopy } from '../../wallet/translations';
+import AdminSavedInvoicePreview, {
+  AdminSavedInvoicePreviewState,
+} from './AdminSavedInvoicePreview';
 
 const copy = getWalletCopy('en').invoicePreview;
 
@@ -32,14 +33,14 @@ it('renders the saved invoice and opens a standalone copy only on button click',
   const openDocument = jest
     .spyOn(invoiceDocument, 'openInvoiceDocument')
     .mockImplementation(() => {});
-  const state: PreviewState = {
+  const state: AdminSavedInvoicePreviewState = {
     status: 'ready',
     transactionUuid: 'transaction-uuid',
     invoice,
   };
 
   render(
-    <TransactionInvoicePreview
+    <AdminSavedInvoicePreview
       state={state}
       language='en'
       copy={copy}
@@ -63,7 +64,7 @@ it('renders the saved invoice and opens a standalone copy only on button click',
 it('keeps Close available while loading', () => {
   const onClose = jest.fn();
   render(
-    <TransactionInvoicePreview
+    <AdminSavedInvoicePreview
       state={{ status: 'loading', transactionUuid: 'transaction-uuid' }}
       language='fa'
       copy={getWalletCopy('fa').invoicePreview}
@@ -86,7 +87,7 @@ it('keeps Close available while loading', () => {
 it('offers Retry only for temporary load failures', () => {
   const onRetry = jest.fn();
   const { rerender } = render(
-    <TransactionInvoicePreview
+    <AdminSavedInvoicePreview
       state={{
         status: 'error',
         transactionUuid: 'transaction-uuid',
@@ -103,7 +104,7 @@ it('offers Retry only for temporary load failures', () => {
   expect(screen.queryByRole('button', { name: copy.retry })).toBeNull();
 
   rerender(
-    <TransactionInvoicePreview
+    <AdminSavedInvoicePreview
       state={{
         status: 'error',
         transactionUuid: 'transaction-uuid',

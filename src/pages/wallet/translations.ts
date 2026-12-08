@@ -10,7 +10,6 @@ export interface WalletTableTranslations {
   creditIncrease: string;
   invoice: string;
   invoiceDownload: string;
-  invoiceView: string;
   invoiceNotifyIssue: string;
   description: string;
   noTransactions: string;
@@ -190,6 +189,8 @@ export interface WalletTranslations {
     invalidTransactionUuid: string;
     transactionNotFound: string;
     forbidden: string;
+    structuredForbidden: string;
+    structuredUnavailable: string;
     rateLimited: string;
     alreadyAssigned: string;
     issueRequestFailed: string;
@@ -283,7 +284,6 @@ export const walletTranslations: Record<'en' | 'fa', WalletTranslations> = {
       creditIncrease: 'Credit Increase',
       invoice: 'Invoice',
       invoiceDownload: 'Download invoice',
-      invoiceView: 'View invoice',
       invoiceNotifyIssue: 'Notify invoice issuer',
       description: 'Description',
       noTransactions: 'No transactions',
@@ -331,6 +331,8 @@ export const walletTranslations: Record<'en' | 'fa', WalletTranslations> = {
       transactionNotFound: 'Transaction not found.',
       forbidden:
         'You are not allowed to request invoice issuance for this transaction.',
+      structuredForbidden: 'You are not allowed to access this invoice.',
+      structuredUnavailable: 'This invoice is unavailable.',
       rateLimited:
         'You have already submitted an invoice issue request in the last 24 hours. Please try again later.',
       alreadyAssigned: 'Invoice is already linked to this transaction.',
@@ -512,7 +514,6 @@ export const walletTranslations: Record<'en' | 'fa', WalletTranslations> = {
       creditIncrease: 'افزایش اعتبار',
       invoice: 'فاکتور',
       invoiceDownload: 'دانلود فاکتور',
-      invoiceView: 'مشاهده فاکتور',
       invoiceNotifyIssue: 'درخواست فاکتور',
       description: 'توضیحات',
       noTransactions: 'تراکنشی یافت نشد',
@@ -559,6 +560,8 @@ export const walletTranslations: Record<'en' | 'fa', WalletTranslations> = {
       invalidTransactionUuid: 'شناسه تراکنش نامعتبر است.',
       transactionNotFound: 'تراکنش پیدا نشد.',
       forbidden: 'اجازه ثبت درخواست صدور فاکتور برای این تراکنش را ندارید.',
+      structuredForbidden: 'اجازه دسترسی به این فاکتور را ندارید.',
+      structuredUnavailable: 'این فاکتور در دسترس نیست.',
       rateLimited:
         'در ۲۴ ساعت گذشته درخواست صدور فاکتور ثبت کرده‌اید. لطفاً بعداً دوباره تلاش کنید.',
       alreadyAssigned: 'فاکتور برای این تراکنش قبلاً ثبت شده است.',

@@ -1,5 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { BellRing, Download, FileText } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { BellRing, Download, LoaderCircle } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import { useTranslation } from '../../../hooks/useTranslation';
 import { TransactionHistoryItem } from '../../../types/payments';
@@ -21,12 +21,11 @@ interface HistoryTableProps {
   onNext: () => void;
   onPrev: () => void;
   onRefresh: () => void | Promise<void>;
-  onViewInvoice: (transactionUuid: string) => void;
   copy: WalletCopy;
 }
 
 type HistoryKind = 'charge-free' | 'charge-credit' | 'agency-share' | 'refund';
-type InvoiceAction = 'download' | 'view' | 'notify' | 'disabled';
+type InvoiceAction = 'download-file' | 'download-pdf' | 'notify' | 'disabled';
 
 interface HistoryRow {
   id: string;
@@ -105,14 +104,33 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
   onNext,
   onPrev,
   onRefresh,
-  onViewInvoice,
   copy,
 }) => {
   const { t } = useTranslation();
   const { showError, showSuccess } = useToast();
   const [loadingActionId, setLoadingActionId] = useState<string | null>(null);
   const notificationPendingRef = useRef(false);
+  const structuredInvoiceRequestRef = useRef<AbortController | null>(null);
+  const previousAccessTokenRef = useRef(accessToken);
   const rows = useMemo(() => buildHistoryRows(items), [items]);
+
+  useEffect(() => {
+    if (previousAccessTokenRef.current === accessToken) return;
+    previousAccessTokenRef.current = accessToken;
+    structuredInvoiceRequestRef.current?.abort();
+    structuredInvoiceRequestRef.current = null;
+    setLoadingActionId(current =>
+      current && current.startsWith('structured:') ? null : current
+    );
+  }, [accessToken]);
+
+  useEffect(
+    () => () => {
+      structuredInvoiceRequestRef.current?.abort();
+      structuredInvoiceRequestRef.current = null;
+    },
+    []
+  );
 
   const kindLabel = (kind: HistoryKind) => {
     switch (kind) {
@@ -152,11 +170,25 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
     }
   };
 
+  const getStructuredInvoiceErrorMessage = (code?: string) => {
+    const normalized = (code || '').trim().toUpperCase();
+    if (normalized.includes('FORBIDDEN') || normalized.includes('DENIED')) {
+      return copy.invoiceErrors.structuredForbidden;
+    }
+    if (
+      normalized.includes('NOT_FOUND') ||
+      normalized.includes('UNAVAILABLE')
+    ) {
+      return copy.invoiceErrors.structuredUnavailable;
+    }
+    return getInvoiceErrorMessage(code);
+  };
+
   const resolveInvoiceAction = (row: HistoryRow): InvoiceAction => {
     if (!accessToken || row.kind !== 'charge-free') return 'disabled';
     const hasInvoiceUUID = Boolean(row.source.customer_invoice_uuid);
-    if (hasInvoiceUUID) return 'download';
-    if (row.source.transaction_invoice_id != null) return 'view';
+    if (hasInvoiceUUID) return 'download-file';
+    if (row.source.transaction_invoice_id != null) return 'download-pdf';
     return 'notify';
   };
 
@@ -190,6 +222,65 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
       );
     } finally {
       setLoadingActionId(null);
+    }
+  };
+
+  const handleDownloadStructuredInvoice = async (row: HistoryRow) => {
+    if (
+      row.kind !== 'charge-free' ||
+      !accessToken ||
+      row.source.transaction_invoice_id == null ||
+      structuredInvoiceRequestRef.current
+    )
+      return;
+
+    const controller = new AbortController();
+    const requestKey = `structured:${row.id}`;
+    structuredInvoiceRequestRef.current = controller;
+    setLoadingActionId(requestKey);
+    apiService.setAccessToken(accessToken);
+
+    try {
+      const response = await apiService.getTransactionInvoice(row.source.uuid, {
+        signal: controller.signal,
+      });
+      if (structuredInvoiceRequestRef.current !== controller) return;
+
+      if (!response.success || !response.blob) {
+        const errorCode = response.message;
+        if (errorCode === 'UNAUTHORIZED') return;
+        showError(
+          getStructuredInvoiceErrorMessage(errorCode) ||
+            copy.invoiceErrors.downloadFailed
+        );
+        if (errorCode.toUpperCase().includes('NOT_FOUND')) {
+          try {
+            void Promise.resolve(onRefresh()).catch(() => {});
+          } catch {
+            // Keep the invoice feedback visible if history refresh fails.
+          }
+        }
+        return;
+      }
+
+      downloadBlob(
+        response.blob,
+        response.filename || `invoice-${row.source.uuid}.pdf`
+      );
+    } catch (error) {
+      if (structuredInvoiceRequestRef.current !== controller) return;
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        showError(
+          getStructuredInvoiceErrorMessage(
+            error instanceof Error ? error.message : undefined
+          ) || copy.invoiceErrors.downloadFailed
+        );
+      }
+    } finally {
+      if (structuredInvoiceRequestRef.current === controller) {
+        structuredInvoiceRequestRef.current = null;
+        setLoadingActionId(null);
+      }
     }
   };
 
@@ -246,12 +337,12 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
 
   const handleInvoiceAction = async (row: HistoryRow) => {
     const action = resolveInvoiceAction(row);
-    if (action === 'download') {
+    if (action === 'download-file') {
       await handleDownloadInvoice(row);
       return;
     }
-    if (action === 'view') {
-      onViewInvoice(row.source.uuid);
+    if (action === 'download-pdf') {
+      await handleDownloadStructuredInvoice(row);
       return;
     }
     if (action === 'notify') {
@@ -261,22 +352,26 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
 
   const renderInvoiceIcon = (row: HistoryRow) => {
     const action = resolveInvoiceAction(row);
-    if (action === 'download') return <Download className='h-4 w-4' />;
-    if (action === 'view') return <FileText className='h-4 w-4' />;
+    if (loadingActionId === `structured:${row.id}`)
+      return <LoaderCircle className='h-4 w-4 animate-spin' />;
+    if (action === 'download-file' || action === 'download-pdf')
+      return <Download className='h-4 w-4' />;
     if (action === 'notify') return <BellRing className='h-4 w-4' />;
     return <Download className='h-4 w-4' />;
   };
 
   const isRowActionDisabled = (row: HistoryRow) => {
     return (
-      resolveInvoiceAction(row) === 'disabled' || loadingActionId === row.id
+      resolveInvoiceAction(row) === 'disabled' ||
+      loadingActionId === row.id ||
+      loadingActionId === `structured:${row.id}`
     );
   };
 
   const getInvoiceActionLabel = (row: HistoryRow) => {
     const action = resolveInvoiceAction(row);
     if (action === 'notify') return copy.table.invoiceNotifyIssue;
-    if (action === 'view') return copy.table.invoiceView;
+    if (action === 'download-pdf') return copy.table.invoiceDownload;
     return copy.table.invoiceDownload;
   };
 
@@ -349,7 +444,12 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
                         variant='outline'
                         onClick={() => handleInvoiceAction(row)}
                         disabled={isRowActionDisabled(row)}
-                        aria-label={getInvoiceActionLabel(row)}
+                        aria-label={
+                          loadingActionId === `structured:${row.id}`
+                            ? copy.loading
+                            : getInvoiceActionLabel(row)
+                        }
+                        aria-busy={loadingActionId === `structured:${row.id}`}
                         title={getInvoiceActionLabel(row)}
                       >
                         {renderInvoiceIcon(row)}

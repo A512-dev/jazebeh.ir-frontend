@@ -1,6 +1,7 @@
 import React from 'react';
 import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -57,7 +58,6 @@ const defaultProps = (items: TransactionHistoryItem[]) => ({
   onNext: jest.fn(),
   onPrev: jest.fn(),
   onRefresh: jest.fn<void | Promise<void>, []>(() => undefined),
-  onViewInvoice: jest.fn(),
   copy: getWalletCopy('en'),
 });
 
@@ -87,26 +87,58 @@ it('keeps file download behavior when a file invoice is available', async () => 
   fireEvent.click(screen.getByRole('button', { name: 'Download invoice' }));
   await waitFor(() => expect(download).toHaveBeenCalledWith('file-uuid'));
   expect(mockDownloadBlob).toHaveBeenCalledWith(file, 'invoice.pdf');
-  expect(props.onViewInvoice).not.toHaveBeenCalled();
 });
 
-it('opens structured invoices using the transaction UUID', () => {
-  const props = defaultProps([transaction({ transaction_invoice_id: 731 })]);
+it('downloads structured invoices using the transaction UUID', async () => {
+  const file = new Blob(['%PDF-1.7 invoice'], { type: 'application/pdf' });
+  const getInvoice = jest
+    .spyOn(apiService, 'getTransactionInvoice')
+    .mockResolvedValue({
+      success: true,
+      message: 'Success',
+      blob: file,
+      filename: 'transaction.pdf',
+    });
   const download = jest.spyOn(apiService, 'downloadMultimedia');
   const notify = jest.spyOn(apiService, 'notifyInvoiceIssueRequest');
-  render(<HistoryTable {...props} />);
+  render(
+    <HistoryTable
+      {...defaultProps([transaction({ transaction_invoice_id: 731 })])}
+    />
+  );
 
-  const button = screen.getByRole('button', { name: 'View invoice' });
-  expect(screen.getByTitle('View invoice')).toBeTruthy();
+  const button = screen.getByRole('button', { name: 'Download invoice' });
+  expect(screen.getByTitle('Download invoice')).toBeTruthy();
   fireEvent.click(button);
 
-  expect(props.onViewInvoice).toHaveBeenCalledWith('transaction-uuid');
+  await waitFor(() =>
+    expect(getInvoice).toHaveBeenCalledWith(
+      'transaction-uuid',
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+  );
+  await waitFor(() =>
+    expect(mockDownloadBlob).toHaveBeenCalledWith(file, 'transaction.pdf')
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Download invoice' })
+    ).toBeTruthy()
+  );
   expect(download).not.toHaveBeenCalled();
   expect(notify).not.toHaveBeenCalled();
 });
 
-it('updates the invoice action when refreshed history adds a structured invoice', () => {
+it('updates the invoice action when refreshed history adds a structured invoice', async () => {
   const notify = jest.spyOn(apiService, 'notifyInvoiceIssueRequest');
+  const getInvoice = jest
+    .spyOn(apiService, 'getTransactionInvoice')
+    .mockResolvedValue({
+      success: true,
+      message: 'Success',
+      blob: new Blob(['%PDF-test'], { type: 'application/pdf' }),
+      filename: 'invoice.pdf',
+    });
   const props = defaultProps([transaction()]);
   const { rerender } = render(<HistoryTable {...props} />);
 
@@ -120,8 +152,18 @@ it('updates the invoice action when refreshed history adds a structured invoice'
     />
   );
 
-  fireEvent.click(screen.getByRole('button', { name: 'View invoice' }));
-  expect(props.onViewInvoice).toHaveBeenCalledWith('transaction-uuid');
+  fireEvent.click(screen.getByRole('button', { name: 'Download invoice' }));
+  await waitFor(() =>
+    expect(getInvoice).toHaveBeenCalledWith(
+      'transaction-uuid',
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Download invoice' })
+    ).toBeTruthy()
+  );
   expect(notify).not.toHaveBeenCalled();
 });
 
@@ -164,7 +206,6 @@ it('prioritizes file download when both invoice fields exist', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Download invoice' }));
   await waitFor(() => expect(download).toHaveBeenCalledWith('file-uuid'));
   expect(notify).not.toHaveBeenCalled();
-  expect(props.onViewInvoice).not.toHaveBeenCalled();
 });
 
 it('keeps invoice actions unavailable for credit, agency share, and refund rows', () => {
@@ -182,7 +223,7 @@ it('keeps invoice actions unavailable for credit, agency share, and refund rows'
     />
   );
 
-  expect(screen.queryByRole('button', { name: 'View invoice' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Download invoice' })).toBeNull();
   expect(
     screen.queryByRole('button', { name: 'Notify invoice issuer' })
   ).toBeNull();
@@ -264,4 +305,119 @@ it('preserves cooldown feedback without refreshing history', async () => {
     )
   );
   expect(refresh).not.toHaveBeenCalled();
+});
+
+it('shows loading feedback, blocks duplicate PDF requests, and allows retry', async () => {
+  const resolveRequests: Array<
+    (value: {
+      success: boolean;
+      message: string;
+      blob?: Blob;
+      filename?: string;
+    }) => void
+  > = [];
+  const getInvoice = jest
+    .spyOn(apiService, 'getTransactionInvoice')
+    .mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveRequests.push(resolve);
+        })
+    );
+  render(
+    <HistoryTable
+      {...defaultProps([transaction({ transaction_invoice_id: 1 })])}
+    />
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Download invoice' }));
+  expect(getInvoice).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Loading...' }));
+  expect(getInvoice).toHaveBeenCalledTimes(1);
+
+  await act(async () => {
+    resolveRequests[0]({ success: false, message: 'NETWORK_ERROR' });
+  });
+  await waitFor(() =>
+    expect(mockShowError).toHaveBeenCalledWith(
+      getWalletCopy('en').invoiceErrors.downloadFailed
+    )
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Download invoice' })
+    ).toBeTruthy()
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Download invoice' }));
+  expect(getInvoice).toHaveBeenCalledTimes(2);
+});
+
+it('refreshes history when a structured invoice is unavailable', async () => {
+  const refresh = jest.fn<void | Promise<void>, []>(() => undefined);
+  jest.spyOn(apiService, 'getTransactionInvoice').mockResolvedValue({
+    success: false,
+    message: 'TRANSACTION_INVOICE_NOT_FOUND',
+  });
+  render(
+    <HistoryTable
+      {...defaultProps([transaction({ transaction_invoice_id: 1 })])}
+      onRefresh={refresh}
+    />
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Download invoice' }));
+  await waitFor(() =>
+    expect(mockShowError).toHaveBeenCalledWith(
+      getWalletCopy('en').invoiceErrors.structuredUnavailable
+    )
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Download invoice' })
+    ).toBeTruthy()
+  );
+  expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+it('shows forbidden feedback without refreshing history', async () => {
+  const refresh = jest.fn<void | Promise<void>, []>(() => undefined);
+  jest.spyOn(apiService, 'getTransactionInvoice').mockResolvedValue({
+    success: false,
+    message: 'INVOICE_ACCESS_DENIED',
+  });
+  render(
+    <HistoryTable
+      {...defaultProps([transaction({ transaction_invoice_id: 1 })])}
+      onRefresh={refresh}
+    />
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Download invoice' }));
+  await waitFor(() =>
+    expect(mockShowError).toHaveBeenCalledWith(
+      getWalletCopy('en').invoiceErrors.structuredForbidden
+    )
+  );
+  expect(refresh).not.toHaveBeenCalled();
+});
+
+it('cancels a pending structured download on authentication changes and unmount', async () => {
+  let signals: AbortSignal[] = [];
+  jest
+    .spyOn(apiService, 'getTransactionInvoice')
+    .mockImplementation((_uuid, options) => {
+      if (options?.signal) signals.push(options.signal);
+      return new Promise(() => {});
+    });
+  const props = defaultProps([transaction({ transaction_invoice_id: 1 })]);
+  const { rerender, unmount } = render(<HistoryTable {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Download invoice' }));
+  expect(signals[0].aborted).toBe(false);
+
+  rerender(<HistoryTable {...props} accessToken='next-token' />);
+  expect(signals[0].aborted).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Download invoice' }));
+  expect(signals[1].aborted).toBe(false);
+  unmount();
+  expect(signals[1].aborted).toBe(true);
 });

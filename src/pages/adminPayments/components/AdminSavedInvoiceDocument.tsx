@@ -1,10 +1,10 @@
 import React from 'react';
 import { TransactionInvoice } from '../../../types/payments';
-import { WalletInvoicePreviewTranslations } from '../translations';
-import '../../../pages/adminPayments/components/AdminHtmlInvoiceEditor.css';
+import { WalletInvoicePreviewTranslations } from '../../wallet/translations';
+import './AdminHtmlInvoiceEditor.css';
 import '../../../utils/invoiceDocument/adminDocument.css';
 
-interface TransactionInvoiceDocumentProps {
+interface AdminSavedInvoiceDocumentProps {
   invoice: TransactionInvoice;
   language: 'en' | 'fa';
   copy: WalletInvoicePreviewTranslations;
@@ -65,7 +65,7 @@ const InvoiceMoney: React.FC<{
   );
 };
 
-const TransactionInvoiceDocument: React.FC<TransactionInvoiceDocumentProps> = ({
+const AdminSavedInvoiceDocument: React.FC<AdminSavedInvoiceDocumentProps> = ({
   invoice,
   language,
   copy,
@@ -386,4 +386,4 @@ const TransactionInvoiceDocument: React.FC<TransactionInvoiceDocumentProps> = ({
   );
 };
 
-export default TransactionInvoiceDocument;
+export default AdminSavedInvoiceDocument;
