@@ -1315,6 +1315,10 @@ class ApiService {
       query.set('selected_campaign_uuid', params.selected_campaign_uuid.trim());
     }
 
+    if (params.used_in_campaign !== undefined) {
+      query.set('used_in_campaign', params.used_in_campaign ? 'true' : 'false');
+    }
+
     const path = config.endpoints.bundles.smartTargetingTags.replace(
       ':id',
       encodeURIComponent(String(bundleId))

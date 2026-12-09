@@ -1,4 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { X } from 'lucide-react';
 import {
   CampaignActionMetric,
@@ -16,7 +22,9 @@ import {
   normalizeLinkPlaceholder,
 } from '../../../utils/campaignUtils';
 import ReportMediaPreview from './reportDetails/ReportMediaPreview';
-import ReportSmartTargetingTagsTable from './ReportSmartTargetingTagsTable';
+import ReportSmartTargetingTagsTable, {
+  ReportSelectedTagsSummary,
+} from './ReportSmartTargetingTagsTable';
 import {
   ReportField,
   ReportFieldGrid,
@@ -73,14 +81,8 @@ const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
   const [isExporting, setIsExporting] = useState(false);
   const [campaignActionMetric, setCampaignActionMetric] =
     useState<CampaignActionMetric | null>(null);
-  const [smartTargetingSummary, setSmartTargetingSummary] = useState<{
-    campaignUuid: string;
-    selectedTagIds: number[];
-    selectedTagCount: number;
-    selectedRawCapacity: number;
-  } | null>(null);
-  const [selectionError, setSelectionError] = useState(false);
-  const [selectionRefresh, setSelectionRefresh] = useState(0);
+  const [smartTargetingSummary, setSmartTargetingSummary] =
+    useState<ReportSelectedTagsSummary | null>(null);
   const isExportingRef = useRef(false);
   const { exportClickReport, isExporting: isExportingClickReport } =
     useCampaignClickReportExport({ copy });
@@ -135,64 +137,14 @@ const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
 
   useEffect(() => {
     setSmartTargetingSummary(null);
-    setSelectionError(false);
-    if (
-      campaign.audience_targeting_method !== 'smart_targeting' ||
-      !campaign.uuid ||
-      !accessToken
-    ) {
-      return;
-    }
+  }, [campaign.bundle_id, campaign.uuid]);
 
-    let isActive = true;
-    apiService.setAccessToken(accessToken);
-    apiService
-      .getCampaignSmartTargetingSelection(campaign.uuid)
-      .then(response => {
-        if (!isActive) return;
-        if (!response.success || !response.data) {
-          setSelectionError(true);
-          return;
-        }
-
-        const selectedTagIds = Array.from(
-          new Set(
-            (response.data.selected_tag_ids || []).filter(
-              tagId => Number.isInteger(tagId) && tagId > 0
-            )
-          )
-        );
-        const responseCount = response.data.summary?.selected_tag_count;
-        const responseCapacity = response.data.summary?.selected_raw_capacity;
-        setSmartTargetingSummary({
-          campaignUuid: campaign.uuid,
-          selectedTagIds,
-          selectedTagCount:
-            typeof responseCount === 'number' &&
-            Number.isInteger(responseCount) &&
-            responseCount >= 0
-              ? responseCount
-              : selectedTagIds.length,
-          selectedRawCapacity:
-            typeof responseCapacity === 'number' &&
-            Number.isFinite(responseCapacity)
-              ? Math.max(0, responseCapacity)
-              : 0,
-        });
-      })
-      .catch(() => {
-        if (isActive) setSelectionError(true);
-      });
-
-    return () => {
-      isActive = false;
-    };
-  }, [
-    accessToken,
-    campaign.audience_targeting_method,
-    campaign.uuid,
-    selectionRefresh,
-  ]);
+  const handleSelectionSummary = useCallback(
+    (update: ReportSelectedTagsSummary | null) => {
+      setSmartTargetingSummary(update);
+    },
+    []
+  );
 
   const hasTrackingResults = useMemo(() => {
     const value = campaign.statistics?.trackingResults;
@@ -203,6 +155,12 @@ const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
   const hasAdlink =
     typeof campaign.adlink === 'string' && campaign.adlink.trim() !== '';
   const segmentationMethod = getSegmentationMethod(campaign, copy);
+  const activeSelectionSummary =
+    smartTargetingSummary &&
+    smartTargetingSummary.campaignUuid === campaign.uuid &&
+    smartTargetingSummary.bundleId === campaign.bundle_id
+      ? smartTargetingSummary.summary
+      : null;
   const platformDetails = getPlatformChannelLabel(campaign, copy);
   const totalRecords = toNumericValue(
     campaign.statistics?.aggregatedTotalRecords
@@ -461,17 +419,19 @@ const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
               <ReportField
                 label={copy.modal.selectedTagCount}
                 value={
-                  smartTargetingSummary
-                    ? formatNumberValue(smartTargetingSummary.selectedTagCount)
+                  activeSelectionSummary
+                    ? formatNumberValue(
+                        activeSelectionSummary.selected_tag_count
+                      )
                     : FALLBACK_VALUE
                 }
               />
               <ReportField
                 label={copy.modal.selectedRawCapacity}
                 value={
-                  smartTargetingSummary
+                  activeSelectionSummary
                     ? formatNumberValue(
-                        smartTargetingSummary.selectedRawCapacity
+                        activeSelectionSummary.selected_raw_capacity
                       )
                     : FALLBACK_VALUE
                 }
@@ -641,17 +601,11 @@ const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
         </ReportFieldGrid>
         {campaign.audience_targeting_method === 'smart_targeting' ? (
           <ReportSmartTargetingTagsTable
-            key={campaign.uuid}
+            key={`${campaign.uuid}:${campaign.bundle_id ?? 'none'}`}
             campaignUuid={campaign.uuid}
             bundleId={campaign.bundle_id}
             accessToken={accessToken}
-            selectedTagIds={
-              smartTargetingSummary?.campaignUuid === campaign.uuid
-                ? smartTargetingSummary.selectedTagIds
-                : null
-            }
-            selectionError={selectionError}
-            onRetrySelection={() => setSelectionRefresh(value => value + 1)}
+            onSelectionSummary={handleSelectionSummary}
           />
         ) : null}
       </ReportSection>

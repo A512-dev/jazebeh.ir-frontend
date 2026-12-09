@@ -387,6 +387,8 @@ export interface PaginationInfo {
   limit: number;
   total_items: number;
   total_pages: number;
+  /** Available item count; some endpoints report `total` instead of `total_items`. */
+  total?: number;
 }
 
 export interface SmartTargetingTagItem {
@@ -448,6 +450,8 @@ export interface ListSmartTargetingTagsParams {
 export interface ListBundleSmartTargetingTagsParams extends ListSmartTargetingTagsParams {
   /** Restrict results to this owned campaign's saved selection in the bundle. */
   selected_campaign_uuid?: string;
+  /** Restrict results to tags reported as used by that campaign. */
+  used_in_campaign?: boolean;
 }
 
 export interface ListSmartTargetingTagsResponse {

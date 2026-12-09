@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { CircleHelp, PackageCheck } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import { campaignLevelI18n } from '../../../components/campaign/segment/segmentTranslations';
@@ -6,27 +6,30 @@ import { useLanguage } from '../../../hooks/useLanguage';
 import { apiService } from '../../../services/api';
 import { parseCapacityInput } from '../utils/parseCapacityInput';
 import type {
-  ListSmartTargetingTagsParams,
-  ListSmartTargetingTagsResponse,
+  ListBundleSmartTargetingTagsParams,
   PaginationInfo,
+  SmartTargetingSelectionSummary,
   SmartTargetingSortBy,
   SmartTargetingTagItem,
 } from '../../../types/campaign';
+
+const PAGE_SIZE = 20;
 
 const reportCopy = {
   en: {
     title: 'Smart-targeting tag performance',
     description:
-      'Browse bundle tags or show only this campaign’s selected tags. Selection cannot be changed here.',
+      'Browse the tags this campaign selected from its bundle. Selection cannot be changed here.',
     missingBundle: 'This campaign has no bundle available for tag performance.',
-    selectionLoading: 'Loading this campaign’s tag selection…',
-    selectionError:
-      'The campaign’s tag selection could not be loaded. Selection indicators are unavailable.',
+    missingCampaign: 'This campaign’s tag selection cannot be identified.',
     selectionUnavailable: 'Selection unavailable',
     capacityError: 'Enter a whole number between 0 and {maximum} for capacity.',
     noResults: 'No tags match these filters.',
-    selectedOnly: 'Selected tags only',
-    noSelectedResults: 'No selected tags match these filters.',
+    noSelectedTags: 'No selected tags available',
+    loadingMore: 'Loading more selected tags…',
+    pageError: 'Failed to load more selected tags.',
+    availableCount: 'Showing {loaded} of {total} available tags',
+    refresh: 'Refresh',
     rate: 'Rate (%)',
     tagTitle: 'Tag',
     personaFit: 'Persona fit',
@@ -45,17 +48,18 @@ const reportCopy = {
   fa: {
     title: 'عملکرد برچسب‌های هدف‌گیری هوشمند',
     description:
-      'برچسب‌های کمپین را ببینید یا فقط برچسب‌های انتخاب‌شده این ارسال را نمایش دهید. وضعیت انتخاب در این بخش قابل تغییر نیست.',
+      'برچسب‌هایی را ببینید که این ارسال از کمپین خود انتخاب کرده است. وضعیت انتخاب در این بخش قابل تغییر نیست.',
     missingBundle:
       'اطلاعات کمپین برای نمایش عملکرد برچسب‌های این ارسال موجود نیست.',
-    selectionLoading: 'در حال بارگذاری برچسب‌های انتخاب‌شده این ارسال…',
-    selectionError:
-      'بارگذاری برچسب‌های انتخاب‌شده این ارسال ناموفق بود. وضعیت انتخاب در دسترس نیست.',
+    missingCampaign: 'انتخاب برچسب این ارسال قابل شناسایی نیست.',
     selectionUnavailable: 'وضعیت انتخاب در دسترس نیست',
     capacityError: 'برای ظرفیت، عدد صحیحی بین ۰ و {maximum} وارد کنید.',
     noResults: 'هیچ برچسبی با این فیلترها پیدا نشد.',
-    selectedOnly: 'فقط برچسب‌های انتخاب‌شده',
-    noSelectedResults: 'هیچ برچسب انتخاب‌شده‌ای با این فیلترها پیدا نشد.',
+    noSelectedTags: 'هیچ برچسب انتخاب‌شده‌ای موجود نیست.',
+    loadingMore: 'در حال بارگذاری برچسب‌های انتخاب‌شده بیشتر…',
+    pageError: 'بارگذاری برچسب‌های انتخاب‌شده بیشتر ناموفق بود.',
+    availableCount: 'نمایش {loaded} از {total} برچسب موجود',
+    refresh: 'به‌روزرسانی',
     rate: 'نرخ (٪)',
     tagTitle: 'برچسب',
     personaFit: 'تناسب پرسونا',
@@ -100,22 +104,58 @@ const metrics = [
   ],
 ] as const;
 
+export interface ReportSelectedTagsSummary {
+  campaignUuid: string;
+  bundleId: number;
+  summary: SmartTargetingSelectionSummary;
+}
+
 interface Props {
   campaignUuid: string;
   bundleId?: number | null;
   accessToken: string | null;
-  selectedTagIds: number[] | null;
-  selectionError: boolean;
-  onRetrySelection: () => void;
+  /** Stable callback carrying the campaign identity and the latest successful summary. */
+  onSelectionSummary?: (update: ReportSelectedTagsSummary | null) => void;
 }
+
+interface ReportTagsQuery {
+  search: string;
+  capacity?: number;
+  sort_by?: SmartTargetingSortBy;
+  sort_direction?: 'asc' | 'desc';
+}
+
+const normalizeTagIds = (value: unknown): number[] => {
+  if (!Array.isArray(value)) return [];
+  return Array.from(
+    new Set(
+      value.filter(
+        (tagId): tagId is number => Number.isInteger(tagId) && tagId > 0
+      )
+    )
+  );
+};
+
+const appendUniqueRows = (
+  current: SmartTargetingTagItem[],
+  incoming: SmartTargetingTagItem[]
+): SmartTargetingTagItem[] => {
+  if (incoming.length === 0) return current;
+  const seen = new Set(current.map(row => row.tag_id));
+  const merged = [...current];
+  incoming.forEach(row => {
+    if (seen.has(row.tag_id)) return;
+    seen.add(row.tag_id);
+    merged.push(row);
+  });
+  return merged;
+};
 
 const ReportSmartTargetingTagsTable: React.FC<Props> = ({
   campaignUuid,
   bundleId,
   accessToken,
-  selectedTagIds,
-  selectionError,
-  onRetrySelection,
+  onSelectionSummary,
 }) => {
   const { language } = useLanguage();
   const isFa = language === 'fa';
@@ -124,27 +164,37 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
   const labels = campaignLevelI18n[isFa ? 'fa' : 'en'].smartTargeting;
   const titleId = useId();
   const [search, setSearch] = useState('');
-  const [selectedOnly, setSelectedOnly] = useState(false);
-  const selectionKey =
-    selectedTagIds === null
-      ? null
-      : [...new Set(selectedTagIds)].sort((a, b) => a - b).join(',');
   const [capacity, setCapacity] = useState('');
-  const [query, setQuery] = useState<ListSmartTargetingTagsParams>({
-    page: 1,
-    page_size: 20,
-  });
+  const [query, setQuery] = useState<ReportTagsQuery>({ search: '' });
   const [rows, setRows] = useState<SmartTargetingTagItem[]>([]);
   const [pagination, setPagination] = useState<PaginationInfo | null>(null);
+  const [selectedTagIds, setSelectedTagIds] = useState<number[] | null>(null);
   const [evaluationAvailable, setEvaluationAvailable] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [initialError, setInitialError] = useState(false);
+  const [pageError, setPageError] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const pendingRef = useRef(false);
-  const pagesRef = useRef(new Map<number, SmartTargetingTagItem[]>());
+  const [appendToken, setAppendToken] = useState(0);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const inFlightRef = useRef(false);
+  const nextPageRef = useRef(1);
+  const totalPagesRef = useRef(0);
+  const pageErrorRef = useRef(false);
+  const requestSeqRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const summaryCallbackRef = useRef(onSelectionSummary);
   const parsedCapacity = parseCapacityInput(capacity);
   const validCapacity = capacity.trim() === '' || parsedCapacity !== null;
   const validBundle = Number.isInteger(bundleId) && Number(bundleId) > 0;
+  const campaignUuidValue = campaignUuid.trim();
+  const validCampaign = campaignUuidValue !== '';
+  const ready = validBundle && validCampaign && Boolean(accessToken);
+
+  useEffect(() => {
+    summaryCallbackRef.current = onSelectionSummary;
+  }, [onSelectionSummary]);
 
   useEffect(() => {
     if (!validCapacity) return;
@@ -155,95 +205,167 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
       setQuery(current =>
         current.search === nextSearch && current.capacity === nextCapacity
           ? current
-          : { ...current, page: 1, search: nextSearch, capacity: nextCapacity }
+          : { ...current, search: nextSearch, capacity: nextCapacity }
       );
     }, 300);
     return () => window.clearTimeout(timer);
   }, [search, capacity, parsedCapacity, validCapacity]);
 
-  useEffect(() => {
-    if (!validBundle || !accessToken) return;
-    if (
-      selectedOnly &&
-      (selectionKey === null || selectionError || !campaignUuid.trim())
-    ) {
-      setRows([]);
-      setPagination(null);
-      setLoading(false);
-      pendingRef.current = false;
-      return;
-    }
-    const controller = new AbortController();
-    pendingRef.current = true;
-    setLoading(true);
-    setError(false);
-    apiService.setAccessToken(accessToken);
-    void (async () => {
+  const loadPage = useCallback(
+    async (targetPage: number) => {
+      if (!ready || inFlightRef.current || pageErrorRef.current) return;
+      if (targetPage > 1 && targetPage > totalPagesRef.current) return;
+
+      const seq = requestSeqRef.current + 1;
+      requestSeqRef.current = seq;
+      inFlightRef.current = true;
+      const controller = new AbortController();
+      abortRef.current = controller;
+      if (targetPage === 1) setInitialLoading(true);
+      else setLoadingMore(true);
+
       try {
-        let data: ListSmartTargetingTagsResponse;
-        if (selectedOnly && selectionKey === '') {
-          data = {
-            items: [],
-            pagination: {
-              page: 1,
-              limit: query.page_size,
-              total_items: 0,
-              total_pages: 0,
-            },
-            selected_tag_ids: [],
-            summary: { selected_tag_count: 0, selected_raw_capacity: 0 },
-            evaluation_available: false,
-          };
-        } else {
-          const response = await apiService.listBundleSmartTargetingTags(
-            bundleId as number,
-            {
-              ...query,
-              ...(selectedOnly ? { selected_campaign_uuid: campaignUuid } : {}),
-            },
-            controller.signal
-          );
-          if (controller.signal.aborted) return;
-          if (!response.success || !response.data)
-            throw new Error('Tag request failed');
-          data = response.data;
+        apiService.setAccessToken(accessToken);
+        const params: ListBundleSmartTargetingTagsParams = {
+          page: targetPage,
+          page_size: PAGE_SIZE,
+          selected_campaign_uuid: campaignUuidValue,
+          used_in_campaign: true,
+        };
+        if (query.search) params.search = query.search;
+        if (query.capacity !== undefined) params.capacity = query.capacity;
+        if (query.sort_by) {
+          params.sort_by = query.sort_by;
+          params.sort_direction = query.sort_direction || 'desc';
         }
-        const nextRows = (data.items || []).filter(
+
+        const response = await apiService.listBundleSmartTargetingTags(
+          Number(bundleId),
+          params,
+          controller.signal
+        );
+        if (requestSeqRef.current !== seq || controller.signal.aborted) return;
+        if (!response.success || !response.data)
+          throw new Error('Tag request failed');
+
+        const data = response.data;
+        const pageRows = (data.items || []).filter(
           row => Number.isInteger(row.tag_id) && row.tag_id > 0
         );
-        if (query.page === 1) pagesRef.current.clear();
-        pagesRef.current.set(query.page, nextRows);
-        const unique = new Map<number, SmartTargetingTagItem>();
-        [...pagesRef.current.entries()]
-          .filter(([page]) => page <= query.page)
-          .sort(([left], [right]) => left - right)
-          .forEach(([, pageRows]) =>
-            pageRows.forEach(row => unique.set(row.tag_id, row))
-          );
-        setRows([...unique.values()]);
-        setPagination(data.pagination);
+        setRows(current =>
+          targetPage === 1 ? pageRows : appendUniqueRows(current, pageRows)
+        );
+        setPagination(data.pagination || null);
+        setSelectedTagIds(normalizeTagIds(data.selected_tag_ids));
         setEvaluationAvailable(data.evaluation_available === true);
+        nextPageRef.current = targetPage + 1;
+        const reportedTotalPages = Number(data.pagination?.total_pages);
+        totalPagesRef.current = Number.isFinite(reportedTotalPages)
+          ? Math.max(0, reportedTotalPages)
+          : targetPage;
+        pageErrorRef.current = false;
+        setPageError(false);
+        setInitialError(false);
+        if (data.summary) {
+          summaryCallbackRef.current?.({
+            campaignUuid: campaignUuidValue,
+            bundleId: Number(bundleId),
+            summary: data.summary,
+          });
+        }
+        setAppendToken(value => value + 1);
       } catch {
-        if (!controller.signal.aborted) setError(true);
+        if (requestSeqRef.current !== seq || controller.signal.aborted) return;
+        if (targetPage === 1) {
+          setInitialError(true);
+        } else {
+          pageErrorRef.current = true;
+          setPageError(true);
+        }
       } finally {
-        if (!controller.signal.aborted) {
-          pendingRef.current = false;
-          setLoading(false);
+        if (requestSeqRef.current === seq) {
+          inFlightRef.current = false;
+          abortRef.current = null;
+          setInitialLoading(false);
+          setLoadingMore(false);
         }
       }
-    })();
-    return () => controller.abort();
-  }, [
-    accessToken,
-    campaignUuid,
-    bundleId,
-    validBundle,
-    query,
-    refresh,
-    selectedOnly,
-    selectionKey,
-    selectionError,
-  ]);
+    },
+    [accessToken, bundleId, campaignUuidValue, query, ready]
+  );
+
+  useEffect(() => {
+    requestSeqRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    inFlightRef.current = false;
+    pageErrorRef.current = false;
+    nextPageRef.current = 1;
+    totalPagesRef.current = 0;
+    setRows([]);
+    setPagination(null);
+    setSelectedTagIds(null);
+    setEvaluationAvailable(false);
+    setInitialError(false);
+    setPageError(false);
+    setLoadingMore(false);
+    setInitialLoading(ready);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    summaryCallbackRef.current?.(null);
+
+    if (ready) void loadPage(1);
+
+    return () => {
+      requestSeqRef.current += 1;
+      abortRef.current?.abort();
+      abortRef.current = null;
+      inFlightRef.current = false;
+    };
+  }, [loadPage, ready, refresh]);
+
+  const requestNextPage = useCallback(() => {
+    if (pageErrorRef.current) return;
+    const next = nextPageRef.current;
+    if (next < 2 || next > totalPagesRef.current) return;
+    void loadPage(next);
+  }, [loadPage]);
+
+  const retryFailedPage = useCallback(() => {
+    pageErrorRef.current = false;
+    setPageError(false);
+    void loadPage(Math.max(1, nextPageRef.current));
+  }, [loadPage]);
+
+  useEffect(() => {
+    if (appendToken === 0) return;
+    const container = scrollRef.current;
+    if (!container) return;
+    if (container.scrollHeight > container.clientHeight) return;
+    requestNextPage();
+  }, [appendToken, requestNextPage]);
+
+  const hasRows = rows.length > 0;
+  useEffect(() => {
+    if (!hasRows) return;
+    const container = scrollRef.current;
+    const sentinel = sentinelRef.current;
+    if (!container || !sentinel || typeof IntersectionObserver === 'undefined')
+      return;
+    // Re-observe after every appended page so a still-visible sentinel is re-evaluated.
+    sentinel.dataset.appendedPages = String(appendToken);
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(entry => entry.isIntersecting)) requestNextPage();
+      },
+      {
+        root: container,
+        rootMargin: '0px 0px 200px 0px',
+        threshold: 0,
+      }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [appendToken, hasRows, requestNextPage]);
 
   const count = (value: number | null | undefined) =>
     typeof value === 'number' && Number.isFinite(value)
@@ -265,20 +387,12 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
       : []),
     ...metrics.map(([field], index) => [field, copy.groups[index]]),
   ];
-  const nextPage = () => {
-    if (
-      pendingRef.current ||
-      error ||
-      !pagination ||
-      query.page >= pagination.total_pages
-    )
-      return;
-    pendingRef.current = true;
-    setQuery(current => ({ ...current, page: current.page + 1 }));
-  };
   const controlClass =
     'mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm disabled:bg-gray-100';
   const cellClass = 'px-3 py-2.5 text-center align-middle text-sm';
+  const hasFilters = query.search !== '' || query.capacity !== undefined;
+  const availableTotal = pagination?.total ?? pagination?.total_items ?? 0;
+  const busy = initialLoading || loadingMore;
 
   return (
     <section
@@ -299,17 +413,10 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
           <Button
             variant='outline'
             size='sm'
-            disabled={loading || !validBundle || !accessToken}
-            onClick={() => {
-              pendingRef.current = true;
-              pagesRef.current.clear();
-              setRows([]);
-              setPagination(null);
-              setQuery(current => ({ ...current, page: 1 }));
-              setRefresh(value => value + 1);
-            }}
+            disabled={busy || !ready}
+            onClick={() => setRefresh(value => value + 1)}
           >
-            {loading ? labels.refreshing : labels.retry}
+            {busy ? labels.refreshing : copy.refresh}
           </Button>
         </div>
         <div className='grid gap-3 sm:grid-cols-2 xl:grid-cols-4'>
@@ -345,7 +452,6 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
               onChange={event =>
                 setQuery(current => ({
                   ...current,
-                  page: 1,
                   sort_by: (event.target.value || undefined) as
                     SmartTargetingSortBy | undefined,
                   sort_direction: event.target.value
@@ -370,7 +476,6 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
               onChange={event =>
                 setQuery(current => ({
                   ...current,
-                  page: 1,
                   sort_direction: event.target.value as 'asc' | 'desc',
                 }))
               }
@@ -381,27 +486,6 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
             </select>
           </label>
         </div>
-        <label className='flex items-center gap-2 text-sm font-medium text-gray-700'>
-          <input
-            type='checkbox'
-            checked={selectedOnly}
-            disabled={
-              !selectedOnly &&
-              (selectedTagIds === null ||
-                selectionError ||
-                !campaignUuid.trim())
-            }
-            onChange={event => {
-              setSelectedOnly(event.target.checked);
-              setQuery(current => ({ ...current, page: 1 }));
-              setRows([]);
-              setPagination(null);
-              pagesRef.current.clear();
-            }}
-            className='h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 disabled:opacity-50'
-          />
-          {copy.selectedOnly}
-        </label>
         {!validCapacity ? (
           <p role='alert' className='text-sm text-red-600'>
             {copy.capacityError.replace(
@@ -410,292 +494,239 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
             )}
           </p>
         ) : null}
-        {selectionError ? (
-          <div
-            role='alert'
-            className='flex flex-wrap items-center gap-3 text-sm text-red-600'
-          >
-            <span>{copy.selectionError}</span>
-            <Button variant='outline' size='sm' onClick={onRetrySelection}>
-              {labels.retry}
-            </Button>
-          </div>
-        ) : selectedTagIds === null ? (
-          <p role='status' className='text-sm text-gray-600'>
-            {copy.selectionLoading}
-          </p>
-        ) : null}
       </div>
       {!validBundle ? (
         <p className='p-4 text-sm text-gray-600'>{copy.missingBundle}</p>
-      ) : error || !accessToken ? (
+      ) : !validCampaign ? (
+        <p className='p-4 text-sm text-gray-600'>{copy.missingCampaign}</p>
+      ) : !accessToken ? (
         <div role='alert' className='p-4 text-sm text-red-600'>
           {labels.fetchError}
         </div>
+      ) : initialError && rows.length === 0 ? (
+        <div
+          role='alert'
+          className='flex flex-wrap items-center gap-3 p-4 text-sm text-red-600'
+        >
+          <span>{labels.fetchError}</span>
+          <Button variant='outline' size='sm' onClick={retryFailedPage}>
+            {labels.retry}
+          </Button>
+        </div>
+      ) : initialLoading && rows.length === 0 ? (
+        <p role='status' className='p-4 text-sm text-gray-600'>
+          {labels.loading}
+        </p>
+      ) : rows.length === 0 ? (
+        <p className='p-4 text-sm text-gray-600'>
+          {hasFilters ? copy.noResults : copy.noSelectedTags}
+        </p>
       ) : (
-        <>
-          {loading ? (
-            <p role='status' className='px-4 pb-3 text-sm text-gray-600'>
-              {labels.loading}
-            </p>
-          ) : null}
-          {rows.length > 0 ? (
-            <div
-              role='region'
-              aria-labelledby={titleId}
-              tabIndex={0}
-              aria-busy={loading}
-              className='max-h-[32rem] overflow-auto border-y border-gray-200'
-              onScroll={event => {
-                const element = event.currentTarget;
-                if (
-                  element.scrollHeight -
-                    element.scrollTop -
-                    element.clientHeight <
-                  80
-                )
-                  nextPage();
-              }}
-            >
-              <table className='w-max min-w-full border-collapse text-gray-700'>
-                <caption className='sr-only'>{copy.description}</caption>
-                <thead className='sticky top-0 z-10 bg-gray-50 text-gray-600'>
-                  <tr>
-                    {[
-                      labels.columns.selection,
-                      labels.columns.usedInBundle,
-                      labels.columns.tagId,
-                      copy.tagTitle,
-                      labels.columns.tagCapacity,
-                      copy.personaFit,
-                    ].map(label => (
-                      <th
-                        key={label}
-                        scope='col'
-                        rowSpan={2}
-                        className={`${cellClass} max-w-32 border-b font-semibold`}
-                      >
-                        {label}
-                      </th>
-                    ))}
-                    {metrics.map(([field, , , abbreviation], index) => (
-                      <th
-                        key={field}
-                        scope='colgroup'
-                        colSpan={3}
-                        className='border-s border-b border-gray-200 px-3 py-2 text-center text-sm font-semibold'
-                      >
-                        <div className='flex items-center justify-center gap-1.5 whitespace-nowrap'>
-                          <span>
-                            {copy.groups[index]}
-                            {isFa ? (
-                              <>
-                                {' '}
-                                (<bdi dir='ltr'>{abbreviation}</bdi>)
-                              </>
-                            ) : null}
-                          </span>
-                          <button
-                            type='button'
-                            title={copy.formula
-                              .replace('{numerator}', copy.counts[index][0])
-                              .replace('{denominator}', copy.counts[index][1])}
-                            aria-label={copy.formulaLabel.replace(
-                              '{metric}',
-                              copy.groups[index]
-                            )}
-                            aria-describedby={`${titleId}-${field}-hint`}
-                            className='inline-flex shrink-0 rounded-full text-gray-400 hover:text-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500'
-                          >
-                            <CircleHelp
-                              className='h-3.5 w-3.5'
-                              aria-hidden='true'
-                            />
-                          </button>
-                          <span
-                            id={`${titleId}-${field}-hint`}
-                            className='sr-only'
-                          >
-                            {copy.formula
-                              .replace('{numerator}', copy.counts[index][0])
-                              .replace('{denominator}', copy.counts[index][1])}
-                          </span>
-                        </div>
-                      </th>
-                    ))}
-                  </tr>
-                  <tr>
-                    {metrics.map(([field], index) => (
-                      <React.Fragment key={field}>
-                        {[copy.rate, ...copy.counts[index]].map(
-                          (label, column) => (
-                            <th
-                              key={label}
-                              scope='col'
-                              aria-label={label}
-                              className={`${cellClass} max-w-28 border-b ${column === 0 ? 'border-s' : ''} font-medium`}
-                            >
-                              {column === 0
-                                ? copy.rate
-                                : copy.countColumns[
-                                    column === 1
-                                      ? index < 2
-                                        ? 0
-                                        : 2
-                                      : index < 2
-                                        ? 1
-                                        : 3
-                                  ]}
-                            </th>
-                          )
-                        )}
-                      </React.Fragment>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className='divide-y divide-gray-100'>
-                  {rows.map(row => (
-                    <tr
-                      key={row.tag_id}
-                      className={
-                        selectedTagIds !== null && selected.has(row.tag_id)
-                          ? 'bg-primary-50/40'
-                          : 'bg-white'
-                      }
-                    >
-                      <td className={cellClass}>
-                        {selectedTagIds === null || selectionError ? (
-                          <span aria-label={copy.selectionUnavailable}>—</span>
-                        ) : (
-                          <input
-                            type='checkbox'
-                            disabled
-                            checked={selected.has(row.tag_id)}
-                            aria-label={`${labels.columns.selection}: ${row.tag_display_title || row.tag_id}`}
-                            className='h-4 w-4 accent-primary-600'
-                          />
-                        )}
-                      </td>
-                      <td className={cellClass}>
-                        {row.used_in_bundle ? (
-                          <span
-                            title={labels.usedInBundleTooltip}
-                            aria-label={labels.usedInBundleTooltip}
-                          >
-                            <PackageCheck
-                              className='h-4 w-4 text-green-600'
-                              aria-hidden='true'
-                            />
-                          </span>
+        <div
+          ref={scrollRef}
+          role='region'
+          aria-labelledby={titleId}
+          tabIndex={0}
+          aria-busy={busy}
+          className='max-h-[32rem] overflow-auto border-y border-gray-200'
+        >
+          <table className='w-max min-w-full border-collapse text-gray-700'>
+            <caption className='sr-only'>{copy.description}</caption>
+            <thead className='sticky top-0 z-10 bg-gray-50 text-gray-600'>
+              <tr>
+                {[
+                  labels.columns.selection,
+                  labels.columns.usedInBundle,
+                  labels.columns.tagId,
+                  copy.tagTitle,
+                  labels.columns.tagCapacity,
+                  copy.personaFit,
+                ].map(label => (
+                  <th
+                    key={label}
+                    scope='col'
+                    rowSpan={2}
+                    className={`${cellClass} max-w-32 border-b font-semibold`}
+                  >
+                    {label}
+                  </th>
+                ))}
+                {metrics.map(([field, , , abbreviation], index) => (
+                  <th
+                    key={field}
+                    scope='colgroup'
+                    colSpan={3}
+                    className='border-s border-b border-gray-200 px-3 py-2 text-center text-sm font-semibold'
+                  >
+                    <div className='flex items-center justify-center gap-1.5 whitespace-nowrap'>
+                      <span>
+                        {copy.groups[index]}
+                        {isFa ? (
+                          <>
+                            {' '}
+                            (<bdi dir='ltr'>{abbreviation}</bdi>)
+                          </>
                         ) : null}
-                      </td>
-                      <td className={cellClass}>
-                        <bdi>{count(row.tag_id)}</bdi>
-                      </td>
-                      <th
-                        scope='row'
-                        className={`${cellClass} min-w-40 max-w-56 whitespace-normal break-words !text-start font-medium text-gray-900`}
+                      </span>
+                      <button
+                        type='button'
+                        title={copy.formula
+                          .replace('{numerator}', copy.counts[index][0])
+                          .replace('{denominator}', copy.counts[index][1])}
+                        aria-label={copy.formulaLabel.replace(
+                          '{metric}',
+                          copy.groups[index]
+                        )}
+                        aria-describedby={`${titleId}-${field}-hint`}
+                        className='inline-flex shrink-0 rounded-full text-gray-400 hover:text-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500'
                       >
-                        {row.tag_display_title?.trim() || '—'}
+                        <CircleHelp
+                          className='h-3.5 w-3.5'
+                          aria-hidden='true'
+                        />
+                      </button>
+                      <span id={`${titleId}-${field}-hint`} className='sr-only'>
+                        {copy.formula
+                          .replace('{numerator}', copy.counts[index][0])
+                          .replace('{denominator}', copy.counts[index][1])}
+                      </span>
+                    </div>
+                  </th>
+                ))}
+              </tr>
+              <tr>
+                {metrics.map(([field], index) => (
+                  <React.Fragment key={field}>
+                    {[copy.rate, ...copy.counts[index]].map((label, column) => (
+                      <th
+                        key={`${field}-${column}`}
+                        scope='col'
+                        aria-label={label}
+                        className={`${cellClass} max-w-28 border-b ${column === 0 ? 'border-s' : ''} font-medium`}
+                      >
+                        {column === 0
+                          ? copy.rate
+                          : copy.countColumns[
+                              column === 1
+                                ? index < 2
+                                  ? 0
+                                  : 2
+                                : index < 2
+                                  ? 1
+                                  : 3
+                            ]}
                       </th>
-                      <td className={cellClass}>
-                        <bdi>{count(row.tag_capacity)}</bdi>
+                    ))}
+                  </React.Fragment>
+                ))}
+              </tr>
+            </thead>
+            <tbody className='divide-y divide-gray-100'>
+              {rows.map(row => (
+                <tr
+                  key={row.tag_id}
+                  className={
+                    selectedTagIds !== null && selected.has(row.tag_id)
+                      ? 'bg-primary-50/40'
+                      : 'bg-white'
+                  }
+                >
+                  <td className={cellClass}>
+                    {selectedTagIds === null ? (
+                      <span aria-label={copy.selectionUnavailable}>—</span>
+                    ) : (
+                      <input
+                        type='checkbox'
+                        disabled
+                        checked={selected.has(row.tag_id)}
+                        aria-label={`${labels.columns.selection}: ${row.tag_display_title || row.tag_id}`}
+                        className='h-4 w-4 accent-primary-600'
+                      />
+                    )}
+                  </td>
+                  <td className={cellClass}>
+                    {row.used_in_bundle ? (
+                      <span
+                        title={labels.usedInBundleTooltip}
+                        aria-label={labels.usedInBundleTooltip}
+                      >
+                        <PackageCheck
+                          className='h-4 w-4 text-green-600'
+                          aria-hidden='true'
+                        />
+                      </span>
+                    ) : null}
+                  </td>
+                  <td className={cellClass}>
+                    <bdi>{count(row.tag_id)}</bdi>
+                  </td>
+                  <th
+                    scope='row'
+                    className={`${cellClass} min-w-40 max-w-56 whitespace-normal break-words !text-start font-medium text-gray-900`}
+                  >
+                    {row.tag_display_title?.trim() || '—'}
+                  </th>
+                  <td className={cellClass}>
+                    <bdi>{count(row.tag_capacity)}</bdi>
+                  </td>
+                  <td className={cellClass}>
+                    <bdi>
+                      {typeof row.bundle_persona_fit_score === 'number' &&
+                      Number.isFinite(row.bundle_persona_fit_score)
+                        ? row.bundle_persona_fit_score.toLocaleString(locale)
+                        : '—'}
+                    </bdi>
+                  </td>
+                  {metrics.map(([field, numerator, denominator]) => (
+                    <React.Fragment key={field}>
+                      <td className={`${cellClass} border-s border-gray-200`}>
+                        <bdi>{rate(row[field])}</bdi>
                       </td>
                       <td className={cellClass}>
-                        <bdi>
-                          {typeof row.bundle_persona_fit_score === 'number' &&
-                          Number.isFinite(row.bundle_persona_fit_score)
-                            ? row.bundle_persona_fit_score.toLocaleString(
-                                locale
-                              )
-                            : '—'}
-                        </bdi>
+                        <bdi>{count(row[numerator])}</bdi>
                       </td>
-                      {metrics.map(([field, numerator, denominator]) => (
-                        <React.Fragment key={field}>
-                          <td
-                            className={`${cellClass} border-s border-gray-200`}
-                          >
-                            <bdi>{rate(row[field])}</bdi>
-                          </td>
-                          <td className={cellClass}>
-                            <bdi>{count(row[numerator])}</bdi>
-                          </td>
-                          <td className={cellClass}>
-                            <bdi>{count(row[denominator])}</bdi>
-                          </td>
-                        </React.Fragment>
-                      ))}
-                    </tr>
+                      <td className={cellClass}>
+                        <bdi>{count(row[denominator])}</bdi>
+                      </td>
+                    </React.Fragment>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          ) : !loading &&
-            !(selectedOnly && (selectionKey === null || selectionError)) ? (
-            <p className='p-4 text-sm text-gray-600'>
-              {selectedOnly
-                ? copy.noSelectedResults
-                : query.search || query.capacity !== undefined
-                  ? copy.noResults
-                  : labels.noTags}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div
+            ref={sentinelRef}
+            data-testid='selected-tags-sentinel'
+            aria-hidden='true'
+            className='h-px w-full'
+          />
+          {loadingMore ? (
+            <p role='status' className='px-4 py-2 text-sm text-gray-600'>
+              {copy.loadingMore}
             </p>
           ) : null}
-        </>
+          {pageError ? (
+            <div
+              role='alert'
+              className='flex flex-wrap items-center gap-3 px-4 py-3 text-sm text-red-600'
+            >
+              <span>{copy.pageError}</span>
+              <Button variant='outline' size='sm' onClick={retryFailedPage}>
+                {labels.retry}
+              </Button>
+            </div>
+          ) : null}
+        </div>
       )}
-      <div className='flex flex-wrap items-center justify-between gap-4 p-4 text-sm text-gray-600'>
-        <label className='flex items-center gap-2'>
-          {labels.pagination.rowsPerPage}
-          <select
-            value={query.page_size}
-            className='rounded-md border border-gray-300 bg-white px-2 py-1'
-            onChange={event =>
-              setQuery(current => ({
-                ...current,
-                page: 1,
-                page_size: Number(event.target.value),
-              }))
-            }
-          >
-            {[10, 20, 50, 100].map(size => (
-              <option key={size} value={size}>
-                {count(size)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {pagination && !error ? (
-          <div className='flex flex-wrap items-center gap-3'>
-            <span>
-              {labels.pagination.showing
-                .replace('{from}', count(rows.length ? 1 : 0))
-                .replace('{to}', count(rows.length))
-                .replace('{total}', count(pagination.total_items))}
-            </span>
-            <Button
-              variant='outline'
-              size='sm'
-              disabled={loading || query.page <= 1}
-              onClick={() =>
-                setQuery(current => ({ ...current, page: current.page - 1 }))
-              }
-            >
-              {labels.pagination.previous}
-            </Button>
-            <bdi>
-              {count(query.page)} / {count(pagination.total_pages || 1)}
-            </bdi>
-            <Button
-              variant='outline'
-              size='sm'
-              disabled={loading || query.page >= pagination.total_pages}
-              onClick={nextPage}
-            >
-              {labels.pagination.next}
-            </Button>
-          </div>
-        ) : null}
-      </div>
+      {pagination ? (
+        <div className='flex flex-wrap items-center justify-between gap-3 p-4 text-sm text-gray-600'>
+          <span>
+            {copy.availableCount
+              .replace('{loaded}', count(rows.length))
+              .replace('{total}', count(availableTotal))}
+          </span>
+        </div>
+      ) : null}
     </section>
   );
 };
