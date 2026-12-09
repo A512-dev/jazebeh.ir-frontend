@@ -191,7 +191,7 @@ afterEach(() => {
 });
 
 describe('report-only smart targeting table', () => {
-  it('requests the campaign scope and renders API rates with read-only selection', async () => {
+  it('requests the campaign scope and renders API rates without a selection column', async () => {
     const list = jest
       .spyOn(apiService, 'listBundleSmartTargetingTags')
       .mockResolvedValue(
@@ -246,16 +246,8 @@ describe('report-only smart targeting table', () => {
       '41',
       '42',
     ]);
-    expect(
-      (within(row).getByRole('checkbox') as HTMLInputElement).checked
-    ).toBe(false);
-    expect(
-      (within(row).getByRole('checkbox') as HTMLInputElement).disabled
-    ).toBe(true);
+    expect(within(row).queryByRole('checkbox')).toBeNull();
     const selectedRow = screen.getByRole('row', { name: /Tag 8/ });
-    expect(
-      (within(selectedRow).getByRole('checkbox') as HTMLInputElement).checked
-    ).toBe(true);
     expect(
       within(selectedRow)
         .getAllByRole('cell')
@@ -268,6 +260,12 @@ describe('report-only smart targeting table', () => {
       })
     ).toBeNull();
     expect(mutate).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('columnheader', { name: 'Selection' })
+    ).toBeNull();
+    expect(
+      screen.queryByRole('columnheader', { name: 'In bundle' })
+    ).toBeNull();
     expect(
       screen
         .getByRole('button', { name: 'How Test CTR is calculated' })
@@ -406,7 +404,7 @@ describe('report-only smart targeting table', () => {
     );
   });
 
-  it('offers an initial retry and marks the selection unavailable when the API omits it', async () => {
+  it('offers an initial retry and renders the tags when the API omits the selection', async () => {
     const list = jest
       .spyOn(apiService, 'listBundleSmartTargetingTags')
       .mockResolvedValueOnce({ success: false, message: 'Failed' })
@@ -423,7 +421,7 @@ describe('report-only smart targeting table', () => {
     const row = await screen.findByRole('row', { name: /Tag 7\b/ });
     expect(list).toHaveBeenCalledTimes(2);
     expect(within(row).queryByRole('checkbox')).toBeNull();
-    expect(within(row).getByLabelText('Selection unavailable')).toBeTruthy();
+    expect(within(row).queryByText('In bundle')).toBeNull();
   });
 
   it('chains the next page while the scroll region is underfilled', async () => {

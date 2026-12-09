@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { CircleHelp, PackageCheck } from 'lucide-react';
+import { CircleHelp } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import { campaignLevelI18n } from '../../../components/campaign/segment/segmentTranslations';
 import { useLanguage } from '../../../hooks/useLanguage';
@@ -22,7 +22,6 @@ const reportCopy = {
       'Browse the tags this campaign selected from its bundle. Selection cannot be changed here.',
     missingBundle: 'This campaign has no bundle available for tag performance.',
     missingCampaign: 'This campaign’s tag selection cannot be identified.',
-    selectionUnavailable: 'Selection unavailable',
     capacityError: 'Enter a whole number between 0 and {maximum} for capacity.',
     noResults: 'No tags match these filters.',
     noSelectedTags: 'No selected tags available',
@@ -52,7 +51,6 @@ const reportCopy = {
     missingBundle:
       'اطلاعات کمپین برای نمایش عملکرد برچسب‌های این ارسال موجود نیست.',
     missingCampaign: 'انتخاب برچسب این ارسال قابل شناسایی نیست.',
-    selectionUnavailable: 'وضعیت انتخاب در دسترس نیست',
     capacityError: 'برای ظرفیت، عدد صحیحی بین ۰ و {maximum} وارد کنید.',
     noResults: 'هیچ برچسبی با این فیلترها پیدا نشد.',
     noSelectedTags: 'هیچ برچسب انتخاب‌شده‌ای موجود نیست.',
@@ -539,8 +537,6 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
             <thead className='sticky top-0 z-10 bg-gray-50 text-gray-600'>
               <tr>
                 {[
-                  labels.columns.selection,
-                  labels.columns.usedInBundle,
                   labels.columns.tagId,
                   copy.tagTitle,
                   labels.columns.tagCapacity,
@@ -635,32 +631,6 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
                       : 'bg-white'
                   }
                 >
-                  <td className={cellClass}>
-                    {selectedTagIds === null ? (
-                      <span aria-label={copy.selectionUnavailable}>—</span>
-                    ) : (
-                      <input
-                        type='checkbox'
-                        disabled
-                        checked={selected.has(row.tag_id)}
-                        aria-label={`${labels.columns.selection}: ${row.tag_display_title || row.tag_id}`}
-                        className='h-4 w-4 accent-primary-600'
-                      />
-                    )}
-                  </td>
-                  <td className={cellClass}>
-                    {row.used_in_bundle ? (
-                      <span
-                        title={labels.usedInBundleTooltip}
-                        aria-label={labels.usedInBundleTooltip}
-                      >
-                        <PackageCheck
-                          className='h-4 w-4 text-green-600'
-                          aria-hidden='true'
-                        />
-                      </span>
-                    ) : null}
-                  </td>
                   <td className={cellClass}>
                     <bdi>{count(row.tag_id)}</bdi>
                   </td>
