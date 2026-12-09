@@ -256,7 +256,11 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
           targetPage === 1 ? pageRows : appendUniqueRows(current, pageRows)
         );
         setPagination(data.pagination || null);
-        setSelectedTagIds(normalizeTagIds(data.selected_tag_ids));
+        setSelectedTagIds(
+          Array.isArray(data.selected_tag_ids)
+            ? normalizeTagIds(data.selected_tag_ids)
+            : null
+        );
         setEvaluationAvailable(data.evaluation_available === true);
         nextPageRef.current = targetPage + 1;
         const reportedTotalPages = Number(data.pagination?.total_pages);
