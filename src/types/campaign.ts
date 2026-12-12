@@ -279,11 +279,16 @@ export interface UnhideCampaignsResponse {
 }
 
 export interface SendCampaignTestMessageResponse {
+  delivery?: string | { accepted?: boolean; status?: string; [key: string]: unknown };
+  review_result?: string | { status?: string; [key: string]: unknown };
+  duplicate?: boolean;
+  review_id?: number | string;
   [key: string]: unknown;
 }
 
 export interface SendCampaignTestMessageRequest {
   target_phone_number: string;
+  idempotency_key: string;
 }
 
 export interface CampaignStep {

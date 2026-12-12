@@ -23,7 +23,7 @@ const TestMessageSection: React.FC<TestMessageSectionProps> = ({
   const normalizedLanguage: 'en' | 'fa' = language === 'fa' ? 'fa' : 'en';
   const t = budgetI18n[normalizedLanguage];
 
-  const { isSending, checks, sendTestMessage } = useCampaignTestMessage({
+  const { isSending, isReviewPending, checks, sendTestMessage } = useCampaignTestMessage({
     campaignData,
     activePlatformSettings,
     accessToken,
@@ -117,7 +117,7 @@ const TestMessageSection: React.FC<TestMessageSectionProps> = ({
             onClick={sendTestMessage}
             disabled={isSending}
           >
-            {isSending ? t.testMessageSending : t.testMessageSendAction}
+            {isSending ? t.testMessageSending : isReviewPending ? t.testMessageReviewInProgress : t.testMessageSendAction}
           </Button>
           <span className='text-xs text-gray-500'>
             {t.testMessageNoSideEffect}
