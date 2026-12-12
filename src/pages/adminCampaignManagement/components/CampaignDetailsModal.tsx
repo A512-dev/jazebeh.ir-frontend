@@ -1,6 +1,7 @@
 import React from 'react';
 import { BarChart3, Cpu, FileText, Info, Users } from 'lucide-react';
-import { AdminGetCampaignResponse } from '../../../types/admin';
+import { AdminCampaignReviewDetail, AdminGetCampaignResponse } from '../../../types/admin';
+import adminApi from '../../../services/adminApi';
 import { AdminCampaignManagementCopy } from '../translations';
 
 interface CampaignDetailsModalProps {
@@ -154,6 +155,29 @@ const CampaignDetailsModal: React.FC<CampaignDetailsModalProps> = ({
   formatDateTime,
   onClose,
 }) => {
+  const [review, setReview] = React.useState<AdminCampaignReviewDetail | null>(null);
+  const [reviewLoading, setReviewLoading] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!campaign) {
+      setReview(null);
+      return;
+    }
+    let active = true;
+    setReviewLoading(true);
+    adminApi.getCampaignReview(campaign.id)
+      .then(response => {
+        if (active) setReview(response.success ? response.data || null : null);
+      })
+      .catch(() => {
+        if (active) setReview(null);
+      })
+      .finally(() => {
+        if (active) setReviewLoading(false);
+      });
+    return () => { active = false; };
+  }, [campaign?.id]);
+
   if (!campaign) return null;
 
   const statusText = resolveStatusLabel(campaign.status);
@@ -210,6 +234,25 @@ const CampaignDetailsModal: React.FC<CampaignDetailsModalProps> = ({
               label={copy.table.headers.updatedAt}
               value={formatDateTime(campaign.updated_at) || '-'}
             />
+          </DetailSection>
+          <DetailSection title='Campaign review' icon={<Info className='h-4 w-4' />}>
+            {reviewLoading ? (
+              <div className='text-sm text-gray-500'>Loading review…</div>
+            ) : review ? (
+              <>
+                <DetailField label='Review status' value={review.status || '-'} />
+                <DetailField label='Classification' value={review.classification || '-'} />
+                <DetailField label='Final explanation' value={review.final_explanation || '-'} full />
+                {(review.ai?.explanation || review.algorithmic?.explanation) && (
+                  <DetailField label='Review reasons' value={[review.algorithmic?.explanation, review.ai?.explanation].filter(Boolean).join('\n\n')} full />
+                )}
+                {review.criteria?.filter(item => item.status === 'matched').map((item, index) => (
+                  <DetailField key={`${item.code}-${index}`} label={`${item.code} · ${item.description}`} value={item.evidence || `${item.points} points`} full />
+                ))}
+              </>
+            ) : (
+              <div className='text-sm text-gray-500'>No campaign review details are available.</div>
+            )}
           </DetailSection>
 
           <DetailSection
