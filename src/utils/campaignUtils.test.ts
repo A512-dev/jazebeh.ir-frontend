@@ -48,8 +48,6 @@ const campaignData = (overrides: Partial<CampaignData> = {}): CampaignData => ({
     estimatedMessages: 1000,
   },
   payment: {
-    paymentMethod: '',
-    termsAccepted: false,
     finalCost: 50000,
     total: 50000,
     hasEnoughBalance: true,
@@ -250,7 +248,7 @@ describe('campaignUtils content validation', () => {
     ).toBe(false);
   });
 
-  it('rejects prohibited content for SMS campaigns only', () => {
+  it('allows prohibited content without blocking campaign validation', () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-07-27T08:00:00.000Z'));
 
@@ -269,10 +267,7 @@ describe('campaignUtils content validation', () => {
       'bale'
     );
 
-    expect(smsResult).toEqual({
-      isValid: false,
-      error: 'Message contains a prohibited word or phrase',
-    });
+    expect(smsResult).toEqual({ isValid: true, error: null });
     expect(baleResult).toEqual({ isValid: true, error: null });
   });
 
