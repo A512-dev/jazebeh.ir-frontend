@@ -243,12 +243,30 @@ const CampaignDetailsModal: React.FC<CampaignDetailsModalProps> = ({
                 <DetailField label='Review status' value={review.status || '-'} />
                 <DetailField label='Classification' value={review.classification || '-'} />
                 <DetailField label='Final explanation' value={review.final_explanation || '-'} full />
-                {(review.ai?.explanation || review.algorithmic?.explanation) && (
-                  <DetailField label='Review reasons' value={[review.algorithmic?.explanation, review.ai?.explanation].filter(Boolean).join('\n\n')} full />
+                {review.final_explanation && (
+                  <DetailField label='Final explanation' value={review.final_explanation} full />
                 )}
-                {review.criteria?.filter(item => item.status === 'matched').map((item, index) => (
-                  <DetailField key={`${item.code}-${index}`} label={`${item.code} · ${item.description}`} value={item.evidence || `${item.points} points`} full />
-                ))}
+                {(review.algorithmic?.explanation || review.ai?.explanation) && (
+                  <div className='md:col-span-2 space-y-3'>
+                    {review.algorithmic?.explanation && <ReviewNote title='Rule based review' text={review.algorithmic.explanation} />}
+                    {review.ai?.explanation && <ReviewNote title='AI review' text={review.ai.explanation} />}
+                  </div>
+                )}
+                {!!review.criteria?.length && (
+                  <div className='md:col-span-2 space-y-2'>
+                    <h4 className='text-xs font-semibold uppercase tracking-wide text-gray-500'>Criteria</h4>
+                    {review.criteria.map((item, index) => (
+                      <article key={`${item.code}-${index}`} className='rounded-lg border border-gray-200 bg-white p-3'>
+                        <div className='flex flex-wrap items-center justify-between gap-2'>
+                          <span className='font-medium text-gray-900'>{item.description || item.code}</span>
+                          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${item.status === 'matched' ? 'bg-green-50 text-green-700' : item.status === 'failed' ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-600'}`}>{item.status}</span>
+                        </div>
+                        <p className='mt-1 text-xs text-gray-500'>{item.code} · {item.source} · {item.points} points</p>
+                        {item.evidence && <p className='mt-2 border-t border-gray-100 pt-2 text-sm text-gray-700'>{item.evidence}</p>}
+                      </article>
+                    ))}
+                  </div>
+                )}
               </>
             ) : (
               <div className='text-sm text-gray-500'>No campaign review details are available.</div>
@@ -406,5 +424,12 @@ const CampaignDetailsModal: React.FC<CampaignDetailsModalProps> = ({
     </div>
   );
 };
+
+const ReviewNote: React.FC<{ title: string; text: string }> = ({ title, text }) => (
+  <article className='rounded-lg border border-amber-200 bg-amber-50/60 p-3'>
+    <h4 className='mb-1 text-xs font-semibold text-amber-900'>{title}</h4>
+    <p className='whitespace-pre-wrap text-sm text-gray-700'>{text}</p>
+  </article>
+);
 
 export default CampaignDetailsModal;
