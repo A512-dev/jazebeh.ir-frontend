@@ -38,6 +38,7 @@ export interface AdminPaymentsCopy {
   errors: {
     listCustomersFailed: string;
     chargeFailed: string;
+    idempotencyKeyReused: string;
     previewFailed: string;
     amountNotMultiple: string;
   };
@@ -312,6 +313,8 @@ const en: AdminPaymentsCopy = {
   errors: {
     listCustomersFailed: 'Failed to retrieve customers list.',
     chargeFailed: 'Wallet charging by admin failed.',
+    idempotencyKeyReused:
+      'This request key has already been used for a different charge. Refresh the page to generate a new key before making another deposit.',
     previewFailed: 'Wallet charge impact preview failed.',
     amountNotMultiple: `Amount before tax must be a multiple of ${ADMIN_CHARGE_INCREMENT.toLocaleString('en-US')} Toman.`,
   },
@@ -601,6 +604,8 @@ const fa: AdminPaymentsCopy = {
   errors: {
     listCustomersFailed: 'دریافت لیست مشتریان ناموفق بود.',
     chargeFailed: 'شارژ کیف پول توسط ادمین ناموفق بود.',
+    idempotencyKeyReused:
+      'این شناسهٔ درخواست قبلاً برای شارژ دیگری استفاده شده است. برای ایجاد شناسهٔ جدید و انجام شارژ دیگری، صفحه را تازه‌سازی کنید.',
     previewFailed: 'پیش‌نمایش اثر شارژ کیف پول ناموفق بود.',
     amountNotMultiple: `مبلغ قبل از مالیات باید مضربی از ${ADMIN_CHARGE_INCREMENT.toLocaleString('fa-IR')} تومان باشد.`,
   },
