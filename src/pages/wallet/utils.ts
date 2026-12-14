@@ -23,7 +23,8 @@ export const formatWalletDatetime = (iso: string, language: string) => {
 
 export const recommendedAmounts = [
   10_000_000, 15_000_000, 30_000_000, 50_000_000, 100_000_000, 200_000_000,
-  500_000_000, 1_000_000_000, 2_000_000_000,
+  500_000_000, 1_000_000_000, 2_000_000_000, 3_000_000_000, 4_000_000_000,
+  5_000_000_000, 6_000_000_000, 7_000_000_000, 8_000_000_000,
 ];
 
 export const normalizeAmountDigits = (value: string): string => {

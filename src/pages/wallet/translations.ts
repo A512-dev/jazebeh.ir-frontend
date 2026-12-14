@@ -129,6 +129,8 @@ export interface WalletTranslations {
   errorInvalidNumber: string;
   errorMinAmount: string;
   errorMaxAmount: string;
+  errorGatewayDepositOnly: string;
+  errorDepositMaxAmount: string;
   errorMultipleOf: string;
   errorDepositMultipleOf: string;
   pay: string;
@@ -221,6 +223,9 @@ export const walletTranslations: Record<'en' | 'fa', WalletTranslations> = {
     errorInvalidNumber: 'Please enter a valid number',
     errorMinAmount: 'Amount must be at least {amount} Toman',
     errorMaxAmount: 'Amount must be at most {amount} Toman',
+    errorGatewayDepositOnly:
+      'Amounts above {amount} Toman can only be paid via deposit receipt',
+    errorDepositMaxAmount: 'Deposit amount must be at most {amount} Toman',
     errorMultipleOf: 'Amount must be a multiple of {amount} Toman',
     errorDepositMultipleOf:
       'Deposit amount must be a multiple of {amount} Toman',
@@ -451,6 +456,9 @@ export const walletTranslations: Record<'en' | 'fa', WalletTranslations> = {
     errorInvalidNumber: 'لطفاً یک عدد معتبر وارد کنید',
     errorMinAmount: 'مبلغ باید حداقل {amount} تومان باشد',
     errorMaxAmount: 'مبلغ باید حداکثر {amount} تومان باشد',
+    errorGatewayDepositOnly:
+      'مبالغ بیشتر از {amount} تومان فقط از طریق فیش واریزی قابل پرداخت است',
+    errorDepositMaxAmount: 'مبلغ پرداخت با فیش باید حداکثر {amount} تومان باشد',
     errorMultipleOf: 'مبلغ باید مضربی از {amount} تومان باشد',
     errorDepositMultipleOf:
       'مبلغ پرداخت با فیش باید مضربی از {amount} تومان باشد',

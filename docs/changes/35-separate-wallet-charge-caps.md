@@ -1,0 +1,9 @@
+# 35 — Separate gateway and deposit receipt wallet charge caps
+
+- Split the shared pre-tax wallet cap into `MAX_GATEWAY_CHARGE` (2,000,000,000 Toman before tax, which becomes 2,200,000,000 Toman with the 10% tax) and `MAX_DEPOSIT_CHARGE` (8,000,000,000 Toman before tax, which becomes 8,800,000,000 Toman with the 10% tax). These match the backend `MaxPaymentAmountWithTax` and `MaxDepositReceiptAmountWithTax` limits.
+- The shared amount field accepts up to the larger cap so deposit receipts above the gateway limit can be entered. Amounts above `MAX_GATEWAY_CHARGE` show a localized message explaining that they can only be paid via deposit receipt and disable only the gateway payment button; deposit receipt payment remains available up to `MAX_DEPOSIT_CHARGE`. Amounts above the larger cap show the deposit maximum error and disable both payment buttons.
+- Preset amount buttons now include 3,000,000,000, 4,000,000,000, 5,000,000,000, 6,000,000,000, 7,000,000,000, and 8,000,000,000 Toman pre-tax in addition to the existing amounts. Selecting any preset above 2,000,000,000 runs the same validation, keeps the gateway payment button disabled, and leaves the deposit receipt option available.
+- Deposit receipt pro forma previews and submission validation now accept pre-tax amounts up to `MAX_DEPOSIT_CHARGE`, matching the backend cap on submitted tax-inclusive receipt amounts.
+- Added English and Persian `errorGatewayDepositOnly` and `errorDepositMaxAmount` messages and gated the charge amount description by the larger of the two caps.
+
+Verification: focused wallet tests (38 tests across 4 suites) and the full Jest suite (479 tests across 69 suites) passed; `npm run type-check` and Prettier checks passed. ESLint passed for the changed application files; `DepositReceiptSection.test.tsx` retains its two pre-existing Testing Library `no-container`/`no-node-access` errors. Graphify refreshed.
