@@ -1189,6 +1189,15 @@ class AdminApiService {
     );
   }
 
+  async getCampaignReview(
+    id: number
+  ): Promise<ApiResponse<import('../types/admin').AdminCampaignReviewDetail>> {
+    return this.requestJson<import('../types/admin').AdminCampaignReviewDetail>(
+      `/admin/campaigns/${id}/review`,
+      { method: 'GET', headers: this.getAdminAuthHeaders('none') }
+    );
+  }
+
   async getCustomerDiscountsHistory(
     customerId: number
   ): Promise<
