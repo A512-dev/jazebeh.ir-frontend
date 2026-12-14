@@ -635,6 +635,8 @@ class AdminApiService {
     limit?: number;
     offset?: number;
     order?: string;
+    page?: number;
+    page_size?: number;
   }): Promise<ApiResponse<any>> {
     const search = new URLSearchParams();
     if (params.status) search.set('status', params.status);
@@ -643,6 +645,12 @@ class AdminApiService {
     if (params.limit) search.set('limit', String(params.limit));
     if (params.offset) search.set('offset', String(params.offset));
     if (params.order) search.set('order', params.order);
+    const usesOffsetPagination =
+      params.limit !== undefined || params.offset !== undefined;
+    if (!usesOffsetPagination && params.page !== undefined)
+      search.set('page', String(params.page));
+    if (!usesOffsetPagination && params.page_size !== undefined)
+      search.set('page_size', String(params.page_size));
     return this.requestJson<any>(
       `/admin/payments/deposit-receipts${search.toString() ? `?${search.toString()}` : ''}`,
       {

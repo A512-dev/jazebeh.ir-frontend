@@ -80,6 +80,12 @@ export interface DepositReceiptItem {
 
 export interface ListDepositReceiptsResponse {
   items: DepositReceiptItem[];
+  pagination?: {
+    total: number;
+    page: number;
+    limit: number;
+    total_pages: number;
+  };
 }
 
 export interface ProformaPreviewResponse {
@@ -108,6 +114,8 @@ export interface AdminListDepositReceiptsParams {
   limit?: number;
   offset?: number;
   order?: string;
+  page?: number;
+  page_size?: number;
 }
 
 export interface AdminTransactionItem {

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import MobileExpandableFields from '../../../components/admin/MobileExpandableFields';
 import SatrapDialog from '../../../components/admin/SatrapDialog';
 import { Download } from 'lucide-react';
@@ -43,12 +43,41 @@ const AdminDepositReceiptsSection: React.FC<
   } | null>(null);
   const [pendingReason, setPendingReason] = useState('');
   const [updatingStatus, setUpdatingStatus] = useState(false);
-  const { items, loading, error, refresh, mutateStatus } =
-    useAdminDepositReceipts({
-      status: statusFilter || undefined,
-      lang: langFilter || undefined,
-      customer_name: customerName.trim() || undefined,
-    });
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const {
+    items,
+    loading,
+    loadingMore,
+    hasMore,
+    error,
+    refresh,
+    loadNextPage,
+    mutateStatus,
+  } = useAdminDepositReceipts({
+    status: statusFilter || undefined,
+    lang: langFilter || undefined,
+    customer_name: customerName.trim() || undefined,
+  });
+  useEffect(() => {
+    const node = loadMoreRef.current;
+    if (
+      !node ||
+      typeof IntersectionObserver === 'undefined' ||
+      !hasMore ||
+      loading ||
+      loadingMore ||
+      error
+    )
+      return;
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(entry => entry.isIntersecting)) void loadNextPage();
+      },
+      { rootMargin: '200px' }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, loading, loadingMore, error, loadNextPage]);
   const renderCustomerFullName = (receipt: DepositReceiptItem) => {
     const fullName = receipt.customer_full_name?.trim();
     return fullName || <span className='text-gray-400'>-</span>;
@@ -394,6 +423,24 @@ const AdminDepositReceiptsSection: React.FC<
           </tbody>
         </table>
       </div>
+
+      {hasMore && !error && (
+        <div ref={loadMoreRef} className='py-3 text-center' aria-live='polite'>
+          {loadingMore ? (
+            <span className='text-sm text-gray-500'>
+              {language === 'fa' ? 'در حال بارگذاری…' : 'Loading more…'}
+            </span>
+          ) : (
+            <Button
+              size='sm'
+              variant='outline'
+              onClick={() => void loadNextPage()}
+            >
+              {language === 'fa' ? 'بارگذاری بیشتر' : 'Load more'}
+            </Button>
+          )}
+        </div>
+      )}
 
       <SatrapDialog
         open={selectedNote !== null}
