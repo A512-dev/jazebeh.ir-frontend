@@ -33,6 +33,10 @@ export interface SmartTargetingCopy {
   searchPlaceholder: string;
   capacityLabel: string;
   capacityPlaceholder: string;
+  minPersonaFitScoreLabel: string;
+  minTestPhaseAvgCtrLabel: string;
+  minOverallAvgCtrLabel: string;
+  invalidFilter: string;
   sortByLabel: string;
   sortDirectionLabel: string;
   defaultOrder: string;
@@ -138,6 +142,23 @@ const normalizeCapacityFilter = (value: string): number | undefined => {
 
   const numeric = Number(trimmed);
   return Number.isSafeInteger(numeric) ? numeric : undefined;
+};
+
+const normalizeRangeFilter = (
+  value: string,
+  maximum: number
+): number | undefined => {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  const numeric = Number(trimmed);
+  return Number.isFinite(numeric) && numeric >= 0 && numeric <= maximum
+    ? numeric
+    : undefined;
+};
+
+const normalizeCtrPercentageFilter = (value: string): number | undefined => {
+  const percentage = normalizeRangeFilter(value, 100);
+  return percentage === undefined ? undefined : percentage / 100;
 };
 
 const normalizeTagIds = (value: unknown): number[] => {
@@ -276,6 +297,15 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [capacity, setCapacity] = useState('');
   const [debouncedCapacity, setDebouncedCapacity] = useState('');
+  const [minPersonaFitScore, setMinPersonaFitScore] = useState('');
+  const [debouncedMinPersonaFitScore, setDebouncedMinPersonaFitScore] =
+    useState('');
+  const [minTestPhaseAvgCtr, setMinTestPhaseAvgCtr] = useState('');
+  const [debouncedMinTestPhaseAvgCtr, setDebouncedMinTestPhaseAvgCtr] =
+    useState('');
+  const [minOverallAvgCtr, setMinOverallAvgCtr] = useState('');
+  const [debouncedMinOverallAvgCtr, setDebouncedMinOverallAvgCtr] =
+    useState('');
   const [sortBy, setSortBy] = useState<SmartTargetingSortBy | ''>(
     initialSortBy
   );
@@ -315,6 +345,9 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
   const lastFetchedFiltersKeyRef = useRef('');
   const debouncedSearchRef = useRef(debouncedSearch);
   const debouncedCapacityRef = useRef(debouncedCapacity);
+  const debouncedMinPersonaFitScoreRef = useRef(debouncedMinPersonaFitScore);
+  const debouncedMinTestPhaseAvgCtrRef = useRef(debouncedMinTestPhaseAvgCtr);
+  const debouncedMinOverallAvgCtrRef = useRef(debouncedMinOverallAvgCtr);
   const tableContextKey = `${campaignUuid || 'new'}:${bundleId || 'none'}:${
     useCampaignEndpoints ? 'campaign' : 'bundle'
   }`;
@@ -349,6 +382,16 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
   }, [debouncedCapacity]);
 
   useEffect(() => {
+    debouncedMinPersonaFitScoreRef.current = debouncedMinPersonaFitScore;
+  }, [debouncedMinPersonaFitScore]);
+  useEffect(() => {
+    debouncedMinTestPhaseAvgCtrRef.current = debouncedMinTestPhaseAvgCtr;
+  }, [debouncedMinTestPhaseAvgCtr]);
+  useEffect(() => {
+    debouncedMinOverallAvgCtrRef.current = debouncedMinOverallAvgCtr;
+  }, [debouncedMinOverallAvgCtr]);
+
+  useEffect(() => {
     if (tableContextKeyRef.current === tableContextKey) return;
 
     tableContextKeyRef.current = tableContextKey;
@@ -371,6 +414,12 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
     setDebouncedSearch('');
     setCapacity('');
     setDebouncedCapacity('');
+    setMinPersonaFitScore('');
+    setDebouncedMinPersonaFitScore('');
+    setMinTestPhaseAvgCtr('');
+    setDebouncedMinTestPhaseAvgCtr('');
+    setMinOverallAvgCtr('');
+    setDebouncedMinOverallAvgCtr('');
     setSortBy(initialSortBy);
     setSortDirection(initialSortDirection);
     setEffectiveSortBy('');
@@ -417,11 +466,20 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
     const timer = window.setTimeout(() => {
       setDebouncedSearch(search.trim());
       setDebouncedCapacity(capacity.trim());
+      setDebouncedMinPersonaFitScore(minPersonaFitScore.trim());
+      setDebouncedMinTestPhaseAvgCtr(minTestPhaseAvgCtr.trim());
+      setDebouncedMinOverallAvgCtr(minOverallAvgCtr.trim());
       setPage(1);
     }, 300);
 
     return () => window.clearTimeout(timer);
-  }, [capacity, search]);
+  }, [
+    capacity,
+    search,
+    minPersonaFitScore,
+    minTestPhaseAvgCtr,
+    minOverallAvgCtr,
+  ]);
 
   const selectedSet = useMemo(() => new Set(selectedTagIds), [selectedTagIds]);
   const selectionMembershipKey = useMemo(
@@ -484,6 +542,14 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
     [copy.unavailable, locale]
   );
 
+  const numericFiltersAreValid =
+    (minPersonaFitScore.trim() === '' ||
+      normalizeRangeFilter(minPersonaFitScore, 100) !== undefined) &&
+    (minTestPhaseAvgCtr.trim() === '' ||
+      normalizeCtrPercentageFilter(minTestPhaseAvgCtr) !== undefined) &&
+    (minOverallAvgCtr.trim() === '' ||
+      normalizeCtrPercentageFilter(minOverallAvgCtr) !== undefined);
+
   const applyServerSelectionIfNeeded = useCallback(
     (data: ListSmartTargetingTagsResponse) => {
       if (
@@ -519,6 +585,13 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
 
   const fetchTags = useCallback(
     async (signal?: AbortSignal) => {
+      if (!numericFiltersAreValid) {
+        requestSeqRef.current += 1;
+        setError(copy.invalidFilter);
+        setRows([]);
+        setPagination(createDefaultPagination(pageSize));
+        return;
+      }
       if (!bundleId || bundleId <= 0) {
         setRows([]);
         setPagination(createDefaultPagination(pageSize));
@@ -539,6 +612,20 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
         page_size: pageSize,
         search: debouncedSearch,
         capacity: normalizeCapacityFilter(debouncedCapacity),
+        ...(!useCampaignEndpoints
+          ? {
+              min_bundle_persona_fit_score: normalizeRangeFilter(
+                debouncedMinPersonaFitScore,
+                100
+              ),
+              min_test_phase_avg_ctr: normalizeCtrPercentageFilter(
+                debouncedMinTestPhaseAvgCtr
+              ),
+              min_overall_avg_ctr: normalizeCtrPercentageFilter(
+                debouncedMinOverallAvgCtr
+              ),
+            }
+          : {}),
         sort_by: sortBy || undefined,
         sort_direction: sortBy ? sortDirection : undefined,
       };
@@ -573,7 +660,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
       setEvaluationAvailable(response.data.evaluation_available === true);
       setEffectiveSortBy(response.data.effective_sort_by || '');
       setEffectiveSortDirection(response.data.effective_sort_direction || '');
-      lastFetchedFiltersKeyRef.current = `${sortBy}|${sortDirection}|${debouncedSearch}|${debouncedCapacity}`;
+      lastFetchedFiltersKeyRef.current = `${sortBy}|${sortDirection}|${debouncedSearch}|${debouncedCapacity}|${debouncedMinPersonaFitScore}|${debouncedMinTestPhaseAvgCtr}|${debouncedMinOverallAvgCtr}`;
       applyServerSelectionIfNeeded(response.data);
     },
     [
@@ -581,11 +668,16 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
       bundleId,
       campaignUuid,
       copy.fetchError,
+      copy.invalidFilter,
       debouncedSearch,
       debouncedCapacity,
+      debouncedMinPersonaFitScore,
+      debouncedMinTestPhaseAvgCtr,
+      debouncedMinOverallAvgCtr,
       language,
       page,
       pageSize,
+      numericFiltersAreValid,
       sortBy,
       sortDirection,
       useCampaignEndpoints,
@@ -627,7 +719,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
     const requestedIds = [...selectedTagIdsRef.current];
     const requestedSet = new Set(requestedIds);
     const loadedRows = rowsRef.current;
-    const filtersKey = `${sortBy}|${sortDirection}|${debouncedSearchRef.current}|${debouncedCapacityRef.current}`;
+    const filtersKey = `${sortBy}|${sortDirection}|${debouncedSearchRef.current}|${debouncedCapacityRef.current}|${debouncedMinPersonaFitScoreRef.current}|${debouncedMinTestPhaseAvgCtrRef.current}|${debouncedMinOverallAvgCtrRef.current}`;
 
     // When every selected tag is already visible in the loaded table rows and
     // those rows were fetched with the current sort/filters, derive the order
@@ -909,6 +1001,9 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
     count: number,
     activeSearch: string,
     activeCapacity: number | undefined,
+    activeMinPersonaFitScore: number | undefined,
+    activeMinTestPhaseAvgCtr: number | undefined,
+    activeMinOverallAvgCtr: number | undefined,
     activeSortBy: SmartTargetingSortBy | undefined,
     activeSortDirection: SmartTargetingSortDirection | undefined,
     signal: AbortSignal,
@@ -930,6 +1025,9 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
           page_size: requestPageSize,
           search: activeSearch,
           capacity: activeCapacity,
+          min_bundle_persona_fit_score: activeMinPersonaFitScore,
+          min_test_phase_avg_ctr: activeMinTestPhaseAvgCtr,
+          min_overall_avg_ctr: activeMinOverallAvgCtr,
           sort_by: activeSortBy,
           sort_direction: activeSortBy ? activeSortDirection : undefined,
         },
@@ -1036,11 +1134,29 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
 
   const handleAutoSelect = async () => {
     if (autoInFlightRef.current) return;
+    if (!numericFiltersAreValid) {
+      setAutoError(copy.invalidFilter);
+      return;
+    }
 
     const activeSearch = search.trim();
     const activeCapacity = normalizeCapacityFilter(capacity);
+    const activeMinPersonaFitScore = normalizeRangeFilter(
+      minPersonaFitScore,
+      100
+    );
+    const activeMinTestPhaseAvgCtr = normalizeCtrPercentageFilter(
+      minTestPhaseAvgCtr
+    );
+    const activeMinOverallAvgCtr = normalizeCtrPercentageFilter(
+      minOverallAvgCtr
+    );
     const validation = getAutoCountValidation(
-      activeSearch === debouncedSearch && capacity.trim() === debouncedCapacity
+      activeSearch === debouncedSearch &&
+        capacity.trim() === debouncedCapacity &&
+        minPersonaFitScore.trim() === debouncedMinPersonaFitScore &&
+        minTestPhaseAvgCtr.trim() === debouncedMinTestPhaseAvgCtr &&
+        minOverallAvgCtr.trim() === debouncedMinOverallAvgCtr
     );
     if (validation.error || !validation.count) {
       setAutoError(validation.error || copy.invalidAutoCount);
@@ -1134,6 +1250,9 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
         validation.count,
         activeSearch,
         activeCapacity,
+        activeMinPersonaFitScore,
+        activeMinTestPhaseAvgCtr,
+        activeMinOverallAvgCtr,
         activeSortBy,
         activeSortDirection,
         controller.signal,
@@ -1193,7 +1312,7 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
           </Button>
         </div>
 
-        <div className='mt-5 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(220px,1fr)_180px_220px_180px]'>
+        <div className='mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4'>
           <label className='block text-sm font-medium text-gray-700'>
             <span>{copy.searchLabel}</span>
             <div className='relative mt-1'>
@@ -1220,6 +1339,48 @@ const SmartTargetingTagsTable: React.FC<SmartTargetingTagsTableProps> = ({
               className='mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500'
             />
           </label>
+
+          {!useCampaignEndpoints && (
+            <>
+              <label className='block text-sm font-medium text-gray-700'>
+                <span>{copy.minPersonaFitScoreLabel}</span>
+                <input
+                  type='number'
+                  min={0}
+                  max={100}
+                  step='any'
+                  disabled={!evaluationAvailable}
+                  value={minPersonaFitScore}
+                  onChange={event => setMinPersonaFitScore(event.target.value)}
+                  className='mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500'
+                />
+              </label>
+              <label className='block text-sm font-medium text-gray-700'>
+                <span>{copy.minTestPhaseAvgCtrLabel}</span>
+                <input
+                  type='number'
+                  min={0}
+                  max={100}
+                  step='any'
+                  value={minTestPhaseAvgCtr}
+                  onChange={event => setMinTestPhaseAvgCtr(event.target.value)}
+                  className='mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500'
+                />
+              </label>
+              <label className='block text-sm font-medium text-gray-700'>
+                <span>{copy.minOverallAvgCtrLabel}</span>
+                <input
+                  type='number'
+                  min={0}
+                  max={100}
+                  step='any'
+                  value={minOverallAvgCtr}
+                  onChange={event => setMinOverallAvgCtr(event.target.value)}
+                  className='mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500'
+                />
+              </label>
+            </>
+          )}
 
           <label className='block text-sm font-medium text-gray-700'>
             <span>{copy.sortByLabel}</span>

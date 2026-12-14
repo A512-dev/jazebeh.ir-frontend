@@ -1335,6 +1335,18 @@ class ApiService {
     if (params.capacity !== undefined) {
       query.set('capacity', String(params.capacity));
     }
+    if (params.min_bundle_persona_fit_score !== undefined) {
+      query.set(
+        'min_bundle_persona_fit_score',
+        String(params.min_bundle_persona_fit_score)
+      );
+    }
+    if (params.min_test_phase_avg_ctr !== undefined) {
+      query.set('min_test_phase_avg_ctr', String(params.min_test_phase_avg_ctr));
+    }
+    if (params.min_overall_avg_ctr !== undefined) {
+      query.set('min_overall_avg_ctr', String(params.min_overall_avg_ctr));
+    }
     if (params.sort_by) query.set('sort_by', params.sort_by);
     if (params.sort_direction) {
       query.set('sort_direction', params.sort_direction);

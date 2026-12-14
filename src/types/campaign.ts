@@ -446,6 +446,10 @@ export interface ListSmartTargetingTagsParams {
   page_size: number;
   search?: string;
   capacity?: number;
+  min_bundle_persona_fit_score?: number;
+  /** CTR minimums are sent as ratios (for example, 25% is 0.25). */
+  min_test_phase_avg_ctr?: number;
+  min_overall_avg_ctr?: number;
   sort_by?: SmartTargetingSortBy;
   sort_direction?: SmartTargetingSortDirection;
 }
