@@ -3,8 +3,10 @@ import { BarChart3, Cpu, FileText, Info, Users } from 'lucide-react';
 import { AdminCampaignReviewDetail, AdminGetCampaignResponse } from '../../../types/admin';
 import adminApi from '../../../services/adminApi';
 import { AdminCampaignManagementCopy } from '../translations';
+import CampaignReportDetails from './CampaignReportDetails';
 
 interface CampaignDetailsModalProps {
+  language: string;
   campaign: AdminGetCampaignResponse | null;
   copy: AdminCampaignManagementCopy;
   resolveStatusLabel: (status?: string | null) => string;
@@ -149,7 +151,8 @@ const DetailSection: React.FC<DetailSectionProps> = ({
 };
 
 const CampaignDetailsModal: React.FC<CampaignDetailsModalProps> = ({
-  campaign,
+  language,
+  campaign: selectedCampaign,
   copy,
   resolveStatusLabel,
   formatDateTime,
@@ -157,6 +160,28 @@ const CampaignDetailsModal: React.FC<CampaignDetailsModalProps> = ({
 }) => {
   const [review, setReview] = React.useState<AdminCampaignReviewDetail | null>(null);
   const [reviewLoading, setReviewLoading] = React.useState(false);
+  const [detail, setDetail] = React.useState<AdminGetCampaignResponse | null>(null);
+  const [detailLoading, setDetailLoading] = React.useState(false);
+  const [detailFailed, setDetailFailed] = React.useState(false);
+  const [detailRetry, setDetailRetry] = React.useState(0);
+
+  React.useEffect(() => {
+    setDetail(null);
+    setDetailFailed(false);
+    if (!selectedCampaign) { setDetailLoading(false); return; }
+    const controller = new AbortController();
+    let active = true;
+    setDetailLoading(true);
+    adminApi.getCampaignById(selectedCampaign.id, controller.signal).then(result => {
+      if (!active) return;
+      if (result.success && result.data?.id === selectedCampaign.id) setDetail(result.data);
+      else setDetailFailed(true);
+    }).catch(() => { if (active) setDetailFailed(true); })
+      .finally(() => { if (active) setDetailLoading(false); });
+    return () => { active = false; controller.abort(); };
+  }, [selectedCampaign?.id, detailRetry]);
+
+  const campaign = detail?.id === selectedCampaign?.id ? detail : selectedCampaign;
 
   React.useEffect(() => {
     if (!campaign) {
@@ -164,6 +189,7 @@ const CampaignDetailsModal: React.FC<CampaignDetailsModalProps> = ({
       return;
     }
     let active = true;
+    setReview(null);
     setReviewLoading(true);
     adminApi.getCampaignReview(campaign.id)
       .then(response => {
@@ -192,7 +218,7 @@ const CampaignDetailsModal: React.FC<CampaignDetailsModalProps> = ({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className='flex max-h-[min(100dvh,100svh)] w-full flex-col overflow-hidden rounded-none border-gray-200 bg-gradient-to-b from-gray-50 to-white shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:max-w-5xl sm:rounded-2xl sm:border'>
+      <div className='flex max-h-[min(100dvh,100svh)] w-full min-w-0 flex-col overflow-hidden rounded-none border-gray-200 bg-gradient-to-b from-gray-50 to-white shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:max-w-[1920px] sm:rounded-2xl sm:border'>
         <div className='mb-0 flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-gray-200 p-4 sm:p-5'>
           <div>
             <h2 className='text-xl font-semibold text-gray-900'>
@@ -213,7 +239,13 @@ const CampaignDetailsModal: React.FC<CampaignDetailsModalProps> = ({
           </button>
         </div>
 
-        <div className='min-h-0 space-y-4 overflow-y-auto p-4 sm:p-5'>
+        <div className='min-h-0 min-w-0 space-y-4 overflow-y-auto p-4 sm:p-5'>
+          {detailLoading && <p role='status' className='text-sm text-gray-600'>{copy.common.loading}</p>}
+          {detailFailed && <div role='alert' className='flex items-center gap-2 text-sm text-red-600'>
+            <span>{language === 'fa' ? 'دریافت جزئیات ارسال ناموفق بود.' : 'Failed to load campaign details.'}</span>
+            <button type='button' onClick={() => setDetailRetry(value => value + 1)}>{copy.common.retry}</button>
+          </div>}
+          <CampaignReportDetails campaign={campaign} language={language} formatDateTime={formatDateTime} resolveStatusLabel={resolveStatusLabel} />
           <DetailSection
             title={copy.modal.sections.overview}
             icon={<Info className='h-4 w-4' />}

@@ -185,6 +185,8 @@ export interface AdminGetCampaignResponse {
   customer_full_name?: string | null;
   agency_full_name?: string | null;
   target_audience_excel_file_uuid?: string | null;
+  audience_targeting_method?: import('./campaign').AudienceTargetingMethod | string | null;
+  audience_grades?: import('./campaign').AudienceGrade[];
   platform_settings_name?: string | null;
   bundle_id?: number | null;
   bundle_title?: string | null;

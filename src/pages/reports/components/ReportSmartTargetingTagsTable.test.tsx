@@ -452,9 +452,12 @@ describe('report-only smart targeting table', () => {
     fireEvent.change(screen.getByRole('searchbox'), {
       target: { value: 'health' },
     });
-    fireEvent.change(screen.getByRole('spinbutton'), {
-      target: { value: '500' },
-    });
+    fireEvent.change(
+      screen.getByRole('spinbutton', { name: 'Minimum Tag Capacity' }),
+      {
+        target: { value: '500' },
+      }
+    );
     await waitFor(() =>
       expect(list).toHaveBeenLastCalledWith(
         494,
@@ -518,9 +521,12 @@ describe('report-only smart targeting table', () => {
     fireEvent.change(screen.getByRole('searchbox'), {
       target: { value: 'health' },
     });
-    fireEvent.change(screen.getByRole('spinbutton'), {
-      target: { value: '500' },
-    });
+    fireEvent.change(
+      screen.getByRole('spinbutton', { name: 'Minimum Tag Capacity' }),
+      {
+        target: { value: '500' },
+      }
+    );
     await waitFor(() =>
       expect(list).toHaveBeenLastCalledWith(
         494,
@@ -564,7 +570,9 @@ describe('report-only smart targeting table', () => {
       jest.advanceTimersByTime(300);
     });
     list.mockClear();
-    const input = screen.getByRole('spinbutton');
+    const input = screen.getByRole('spinbutton', {
+      name: 'Minimum Tag Capacity',
+    });
     expect(input.getAttribute('min')).toBe('0');
     expect(input.getAttribute('max')).toBe(String(Number.MAX_SAFE_INTEGER));
     for (const value of [

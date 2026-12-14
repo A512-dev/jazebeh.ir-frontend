@@ -4,6 +4,7 @@ import Button from '../../../components/ui/Button';
 import { campaignLevelI18n } from '../../../components/campaign/segment/segmentTranslations';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { apiService } from '../../../services/api';
+import type { ApiResponse } from '../../../services/api';
 import { parseCapacityInput } from '../utils/parseCapacityInput';
 import type {
   ListBundleSmartTargetingTagsParams,
@@ -117,6 +118,15 @@ interface Props {
   accessToken: string | null;
   /** Stable callback carrying the campaign identity and the latest successful summary. */
   onSelectionSummary?: (update: ReportSelectedTagsSummary | null) => void;
+  loadTags?: (
+    bundleId: number,
+    params: ListBundleSmartTargetingTagsParams,
+    signal: AbortSignal
+  ) => Promise<
+    ApiResponse<
+      import('../../../types/campaign').ListSmartTargetingTagsResponse
+    >
+  >;
 }
 
 interface ReportTagsQuery {
@@ -160,6 +170,7 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
   bundleId,
   accessToken,
   onSelectionSummary,
+  loadTags,
 }) => {
   const { language } = useLanguage();
   const isFa = language === 'fa';
@@ -275,7 +286,6 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
       else setLoadingMore(true);
 
       try {
-        apiService.setAccessToken(accessToken);
         const params: ListBundleSmartTargetingTagsParams = {
           page: targetPage,
           page_size: PAGE_SIZE,
@@ -296,11 +306,21 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
           params.sort_direction = query.sort_direction || 'desc';
         }
 
-        const response = await apiService.listBundleSmartTargetingTags(
-          Number(bundleId),
-          params,
-          controller.signal
-        );
+        let response;
+        if (loadTags) {
+          response = await loadTags(
+            Number(bundleId),
+            params,
+            controller.signal
+          );
+        } else {
+          apiService.setAccessToken(accessToken);
+          response = await apiService.listBundleSmartTargetingTags(
+            Number(bundleId),
+            params,
+            controller.signal
+          );
+        }
         if (requestSeqRef.current !== seq || controller.signal.aborted) return;
         if (!response.success || !response.data)
           throw new Error('Tag request failed');
@@ -352,7 +372,7 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
         }
       }
     },
-    [accessToken, bundleId, campaignUuidValue, query, ready]
+    [accessToken, bundleId, campaignUuidValue, loadTags, query, ready]
   );
 
   useEffect(() => {
