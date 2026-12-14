@@ -26,6 +26,7 @@ import AdminHtmlInvoiceEditor, {
 } from './AdminHtmlInvoiceEditor';
 import {
   buildAdminTransactionInvoiceRequest,
+  buildAdminTransactionInvoiceUpdateRequest,
   isInvoiceDraftValid,
 } from '../utils/invoicePayload';
 
@@ -122,6 +123,11 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
   const [htmlMutationUuid, setHtmlMutationUuid] = useState<string | null>(null);
   const htmlMutationRef = useRef<string | null>(null);
   const [htmlConflictUuid, setHtmlConflictUuid] = useState<string | null>(null);
+  const [editingSavedHtmlInvoice, setEditingSavedHtmlInvoice] = useState(false);
+  const [htmlInvoiceFieldError, setHtmlInvoiceFieldError] = useState<{
+    uuid: string;
+    kind: 'number-conflict' | 'invalid' | 'immutable';
+  } | null>(null);
 
   const setInvoiceLookup = useCallback(
     (uuid: string, lookup: InvoiceLookup) => {
@@ -426,6 +432,8 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
   };
 
   const openHtmlInvoiceAction = async (item: AdminTransactionItem) => {
+    setEditingSavedHtmlInvoice(false);
+    setHtmlInvoiceFieldError(null);
     if (item.customer_invoice_uuid && !item.transaction_invoice_id) {
       showError(copy.transactions.invoice.mutuallyExclusive, TOAST_DURATION_MS);
       return;
@@ -448,21 +456,40 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
     }
   };
 
-  const handleCreateHtmlInvoice = async (
+  const handleSubmitHtmlInvoice = async (
     item: AdminTransactionItem,
     draft: AdminHtmlInvoiceDraft,
     effectiveAmounts: { subtotal: string; tax: string; payable: string }
   ) => {
     if (htmlMutationRef.current || !isInvoiceDraftValid(draft)) return;
-    const payload = buildAdminTransactionInvoiceRequest(
-      item.uuid,
-      draft,
-      effectiveAmounts
-    );
+    const current = invoiceLookupsRef.current.get(item.uuid);
+    const savedInvoice = current?.status === 'saved' ? current.invoice : null;
+    const updatePayload = savedInvoice
+      ? buildAdminTransactionInvoiceUpdateRequest(savedInvoice, draft)
+      : null;
+    if (
+      savedInvoice &&
+      !updatePayload?.invoice_date &&
+      !updatePayload?.invoice_number
+    ) {
+      return;
+    }
+    setHtmlInvoiceFieldError(null);
     htmlMutationRef.current = item.uuid;
     setHtmlMutationUuid(item.uuid);
     try {
-      const response = await adminPaymentsApi.createTransactionInvoice(payload);
+      const response = savedInvoice
+        ? await adminPaymentsApi.updateTransactionInvoice(
+            item.uuid,
+            updatePayload!
+          )
+        : await adminPaymentsApi.createTransactionInvoice(
+            buildAdminTransactionInvoiceRequest(
+              item.uuid,
+              draft,
+              effectiveAmounts
+            )
+          );
       if (response.success && response.data) {
         setTransactionInvoiceId(item.uuid, response.data.id);
         setInvoiceLookup(item.uuid, {
@@ -470,23 +497,28 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
           invoice: response.data,
         });
         setHtmlConflictUuid(null);
-        setHtmlDrafts(previous => {
-          const next = new Map(previous);
-          next.delete(item.uuid);
-          return next;
-        });
-        showSuccess(copy.transactions.htmlInvoice.created, TOAST_DURATION_MS);
-        if (!Number.isSafeInteger(response.data.invoice_number)) {
-          showError(
-            copy.transactions.htmlInvoice.lookupFailed,
-            TOAST_DURATION_MS
-          );
+        setHtmlInvoiceFieldError(null);
+        if (savedInvoice) {
+          setHtmlDrafts(previous => {
+            const next = new Map(previous);
+            next.delete(item.uuid);
+            return next;
+          });
+          setEditingSavedHtmlInvoice(false);
+          showSuccess(copy.transactions.htmlInvoice.updated, TOAST_DURATION_MS);
+        } else {
+          setHtmlDrafts(previous => {
+            const next = new Map(previous);
+            next.delete(item.uuid);
+            return next;
+          });
+          showSuccess(copy.transactions.htmlInvoice.created, TOAST_DURATION_MS);
         }
         return;
       }
 
       if (response.error?.code === 'TRANSACTION_INVOICE_CONFLICT') {
-        setHtmlConflictUuid(item.uuid);
+        if (!savedInvoice) setHtmlConflictUuid(item.uuid);
         await Promise.all([
           lookupTransactionInvoice(item.uuid, true),
           loadTransactions(),
@@ -495,6 +527,18 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
           copy.transactions.htmlInvoice.invoiceConflict,
           TOAST_DURATION_MS
         );
+        return;
+      }
+      if (response.error?.code === 'TRANSACTION_INVOICE_NUMBER_CONFLICT') {
+        setHtmlInvoiceFieldError({ uuid: item.uuid, kind: 'number-conflict' });
+        return;
+      }
+      if (response.error?.code === 'TRANSACTION_INVOICE_INVALID') {
+        setHtmlInvoiceFieldError({ uuid: item.uuid, kind: 'invalid' });
+        return;
+      }
+      if (response.error?.code === 'TRANSACTION_INVOICE_IMMUTABLE_FIELD') {
+        setHtmlInvoiceFieldError({ uuid: item.uuid, kind: 'immutable' });
         return;
       }
       showError(
@@ -1196,7 +1240,7 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
         </SatrapDialog>
       )}
 
-      {selectedHtmlTx && selectedSavedInvoice && (
+      {selectedHtmlTx && selectedSavedInvoice && !editingSavedHtmlInvoice && (
         <AdminSavedInvoicePreview
           state={{
             status: 'ready',
@@ -1210,42 +1254,68 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
             setHtmlConflictUuid(null);
           }}
           onRetry={() => {}}
+          onEdit={() => setEditingSavedHtmlInvoice(true)}
+          editLabel={copy.transactions.htmlInvoice.edit}
         />
       )}
-      {selectedHtmlTx && selectedHtmlTransaction && !selectedSavedInvoice && (
-        <AdminHtmlInvoiceEditor
-          transaction={selectedHtmlTransaction}
-          language={language === 'fa' ? 'fa' : 'en'}
-          copy={copy}
-          draft={htmlDrafts.get(selectedHtmlTx.uuid)}
-          savedInvoice={selectedSavedInvoice}
-          submitting={htmlMutationUuid === selectedHtmlTx.uuid}
-          submissionBlocked={hasDraftConflict}
-          conflictMessage={
-            hasDraftConflict
-              ? copy.transactions.htmlInvoice.invoiceConflict
-              : undefined
-          }
-          onSubmit={(draft, effectiveAmounts) =>
-            handleCreateHtmlInvoice(
-              selectedHtmlTransaction,
-              draft,
-              effectiveAmounts
-            )
-          }
-          onDraftChange={draft =>
-            setHtmlDrafts(previous => {
-              const next = new Map(previous);
-              next.set(selectedHtmlTx.uuid, draft);
-              return next;
-            })
-          }
-          onClose={() => {
-            setSelectedHtmlTx(null);
-            setHtmlConflictUuid(null);
-          }}
-        />
-      )}
+      {selectedHtmlTx &&
+        selectedHtmlTransaction &&
+        (!selectedSavedInvoice || editingSavedHtmlInvoice) && (
+          <AdminHtmlInvoiceEditor
+            transaction={selectedHtmlTransaction}
+            language={language === 'fa' ? 'fa' : 'en'}
+            copy={copy}
+            draft={htmlDrafts.get(selectedHtmlTx.uuid)}
+            savedInvoice={selectedSavedInvoice}
+            submitting={htmlMutationUuid === selectedHtmlTx.uuid}
+            submissionBlocked={hasDraftConflict}
+            conflictMessage={
+              hasDraftConflict
+                ? copy.transactions.htmlInvoice.invoiceConflict
+                : undefined
+            }
+            invoiceNumberConflict={
+              htmlInvoiceFieldError?.uuid === selectedHtmlTx.uuid &&
+              htmlInvoiceFieldError.kind === 'number-conflict'
+            }
+            submissionError={
+              htmlInvoiceFieldError?.uuid === selectedHtmlTx.uuid
+                ? htmlInvoiceFieldError.kind === 'invalid'
+                  ? copy.transactions.htmlInvoice.invalidInvoice
+                  : htmlInvoiceFieldError.kind === 'immutable'
+                    ? copy.transactions.htmlInvoice.immutableField
+                    : undefined
+                : undefined
+            }
+            onSubmit={(draft, effectiveAmounts) =>
+              handleSubmitHtmlInvoice(
+                selectedHtmlTransaction,
+                draft,
+                effectiveAmounts
+              )
+            }
+            onDraftChange={draft => {
+              setHtmlInvoiceFieldError(previous =>
+                previous?.kind === 'number-conflict' &&
+                htmlDrafts.get(selectedHtmlTx.uuid)?.invoiceNumber ===
+                  draft.invoiceNumber
+                  ? previous
+                  : null
+              );
+              setHtmlDrafts(previous => {
+                const next = new Map(previous);
+                next.set(selectedHtmlTx.uuid, draft);
+                return next;
+              });
+            }}
+            onClose={() => {
+              setSelectedHtmlTx(null);
+              setHtmlConflictUuid(null);
+              setEditingSavedHtmlInvoice(false);
+              setHtmlInvoiceFieldError(null);
+            }}
+          />
+        )}
     </div>
   );
 };

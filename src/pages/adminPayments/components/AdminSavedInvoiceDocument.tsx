@@ -30,13 +30,21 @@ const formatRials = (
 };
 
 const formatInvoiceNumber = (
-  value: number,
+  value: number | string,
   language: 'en' | 'fa',
   unavailable: string
-): string =>
-  Number.isSafeInteger(value)
-    ? value.toLocaleString(language === 'fa' ? 'fa-IR' : 'en-US')
-    : unavailable;
+): string => {
+  const normalized = String(value);
+  if (!/^\d+$/.test(normalized)) return unavailable;
+  try {
+    const integer = BigInt(normalized);
+    return integer > 0n
+      ? integer.toLocaleString(language === 'fa' ? 'fa-IR' : 'en-US')
+      : unavailable;
+  } catch {
+    return unavailable;
+  }
+};
 
 const InvoiceField: React.FC<{
   label: string;

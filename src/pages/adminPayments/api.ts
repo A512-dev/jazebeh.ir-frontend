@@ -18,6 +18,7 @@ import {
   AdminDeleteTransactionInvoiceResponse,
   AdminDetachTransactionInvoiceResponse,
   AdminTransactionInvoice,
+  AdminUpdateTransactionInvoiceRequest,
 } from '../../types/payments';
 import { UploadMultimediaResponse } from '../../types/campaign';
 
@@ -64,6 +65,13 @@ export const adminPaymentsApi = {
     adminApi.downloadMultimediaByAdmin(uuid),
   createTransactionInvoice: (payload: AdminCreateTransactionInvoiceRequest) =>
     adminApi.createTransactionInvoice(payload) as Promise<
+      ApiResponse<AdminTransactionInvoice>
+    >,
+  updateTransactionInvoice: (
+    transactionUuid: string,
+    payload: AdminUpdateTransactionInvoiceRequest
+  ) =>
+    adminApi.updateTransactionInvoice(transactionUuid, payload) as Promise<
       ApiResponse<AdminTransactionInvoice>
     >,
   getTransactionInvoice: (transactionUuid: string) =>

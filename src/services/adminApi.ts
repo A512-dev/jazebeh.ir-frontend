@@ -2,6 +2,7 @@ import { ApiResponse } from './api';
 import { getApiUrl } from '../config/environment';
 import {
   AdminCreateTransactionInvoiceRequest,
+  AdminUpdateTransactionInvoiceRequest,
   AdminDeleteTransactionInvoiceResponse,
   AdminDetachTransactionInvoiceResponse,
   AdminTransactionInvoice,
@@ -45,6 +46,13 @@ import {
   AdminCreateShortLinksResponse,
   AdminShortLinkUploadJobDTO,
 } from '../types/admin';
+
+const serializeTransactionInvoicePayload = (payload: object) =>
+  JSON.stringify(payload).replace(
+    /("invoice_number":)("[0-9]+")/,
+    (_match, key: string, quotedNumber: string) =>
+      `${key}${quotedNumber.slice(1, -1)}`
+  );
 
 // Separate storage keys to avoid clash with normal user tokens
 const ADMIN_ACCESS_TOKEN_KEY = 'admin_access_token';
@@ -835,7 +843,21 @@ class AdminApiService {
       {
         method: 'POST',
         headers: this.getAdminAuthHeaders(),
-        body: JSON.stringify(payload),
+        body: serializeTransactionInvoicePayload(payload),
+      }
+    );
+  }
+
+  async updateTransactionInvoice(
+    transactionUuid: string,
+    payload: AdminUpdateTransactionInvoiceRequest
+  ): Promise<ApiResponse<AdminTransactionInvoice>> {
+    return this.requestJson<AdminTransactionInvoice>(
+      `/admin/payments/transaction-invoices/${encodeURIComponent(transactionUuid)}`,
+      {
+        method: 'PUT',
+        headers: this.getAdminAuthHeaders(),
+        body: serializeTransactionInvoicePayload(payload),
       }
     );
   }

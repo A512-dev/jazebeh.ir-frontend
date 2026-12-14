@@ -193,6 +193,7 @@ export interface AdminTransactionInvoiceItemRequest {
 
 export interface AdminCreateTransactionInvoiceRequest {
   transaction_uuid: string;
+  invoice_number?: string;
   invoice_date: string;
   seller_name: string;
   seller_national_id: string;
@@ -216,6 +217,11 @@ export interface AdminCreateTransactionInvoiceRequest {
   items: AdminTransactionInvoiceItemRequest[];
 }
 
+export interface AdminUpdateTransactionInvoiceRequest {
+  invoice_number?: string;
+  invoice_date?: string;
+}
+
 export interface AdminTransactionInvoiceItem {
   id: number;
   position: number;
@@ -230,7 +236,7 @@ export interface AdminTransactionInvoiceItem {
 
 export interface AdminTransactionInvoice {
   id: number;
-  invoice_number: number;
+  invoice_number: number | string;
   transaction_uuid: string;
   invoice_date?: string | null;
   seller_name?: string | null;

@@ -26,6 +26,8 @@ interface AdminSavedInvoicePreviewProps {
   copy: WalletInvoicePreviewTranslations;
   onClose: () => void;
   onRetry: () => void;
+  onEdit?: () => void;
+  editLabel?: string;
 }
 
 const AdminSavedInvoicePreview: React.FC<AdminSavedInvoicePreviewProps> = ({
@@ -34,6 +36,8 @@ const AdminSavedInvoicePreview: React.FC<AdminSavedInvoicePreviewProps> = ({
   copy,
   onClose,
   onRetry,
+  onEdit,
+  editLabel,
 }) => {
   const documentRef = useRef<HTMLDivElement>(null);
   const { state: assets, leaseForStandalonePrint } = useAdminInvoiceAssets();
@@ -112,6 +116,15 @@ const AdminSavedInvoicePreview: React.FC<AdminSavedInvoicePreviewProps> = ({
 
       {open && (
         <div className='mt-6 flex flex-wrap justify-end gap-3'>
+          {state.status === 'ready' && onEdit && (
+            <button
+              type='button'
+              onClick={onEdit}
+              className='inline-flex min-h-11 items-center justify-center rounded-lg border border-sky-700 px-5 py-2 text-sm font-medium text-sky-800 hover:bg-sky-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700'
+            >
+              {editLabel}
+            </button>
+          )}
           {state.status === 'ready' && (
             <button
               type='button'

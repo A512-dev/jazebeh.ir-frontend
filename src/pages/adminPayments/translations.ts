@@ -167,6 +167,12 @@ export interface AdminPaymentsCopy {
       documentTitle: string;
       invoiceNumber: string;
       date: string;
+      edit: string;
+      invoiceNumberConflict: string;
+      invalidInvoiceNumber: string;
+      invalidInvoiceDate: string;
+      invalidInvoice: string;
+      immutableField: string;
       seller: string;
       buyer: string;
       name: string;
@@ -218,6 +224,9 @@ export interface AdminPaymentsCopy {
       unavailable: string;
       submit: string;
       submitting: string;
+      update: string;
+      updating: string;
+      updated: string;
       close: string;
       manualOverride: string;
       useCalculated: string;
@@ -437,9 +446,16 @@ const en: AdminPaymentsCopy = {
     htmlInvoice: {
       openModal: 'Create HTML invoice',
       editorTitle: 'HTML Invoice',
-      documentTitle: 'Pro Forma Invoice',
+      documentTitle: 'Invoice',
       invoiceNumber: 'Invoice number',
       date: 'Date',
+      edit: 'Edit invoice number and date',
+      invoiceNumberConflict: 'Invoice number is already in use.',
+      invalidInvoiceNumber:
+        'Enter a positive whole invoice number within the signed 64-bit range.',
+      invalidInvoiceDate: 'Enter a date in YYYY-MM-DD format.',
+      invalidInvoice: 'Check the invoice number and date and try again.',
+      immutableField: 'The transaction association cannot be changed.',
       seller: 'Seller details',
       buyer: 'Buyer details',
       name: 'Person / company',
@@ -496,6 +512,9 @@ const en: AdminPaymentsCopy = {
       unavailable: 'Unavailable',
       submit: 'Submit HTML invoice',
       submitting: 'Saving…',
+      update: 'Update invoice details',
+      updating: 'Updating…',
+      updated: 'Invoice details updated.',
       close: 'Close',
       manualOverride: 'Manual override',
       useCalculated: 'Use calculated value',
@@ -714,9 +733,16 @@ const fa: AdminPaymentsCopy = {
     htmlInvoice: {
       openModal: 'ایجاد فاکتور HTML',
       editorTitle: 'فاکتور HTML',
-      documentTitle: 'پیش‌فاکتور فروش کالا و خدمات',
+      documentTitle: 'صورتحساب فروش کالا و خدمات',
       invoiceNumber: 'شماره فاکتور',
       date: 'تاریخ',
+      edit: 'ویرایش شماره و تاریخ فاکتور',
+      invoiceNumberConflict: 'این شماره فاکتور قبلاً استفاده شده است.',
+      invalidInvoiceNumber:
+        'شماره فاکتور باید عدد صحیح مثبت در محدوده عدد صحیح ۶۴ بیتی باشد.',
+      invalidInvoiceDate: 'تاریخ را با قالب YYYY-MM-DD وارد کنید.',
+      invalidInvoice: 'شماره فاکتور و تاریخ را بررسی و دوباره تلاش کنید.',
+      immutableField: 'اتصال فاکتور به تراکنش قابل تغییر نیست.',
       seller: 'مشخصات فروشنده',
       buyer: 'مشخصات خریدار',
       name: 'نام شخص / شرکت',
@@ -770,6 +796,9 @@ const fa: AdminPaymentsCopy = {
       unavailable: 'در دسترس نیست',
       submit: 'ثبت فاکتور HTML',
       submitting: 'در حال ذخیره…',
+      update: 'به‌روزرسانی مشخصات فاکتور',
+      updating: 'در حال به‌روزرسانی…',
+      updated: 'مشخصات فاکتور به‌روزرسانی شد.',
       close: 'بستن',
       manualOverride: 'ورود دستی',
       useCalculated: 'استفاده از مبلغ محاسبه‌شده',
