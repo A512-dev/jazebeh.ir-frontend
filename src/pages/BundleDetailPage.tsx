@@ -214,13 +214,13 @@ const BundleDetailPage: React.FC = () => {
               bundle={bundle}
               onAction={handleAction}
             />
+            <BundleTagEvaluationSection bundle={bundle} copy={copy} />
+            <BundleActionDataSection bundleId={bundle.id} copy={copy} />
             <BundleOverviewSection
               bundle={bundle}
               copy={copy}
               onEdit={() => setIsEditing(true)}
             />
-            <BundleTagEvaluationSection bundle={bundle} copy={copy} />
-            <BundleActionDataSection bundleId={bundle.id} copy={copy} />
             <BundleLinkDetailsSection bundle={bundle} copy={copy} />
             <BundleQuickAccessSection
               copy={copy}
