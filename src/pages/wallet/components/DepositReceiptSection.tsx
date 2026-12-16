@@ -1,6 +1,6 @@
 import {
   MIN_DEPOSIT_CHARGE,
-  MAX_WALLET_CHARGE,
+  MAX_DEPOSIT_CHARGE,
   DEPOSIT_CHARGE_STEP,
 } from '../constants';
 import React, { useMemo, useRef, useState } from 'react';
@@ -33,7 +33,7 @@ const isValidDepositAmount = (amount: number | ''): amount is number => {
   return (
     typeof amount === 'number' &&
     amount >= MIN_DEPOSIT_CHARGE &&
-    amount <= MAX_WALLET_CHARGE &&
+    amount <= MAX_DEPOSIT_CHARGE &&
     amount % DEPOSIT_CHARGE_STEP === 0
   );
 };

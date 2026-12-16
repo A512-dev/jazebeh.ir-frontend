@@ -7,6 +7,7 @@ import {
 } from './invoicePayload';
 
 const draft: AdminHtmlInvoiceDraft = {
+  invoiceNumber: '',
   date: '۱۴۰۵-۰۲-۰۳',
   sellerName: 'Seller',
   sellerNationalId: '00123',

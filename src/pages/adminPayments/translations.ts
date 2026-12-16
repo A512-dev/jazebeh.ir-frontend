@@ -38,6 +38,7 @@ export interface AdminPaymentsCopy {
   errors: {
     listCustomersFailed: string;
     chargeFailed: string;
+    idempotencyKeyReused: string;
     previewFailed: string;
     amountNotMultiple: string;
   };
@@ -167,6 +168,12 @@ export interface AdminPaymentsCopy {
       documentTitle: string;
       invoiceNumber: string;
       date: string;
+      edit: string;
+      invoiceNumberConflict: string;
+      invalidInvoiceNumber: string;
+      invalidInvoiceDate: string;
+      invalidInvoice: string;
+      immutableField: string;
       seller: string;
       buyer: string;
       name: string;
@@ -218,6 +225,9 @@ export interface AdminPaymentsCopy {
       unavailable: string;
       submit: string;
       submitting: string;
+      update: string;
+      updating: string;
+      updated: string;
       close: string;
       manualOverride: string;
       useCalculated: string;
@@ -303,6 +313,8 @@ const en: AdminPaymentsCopy = {
   errors: {
     listCustomersFailed: 'Failed to retrieve customers list.',
     chargeFailed: 'Wallet charging by admin failed.',
+    idempotencyKeyReused:
+      'This request key has already been used for a different charge. Refresh the page to generate a new key before making another deposit.',
     previewFailed: 'Wallet charge impact preview failed.',
     amountNotMultiple: `Amount before tax must be a multiple of ${ADMIN_CHARGE_INCREMENT.toLocaleString('en-US')} Toman.`,
   },
@@ -437,9 +449,16 @@ const en: AdminPaymentsCopy = {
     htmlInvoice: {
       openModal: 'Create HTML invoice',
       editorTitle: 'HTML Invoice',
-      documentTitle: 'Pro Forma Invoice',
+      documentTitle: 'Invoice',
       invoiceNumber: 'Invoice number',
       date: 'Date',
+      edit: 'Edit invoice number and date',
+      invoiceNumberConflict: 'Invoice number is already in use.',
+      invalidInvoiceNumber:
+        'Enter a positive whole invoice number within the signed 64-bit range.',
+      invalidInvoiceDate: 'Enter a date in YYYY-MM-DD format.',
+      invalidInvoice: 'Check the invoice number and date and try again.',
+      immutableField: 'The transaction association cannot be changed.',
       seller: 'Seller details',
       buyer: 'Buyer details',
       name: 'Person / company',
@@ -496,6 +515,9 @@ const en: AdminPaymentsCopy = {
       unavailable: 'Unavailable',
       submit: 'Submit HTML invoice',
       submitting: 'Saving…',
+      update: 'Update invoice details',
+      updating: 'Updating…',
+      updated: 'Invoice details updated.',
       close: 'Close',
       manualOverride: 'Manual override',
       useCalculated: 'Use calculated value',
@@ -582,6 +604,8 @@ const fa: AdminPaymentsCopy = {
   errors: {
     listCustomersFailed: 'دریافت لیست مشتریان ناموفق بود.',
     chargeFailed: 'شارژ کیف پول توسط ادمین ناموفق بود.',
+    idempotencyKeyReused:
+      'این شناسهٔ درخواست قبلاً برای شارژ دیگری استفاده شده است. برای ایجاد شناسهٔ جدید و انجام شارژ دیگری، صفحه را تازه‌سازی کنید.',
     previewFailed: 'پیش‌نمایش اثر شارژ کیف پول ناموفق بود.',
     amountNotMultiple: `مبلغ قبل از مالیات باید مضربی از ${ADMIN_CHARGE_INCREMENT.toLocaleString('fa-IR')} تومان باشد.`,
   },
@@ -714,9 +738,16 @@ const fa: AdminPaymentsCopy = {
     htmlInvoice: {
       openModal: 'ایجاد فاکتور HTML',
       editorTitle: 'فاکتور HTML',
-      documentTitle: 'پیش‌فاکتور فروش کالا و خدمات',
+      documentTitle: 'صورتحساب فروش کالا و خدمات',
       invoiceNumber: 'شماره فاکتور',
       date: 'تاریخ',
+      edit: 'ویرایش شماره و تاریخ فاکتور',
+      invoiceNumberConflict: 'این شماره فاکتور قبلاً استفاده شده است.',
+      invalidInvoiceNumber:
+        'شماره فاکتور باید عدد صحیح مثبت در محدوده عدد صحیح ۶۴ بیتی باشد.',
+      invalidInvoiceDate: 'تاریخ را با قالب YYYY-MM-DD وارد کنید.',
+      invalidInvoice: 'شماره فاکتور و تاریخ را بررسی و دوباره تلاش کنید.',
+      immutableField: 'اتصال فاکتور به تراکنش قابل تغییر نیست.',
       seller: 'مشخصات فروشنده',
       buyer: 'مشخصات خریدار',
       name: 'نام شخص / شرکت',
@@ -770,6 +801,9 @@ const fa: AdminPaymentsCopy = {
       unavailable: 'در دسترس نیست',
       submit: 'ثبت فاکتور HTML',
       submitting: 'در حال ذخیره…',
+      update: 'به‌روزرسانی مشخصات فاکتور',
+      updating: 'در حال به‌روزرسانی…',
+      updated: 'مشخصات فاکتور به‌روزرسانی شد.',
       close: 'بستن',
       manualOverride: 'ورود دستی',
       useCalculated: 'استفاده از مبلغ محاسبه‌شده',

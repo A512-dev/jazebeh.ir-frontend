@@ -4,6 +4,7 @@ import Button from '../../../components/ui/Button';
 import { campaignLevelI18n } from '../../../components/campaign/segment/segmentTranslations';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { apiService } from '../../../services/api';
+import type { ApiResponse } from '../../../services/api';
 import { parseCapacityInput } from '../utils/parseCapacityInput';
 import type {
   ListBundleSmartTargetingTagsParams,
@@ -23,6 +24,8 @@ const reportCopy = {
     missingBundle: 'This campaign has no bundle available for tag performance.',
     missingCampaign: 'This campaign’s tag selection cannot be identified.',
     capacityError: 'Enter a whole number between 0 and {maximum} for capacity.',
+    invalidFilter:
+      'Enter a persona score and CTR percentages from 0 to 100.',
     noResults: 'No tags match these filters.',
     noSelectedTags: 'No selected tags available',
     loadingMore: 'Loading more selected tags…',
@@ -52,6 +55,7 @@ const reportCopy = {
       'اطلاعات کمپین برای نمایش عملکرد برچسب‌های این ارسال موجود نیست.',
     missingCampaign: 'انتخاب برچسب این ارسال قابل شناسایی نیست.',
     capacityError: 'برای ظرفیت، عدد صحیحی بین ۰ و {maximum} وارد کنید.',
+    invalidFilter: 'امتیاز پرسونا و درصد CTR باید بین ۰ تا ۱۰۰ باشند.',
     noResults: 'هیچ برچسبی با این فیلترها پیدا نشد.',
     noSelectedTags: 'هیچ برچسب انتخاب‌شده‌ای موجود نیست.',
     loadingMore: 'در حال بارگذاری برچسب‌های انتخاب‌شده بیشتر…',
@@ -114,11 +118,23 @@ interface Props {
   accessToken: string | null;
   /** Stable callback carrying the campaign identity and the latest successful summary. */
   onSelectionSummary?: (update: ReportSelectedTagsSummary | null) => void;
+  loadTags?: (
+    bundleId: number,
+    params: ListBundleSmartTargetingTagsParams,
+    signal: AbortSignal
+  ) => Promise<
+    ApiResponse<
+      import('../../../types/campaign').ListSmartTargetingTagsResponse
+    >
+  >;
 }
 
 interface ReportTagsQuery {
   search: string;
   capacity?: number;
+  min_bundle_persona_fit_score?: number;
+  min_test_phase_avg_ctr?: number;
+  min_overall_avg_ctr?: number;
   sort_by?: SmartTargetingSortBy;
   sort_direction?: 'asc' | 'desc';
 }
@@ -154,6 +170,7 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
   bundleId,
   accessToken,
   onSelectionSummary,
+  loadTags,
 }) => {
   const { language } = useLanguage();
   const isFa = language === 'fa';
@@ -163,6 +180,9 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
   const titleId = useId();
   const [search, setSearch] = useState('');
   const [capacity, setCapacity] = useState('');
+  const [minPersonaFitScore, setMinPersonaFitScore] = useState('');
+  const [minTestPhaseAvgCtr, setMinTestPhaseAvgCtr] = useState('');
+  const [minOverallAvgCtr, setMinOverallAvgCtr] = useState('');
   const [query, setQuery] = useState<ReportTagsQuery>({ search: '' });
   const [rows, setRows] = useState<SmartTargetingTagItem[]>([]);
   const [pagination, setPagination] = useState<PaginationInfo | null>(null);
@@ -185,6 +205,20 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
   const summaryCallbackRef = useRef(onSelectionSummary);
   const parsedCapacity = parseCapacityInput(capacity);
   const validCapacity = capacity.trim() === '' || parsedCapacity !== null;
+  const parseRangeFilter = (value: string, maximum: number) => {
+    if (!value.trim()) return undefined;
+    const number = Number(value);
+    return Number.isFinite(number) && number >= 0 && number <= maximum
+      ? number
+      : null;
+  };
+  const parsedPersonaFitScore = parseRangeFilter(minPersonaFitScore, 100);
+  const parsedTestPhaseAvgCtr = parseRangeFilter(minTestPhaseAvgCtr, 100);
+  const parsedOverallAvgCtr = parseRangeFilter(minOverallAvgCtr, 100);
+  const validRangeFilters =
+    parsedPersonaFitScore !== null &&
+    parsedTestPhaseAvgCtr !== null &&
+    parsedOverallAvgCtr !== null;
   const validBundle = Number.isInteger(bundleId) && Number(bundleId) > 0;
   const campaignUuidValue = campaignUuid.trim();
   const validCampaign = campaignUuidValue !== '';
@@ -195,19 +229,48 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
   }, [onSelectionSummary]);
 
   useEffect(() => {
-    if (!validCapacity) return;
+    if (!validCapacity || !validRangeFilters) return;
     const timer = window.setTimeout(() => {
       const nextSearch = search.trim();
       const nextCapacity =
         capacity.trim() === '' ? undefined : (parsedCapacity ?? undefined);
+      const nextPersonaFitScore = parsedPersonaFitScore ?? undefined;
+      const nextTestPhaseAvgCtr =
+        parsedTestPhaseAvgCtr === undefined
+          ? undefined
+          : parsedTestPhaseAvgCtr / 100;
+      const nextOverallAvgCtr =
+        parsedOverallAvgCtr === undefined
+          ? undefined
+          : parsedOverallAvgCtr / 100;
       setQuery(current =>
-        current.search === nextSearch && current.capacity === nextCapacity
+        current.search === nextSearch &&
+        current.capacity === nextCapacity &&
+        current.min_bundle_persona_fit_score === nextPersonaFitScore &&
+        current.min_test_phase_avg_ctr === nextTestPhaseAvgCtr &&
+        current.min_overall_avg_ctr === nextOverallAvgCtr
           ? current
-          : { ...current, search: nextSearch, capacity: nextCapacity }
+          : {
+              ...current,
+              search: nextSearch,
+              capacity: nextCapacity,
+              min_bundle_persona_fit_score: nextPersonaFitScore,
+              min_test_phase_avg_ctr: nextTestPhaseAvgCtr,
+              min_overall_avg_ctr: nextOverallAvgCtr,
+            }
       );
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [search, capacity, parsedCapacity, validCapacity]);
+  }, [
+    search,
+    capacity,
+    parsedCapacity,
+    validCapacity,
+    parsedPersonaFitScore,
+    parsedTestPhaseAvgCtr,
+    parsedOverallAvgCtr,
+    validRangeFilters,
+  ]);
 
   const loadPage = useCallback(
     async (targetPage: number) => {
@@ -223,7 +286,6 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
       else setLoadingMore(true);
 
       try {
-        apiService.setAccessToken(accessToken);
         const params: ListBundleSmartTargetingTagsParams = {
           page: targetPage,
           page_size: PAGE_SIZE,
@@ -232,16 +294,33 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
         };
         if (query.search) params.search = query.search;
         if (query.capacity !== undefined) params.capacity = query.capacity;
+        if (query.min_bundle_persona_fit_score !== undefined)
+          params.min_bundle_persona_fit_score =
+            query.min_bundle_persona_fit_score;
+        if (query.min_test_phase_avg_ctr !== undefined)
+          params.min_test_phase_avg_ctr = query.min_test_phase_avg_ctr;
+        if (query.min_overall_avg_ctr !== undefined)
+          params.min_overall_avg_ctr = query.min_overall_avg_ctr;
         if (query.sort_by) {
           params.sort_by = query.sort_by;
           params.sort_direction = query.sort_direction || 'desc';
         }
 
-        const response = await apiService.listBundleSmartTargetingTags(
-          Number(bundleId),
-          params,
-          controller.signal
-        );
+        let response;
+        if (loadTags) {
+          response = await loadTags(
+            Number(bundleId),
+            params,
+            controller.signal
+          );
+        } else {
+          apiService.setAccessToken(accessToken);
+          response = await apiService.listBundleSmartTargetingTags(
+            Number(bundleId),
+            params,
+            controller.signal
+          );
+        }
         if (requestSeqRef.current !== seq || controller.signal.aborted) return;
         if (!response.success || !response.data)
           throw new Error('Tag request failed');
@@ -293,7 +372,7 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
         }
       }
     },
-    [accessToken, bundleId, campaignUuidValue, query, ready]
+    [accessToken, bundleId, campaignUuidValue, loadTags, query, ready]
   );
 
   useEffect(() => {
@@ -392,7 +471,12 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
   const controlClass =
     'mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm disabled:bg-gray-100';
   const cellClass = 'px-3 py-2.5 text-center align-middle text-sm';
-  const hasFilters = query.search !== '' || query.capacity !== undefined;
+  const hasFilters =
+    query.search !== '' ||
+    query.capacity !== undefined ||
+    query.min_bundle_persona_fit_score !== undefined ||
+    query.min_test_phase_avg_ctr !== undefined ||
+    query.min_overall_avg_ctr !== undefined;
   const availableTotal = pagination?.total ?? pagination?.total_items ?? 0;
   const busy = initialLoading || loadingMore;
 
@@ -448,6 +532,46 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
             />
           </label>
           <label className='text-sm font-medium'>
+            {labels.minPersonaFitScoreLabel}
+            <input
+              type='number'
+              min={0}
+              max={100}
+              step='any'
+              value={minPersonaFitScore}
+              disabled={!evaluationAvailable}
+              onChange={event => setMinPersonaFitScore(event.target.value)}
+              className={controlClass}
+              aria-invalid={parsedPersonaFitScore === null}
+            />
+          </label>
+          <label className='text-sm font-medium'>
+            {labels.minTestPhaseAvgCtrLabel}
+            <input
+              type='number'
+              min={0}
+              max={100}
+              step='any'
+              value={minTestPhaseAvgCtr}
+              onChange={event => setMinTestPhaseAvgCtr(event.target.value)}
+              className={controlClass}
+              aria-invalid={parsedTestPhaseAvgCtr === null}
+            />
+          </label>
+          <label className='text-sm font-medium'>
+            {labels.minOverallAvgCtrLabel}
+            <input
+              type='number'
+              min={0}
+              max={100}
+              step='any'
+              value={minOverallAvgCtr}
+              onChange={event => setMinOverallAvgCtr(event.target.value)}
+              className={controlClass}
+              aria-invalid={parsedOverallAvgCtr === null}
+            />
+          </label>
+          <label className='text-sm font-medium'>
             {labels.sortByLabel}
             <select
               value={query.sort_by || ''}
@@ -494,6 +618,11 @@ const ReportSmartTargetingTagsTable: React.FC<Props> = ({
               '{maximum}',
               Number.MAX_SAFE_INTEGER.toLocaleString(locale)
             )}
+          </p>
+        ) : null}
+        {!validRangeFilters ? (
+          <p role='alert' className='text-sm text-red-600'>
+            {copy.invalidFilter}
           </p>
         ) : null}
       </div>

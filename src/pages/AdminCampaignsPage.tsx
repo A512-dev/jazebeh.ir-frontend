@@ -302,6 +302,7 @@ const AdminCampaignsPage: React.FC = () => {
 
       <CampaignDetailsModal
         campaign={detailsCampaign}
+        language={language}
         copy={copy}
         resolveStatusLabel={resolveStatusLabel}
         formatDateTime={formatDateTime}

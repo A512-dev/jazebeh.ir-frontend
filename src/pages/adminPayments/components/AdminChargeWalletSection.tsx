@@ -62,6 +62,11 @@ const AdminChargeWalletSection: React.FC = () => {
   const [amount, setAmount] = useState('');
   const [adminNote, setAdminNote] = useState('');
   const [idempotencyKey] = useState<string>(() => createIdempotencyKey());
+  const successfulChargeRef = useRef<{
+    customerId: number;
+    amountWithTax: number;
+    adminNote: string;
+  } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [chargeResult, setChargeResult] =
@@ -293,13 +298,21 @@ const AdminChargeWalletSection: React.FC = () => {
     if (!validateSubmission()) return;
 
     const customerId = Number(selectedCustomerId);
-    setSubmitting(true);
-    const res = await adminPaymentsApi.chargeWallet({
+    const chargePayload = {
       customer_id: customerId,
       amount_with_tax: amountWithTax!,
       admin_note: trimmedAdminNote,
       idempotency_key: idempotencyKey,
-    });
+    };
+    const previouslyCharged = successfulChargeRef.current;
+    const reusingKeyForDifferentCharge =
+      previouslyCharged !== null &&
+      (previouslyCharged.customerId !== customerId ||
+        previouslyCharged.amountWithTax !== chargePayload.amount_with_tax ||
+        previouslyCharged.adminNote !== trimmedAdminNote);
+
+    setSubmitting(true);
+    const res = await adminPaymentsApi.chargeWallet(chargePayload);
     setSubmitting(false);
 
     if (!res.success || !res.data) {
@@ -307,12 +320,19 @@ const AdminChargeWalletSection: React.FC = () => {
         res.error?.code,
         language,
         copy,
-        copy.errors.chargeFailed
+        reusingKeyForDifferentCharge
+          ? copy.errors.idempotencyKeyReused
+          : copy.errors.chargeFailed
       );
       showError(msg);
       return;
     }
 
+    successfulChargeRef.current = {
+      customerId,
+      amountWithTax: chargePayload.amount_with_tax,
+      adminNote: trimmedAdminNote,
+    };
     setChargeResult(res.data);
     setShowConfirmation(false);
     showSuccess(res.message || copy.success.chargeSuccess);

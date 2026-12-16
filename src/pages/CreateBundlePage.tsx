@@ -188,9 +188,15 @@ const CreateBundlePage: React.FC = () => {
     if (!createdBundle) {
       return;
     }
+    const bundleId = getCreatedBundleId(createdBundle);
+    if (!bundleId) {
+      showError(copy.messages.missingBundleId, BUNDLE_TOAST_DURATION_MS);
+      return;
+    }
+
     resetBundlesCache();
     showSuccess(copy.messages.createSuccess, BUNDLE_TOAST_DURATION_MS);
-    navigate('/dashboard/bundles');
+    navigate(`/dashboard/bundles/detail?id=${bundleId}`);
   };
 
   return (

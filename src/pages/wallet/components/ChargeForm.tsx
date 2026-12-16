@@ -6,12 +6,13 @@ import {
   formatWalletAmountInput,
   normalizeAmountDigits,
 } from '../utils';
-import { MAX_WALLET_CHARGE } from '../constants';
+import { MAX_DEPOSIT_CHARGE, MAX_GATEWAY_CHARGE } from '../constants';
 
 interface ChargeFormProps {
   amount: number | '';
   inputValue: string;
   error: string;
+  gatewayError?: string;
   depositError?: string;
   onAmountChange: (value: string) => void;
   language: string;
@@ -27,6 +28,7 @@ const ChargeForm: React.FC<ChargeFormProps> = ({
   amount,
   inputValue,
   error,
+  gatewayError,
   depositError,
   onAmountChange,
   onSelectRecommended,
@@ -37,6 +39,7 @@ const ChargeForm: React.FC<ChargeFormProps> = ({
   copy,
   language,
 }) => {
+  const maxDisplayAmount = Math.max(MAX_GATEWAY_CHARGE, MAX_DEPOSIT_CHARGE);
   const updateInput = (
     input: HTMLInputElement,
     value: string,
@@ -143,14 +146,14 @@ const ChargeForm: React.FC<ChargeFormProps> = ({
             }
           }}
           aria-describedby={
-            amount !== '' && amount > 0 && amount <= MAX_WALLET_CHARGE
+            amount !== '' && amount > 0 && amount <= maxDisplayAmount
               ? 'chargeAmountDescription'
               : undefined
           }
           className='w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500'
           placeholder={copy.amountPlaceholder}
         />
-        {amount !== '' && amount > 0 && amount <= MAX_WALLET_CHARGE && (
+        {amount !== '' && amount > 0 && amount <= maxDisplayAmount && (
           <p
             id='chargeAmountDescription'
             className='mt-1 text-sm text-gray-600'
@@ -159,9 +162,9 @@ const ChargeForm: React.FC<ChargeFormProps> = ({
             {formatChargeDescription(amount, language)}
           </p>
         )}
-        {(error || depositError) && (
+        {(error || depositError || gatewayError) && (
           <p className='mt-1 text-sm text-red-600' role='alert'>
-            {error || depositError}
+            {error || depositError || gatewayError}
           </p>
         )}
       </div>
@@ -182,7 +185,7 @@ const ChargeForm: React.FC<ChargeFormProps> = ({
       <div className='pt-2 space-y-2'>
         <Button
           variant='primary'
-          disabled={!!error || amount === ''}
+          disabled={!!error || !!gatewayError || amount === ''}
           className='w-full'
           onClick={onPay}
         >
