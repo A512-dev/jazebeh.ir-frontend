@@ -185,6 +185,8 @@ export interface AdminGetCampaignResponse {
   customer_full_name?: string | null;
   agency_full_name?: string | null;
   target_audience_excel_file_uuid?: string | null;
+  audience_targeting_method?: import('./campaign').AudienceTargetingMethod | string | null;
+  audience_grades?: import('./campaign').AudienceGrade[];
   platform_settings_name?: string | null;
   bundle_id?: number | null;
   bundle_title?: string | null;
@@ -203,6 +205,25 @@ export interface AdminListCampaignsResponse {
   message: string;
   items: AdminGetCampaignResponse[];
   pagination?: AdminPaginationInfo;
+}
+
+export interface AdminCampaignReviewDetail {
+  campaign_id: number;
+  status: string;
+  classification?: string;
+  final_result?: string | null;
+  final_explanation?: string | null;
+  criteria: Array<{
+    code: string;
+    source: string;
+    status: string;
+    description: string;
+    evidence?: string;
+    points: number;
+  }>;
+  preparation_diagnostics: Array<{ code: string; message: string }>;
+  algorithmic?: { decision?: string; explanation?: string; rule_contributions?: Array<{ rule_code: string; decision: string; explanation?: string }> };
+  ai?: { decision?: string; explanation?: string };
 }
 
 // Admin approve/reject responses

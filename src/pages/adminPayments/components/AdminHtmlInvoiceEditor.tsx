@@ -6,7 +6,11 @@ import { AdminTransactionItem } from '../../../types/payments';
 import { AdminPaymentsCopy } from '../translations';
 import { AdminTransactionInvoice } from '../../../types/payments';
 import {
+  isInvoiceDateValid,
+  isInvoiceNumberValid,
   isInvoiceDraftValid,
+  normalizeInvoiceDigits,
+  normalizeInvoiceNumber,
   parseInvoiceAmount,
 } from '../utils/invoicePayload';
 import { PROFORMA_SELLER_DEFAULTS } from '../../wallet/utils/proformaDefaults';
@@ -15,6 +19,7 @@ import { useAdminInvoiceAssets } from '../hooks/useAdminInvoiceAssets';
 import './AdminHtmlInvoiceEditor.css';
 
 export interface AdminHtmlInvoiceDraft {
+  invoiceNumber: string;
   date: string;
   sellerName: string;
   sellerNationalId: string;
@@ -62,6 +67,8 @@ interface AdminHtmlInvoiceEditorProps {
   submitting?: boolean;
   submissionBlocked?: boolean;
   conflictMessage?: string;
+  invoiceNumberConflict?: boolean;
+  submissionError?: string;
   onSubmit?: (
     draft: AdminHtmlInvoiceDraft,
     effectiveAmounts: { subtotal: string; tax: string; payable: string }
@@ -92,6 +99,7 @@ const makeDraft = (
   transaction: AdminTransactionItem,
   language: 'en' | 'fa'
 ): AdminHtmlInvoiceDraft => ({
+  invoiceNumber: '',
   date: todayJalaliTehran(),
   sellerName: PROFORMA_SELLER_DEFAULTS.companyName[language],
   sellerNationalId: PROFORMA_SELLER_DEFAULTS.nationalId,
@@ -117,7 +125,7 @@ const makeDraft = (
         language === 'fa'
           ? 'بازاریابی عملکردی بر پایه پیام کوتاه'
           : 'Jazebeh wallet top-up',
-      serviceCode: '',
+      serviceCode: '2',
       serviceUnit: language === 'fa' ? 'عدد' : 'unit',
       quantity: Number.isSafeInteger(transaction.amount)
         ? calculateQuantity(
@@ -155,6 +163,7 @@ const invoiceToDraft = (
   invoice: AdminTransactionInvoice,
   unavailable: string
 ): AdminHtmlInvoiceDraft => ({
+  invoiceNumber: String(invoice.invoice_number ?? ''),
   date: invoice.invoice_date || '',
   sellerName: invoice.seller_name || '',
   sellerNationalId: invoice.seller_national_id || '',
@@ -413,6 +422,8 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
   submitting = false,
   submissionBlocked = false,
   conflictMessage,
+  invoiceNumberConflict = false,
+  submissionError,
   onSubmit,
   onDraftChange,
   onClose,
@@ -422,12 +433,13 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
     useAdminInvoiceAssets();
   const initialDraft = useMemo(
     () =>
-      savedInvoice
+      draft ||
+      (savedInvoice
         ? invoiceToDraft(
             savedInvoice,
             copy.transactions.htmlInvoice.unavailable
           )
-        : draft || makeDraft(transaction, language),
+        : makeDraft(transaction, language)),
     [
       savedInvoice,
       draft,
@@ -440,12 +452,13 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
 
   useEffect(() => {
     setValue(
-      savedInvoice
-        ? invoiceToDraft(
-            savedInvoice,
-            copy.transactions.htmlInvoice.unavailable
-          )
-        : draft || makeDraft(transaction, language)
+      draft ||
+        (savedInvoice
+          ? invoiceToDraft(
+              savedInvoice,
+              copy.transactions.htmlInvoice.unavailable
+            )
+          : makeDraft(transaction, language))
     );
   }, [
     savedInvoice,
@@ -456,6 +469,18 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
   ]);
 
   const readOnly = Boolean(savedInvoice);
+  const invoiceDateValid = isInvoiceDateValid(value.date);
+  const invoiceNumberValid = isInvoiceNumberValid(
+    value.invoiceNumber,
+    readOnly
+  );
+  const metadataChanged = Boolean(
+    savedInvoice &&
+      (String(savedInvoice.invoice_number) !==
+        normalizeInvoiceNumber(value.invoiceNumber) ||
+        normalizeInvoiceDigits(savedInvoice.invoice_date || '') !==
+          normalizeInvoiceDigits(value.date))
+  );
 
   const update = <K extends keyof AdminHtmlInvoiceDraft>(
     key: K,
@@ -532,7 +557,7 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
           language === 'fa'
             ? 'بازاریابی عملکردی بر پایه پیام کوتاه'
             : 'Jazebeh wallet top-up',
-        serviceCode: '',
+        serviceCode: '2',
         serviceUnit: language === 'fa' ? 'عدد' : 'unit',
         quantity: '',
         unitPrice: '10000000',
@@ -570,13 +595,6 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
             : unavailable,
       }
     : calculatedAmounts(value, language);
-  const invoiceNumber =
-    savedInvoice && Number.isSafeInteger(savedInvoice.invoice_number)
-      ? savedInvoice.invoice_number.toLocaleString(
-          language === 'fa' ? 'fa-IR' : 'en-US'
-        )
-      : unavailable;
-
   return (
     <SatrapDialog
       open
@@ -626,8 +644,31 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
               </div>
               <div className='admin-html-invoice__meta'>
                 <div className='admin-html-invoice__meta-row'>
-                  <span>{copy.transactions.htmlInvoice.invoiceNumber}</span>
-                  <Locked value={savedInvoice ? invoiceNumber : unavailable} />
+                  <label htmlFor='html-invoice-number'>
+                    {copy.transactions.htmlInvoice.invoiceNumber}
+                  </label>
+                  <input
+                    id='html-invoice-number'
+                    className='admin-html-invoice__input'
+                    type='text'
+                    inputMode='numeric'
+                    value={value.invoiceNumber}
+                    placeholder={savedInvoice ? unavailable : ''}
+                    aria-invalid={!invoiceNumberValid || invoiceNumberConflict}
+                    onChange={event =>
+                      update('invoiceNumber', event.target.value)
+                    }
+                  />
+                  {invoiceNumberConflict && (
+                    <span className='text-sm text-red-700' role='alert'>
+                      {copy.transactions.htmlInvoice.invoiceNumberConflict}
+                    </span>
+                  )}
+                  {!invoiceNumberValid && (
+                    <span className='text-sm text-red-700' role='alert'>
+                      {copy.transactions.htmlInvoice.invalidInvoiceNumber}
+                    </span>
+                  )}
                 </div>
                 <div className='admin-html-invoice__meta-row'>
                   <label htmlFor='html-invoice-date'>
@@ -640,10 +681,19 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
                     inputMode='numeric'
                     placeholder='YYYY-MM-DD'
                     value={value.date}
-                    readOnly={readOnly}
                     onChange={event => update('date', event.target.value)}
                   />
+                  {!invoiceDateValid && (
+                    <span className='text-sm text-red-700' role='alert'>
+                      {copy.transactions.htmlInvoice.invalidInvoiceDate}
+                    </span>
+                  )}
                 </div>
+                {submissionError && (
+                  <p className='text-sm text-red-700' role='alert'>
+                    {submissionError}
+                  </p>
+                )}
               </div>
             </header>
 
@@ -1117,19 +1167,26 @@ const AdminHtmlInvoiceEditor: React.FC<AdminHtmlInvoiceEditorProps> = ({
               <Button variant='outline' onClick={onClose}>
                 {copy.transactions.htmlInvoice.close}
               </Button>
-              {!readOnly && (
+              {(!readOnly || metadataChanged) && (
                 <Button
                   disabled={
                     submitting ||
                     submissionBlocked ||
                     !onSubmit ||
-                    !isInvoiceDraftValid(value)
+                    !invoiceDateValid ||
+                    !invoiceNumberValid ||
+                    (!readOnly && !isInvoiceDraftValid(value)) ||
+                    (readOnly && !metadataChanged)
                   }
                   onClick={() => onSubmit?.(value, amounts)}
                 >
                   {submitting
-                    ? copy.transactions.htmlInvoice.submitting
-                    : copy.transactions.htmlInvoice.submit}
+                    ? readOnly
+                      ? copy.transactions.htmlInvoice.updating
+                      : copy.transactions.htmlInvoice.submitting
+                    : readOnly
+                      ? copy.transactions.htmlInvoice.update
+                      : copy.transactions.htmlInvoice.submit}
                 </Button>
               )}
             </div>

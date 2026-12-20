@@ -26,6 +26,14 @@ jest.mock('./wallet/hooks/useWalletHistory', () => ({
     refresh: () => undefined,
   }),
 }));
+jest.mock('./wallet/hooks/useDepositReceipts', () => ({
+  useDepositReceipts: () => ({
+    items: [],
+    loading: false,
+    error: null,
+    refresh: () => undefined,
+  }),
+}));
 jest.mock('./wallet/components/WalletHeader', () => () => null);
 jest.mock('./wallet/components/BalanceSummary', () => () => null);
 jest.mock('./wallet/components/HistoryTable', () => () => null);
@@ -150,7 +158,7 @@ describe('wallet charge submission', () => {
     fireEvent.change(input, { target: { value: digits } });
     expect(input.value.replace(/,/g, '')).toBe(digits);
     expect(
-      screen.getByText('Amount must be at most 2,000,000,000 Toman')
+      screen.getByText('Deposit amount must be at most 8,000,000,000 Toman')
     ).toBeTruthy();
     const pay = screen.getByRole('button', {
       name: 'Pay (Gateway)',
@@ -190,6 +198,12 @@ describe('wallet charge submission', () => {
       '500,000,000',
       '1,000,000,000',
       '2,000,000,000',
+      '3,000,000,000',
+      '4,000,000,000',
+      '5,000,000,000',
+      '6,000,000,000',
+      '7,000,000,000',
+      '8,000,000,000',
     ];
     const buttons = screen
       .getAllByRole('button')
@@ -211,7 +225,9 @@ describe('wallet charge submission', () => {
     fireEvent.change(input, { target: { value: '2000000001' } });
     expect(input.value).toBe('2,000,000,001');
     expect(
-      screen.getByText('Amount must be at most 2,000,000,000 Toman')
+      screen.getByText(
+        'Amounts above 2,000,000,000 Toman can only be paid via deposit receipt'
+      )
     ).toBeTruthy();
     expect(
       (
@@ -223,7 +239,7 @@ describe('wallet charge submission', () => {
     fireEvent.change(input, { target: { value: '99999999999999999999' } });
     expect(input.value).toBe('99,999,999,999,999,999,999');
     expect(
-      screen.getByText('Amount must be at most 2,000,000,000 Toman')
+      screen.getByText('Deposit amount must be at most 8,000,000,000 Toman')
     ).toBeTruthy();
   });
 
@@ -249,7 +265,82 @@ describe('wallet charge submission', () => {
     expect(screen.queryByText(/multiple of/)).toBeNull();
   });
 
-  it('sends a numeric amount with existing tax at the new maximum', async () => {
+  it('allows deposit receipt payments above the gateway cap up to the deposit cap', () => {
+    render(<WalletPage />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '2000100000' } });
+    expect(
+      screen.getByText(
+        'Amounts above 2,000,000,000 Toman can only be paid via deposit receipt'
+      )
+    ).toBeTruthy();
+    expect(screen.getByText('2 billion 100 thousand Toman')).toBeTruthy();
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Pay (Gateway)',
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(true);
+    const deposit = screen.getByRole('button', {
+      name: 'Pay via Deposit Receipt',
+    }) as HTMLButtonElement;
+    expect(deposit.disabled).toBe(false);
+    fireEvent.click(deposit);
+    expect(
+      screen.getByRole('heading', { name: 'Pay via Deposit Receipt' })
+    ).toBeTruthy();
+    expect(
+      screen.queryByText('Deposit amount must be at most 8,000,000,000 Toman')
+    ).toBeNull();
+  });
+
+  it('allows selecting 8 billion from a preset while blocking gateway payment above 2 billion', () => {
+    render(<WalletPage />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.click(
+      screen.getByRole('button', { name: '8,000,000,000 Toman' })
+    );
+    expect(input.value).toBe('8,000,000,000');
+    expect(screen.getByText('8 billion Toman')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Amounts above 2,000,000,000 Toman can only be paid via deposit receipt'
+      )
+    ).toBeTruthy();
+    const gateway = screen.getByRole('button', {
+      name: 'Pay (Gateway)',
+    }) as HTMLButtonElement;
+    expect(gateway.disabled).toBe(true);
+    fireEvent.click(gateway);
+    expect(screen.queryByRole('button', { name: 'Confirm charge' })).toBeNull();
+    const deposit = screen.getByRole('button', {
+      name: 'Pay via Deposit Receipt',
+    }) as HTMLButtonElement;
+    expect(deposit.disabled).toBe(false);
+    fireEvent.click(deposit);
+    expect(
+      screen.getByRole('heading', { name: 'Pay via Deposit Receipt' })
+    ).toBeTruthy();
+  });
+
+  it('rejects deposit receipt payments above the deposit cap', () => {
+    render(<WalletPage />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '8000100000' } });
+    expect(
+      screen.getByText('Deposit amount must be at most 8,000,000,000 Toman')
+    ).toBeTruthy();
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Pay via Deposit Receipt',
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(true);
+  });
+
+  it('sends a numeric amount with existing tax at the gateway maximum', async () => {
     const charge = jest
       .spyOn(apiService, 'startWalletCharge')
       .mockResolvedValue({ success: false, message: 'test error' });

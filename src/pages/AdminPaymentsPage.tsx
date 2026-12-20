@@ -10,12 +10,12 @@ const AdminPaymentsPage: React.FC = () => {
     <div className='p-4'>
       <div className='max-w-5xl mx-auto space-y-4'>
         <AdminChargeWalletSection />
+        <AdminTransactionsSection refreshSignal={transactionsRefreshKey} />
         <AdminDepositReceiptsSection
           onReceiptStatusUpdated={() =>
             setTransactionsRefreshKey(prev => prev + 1)
           }
         />
-        <AdminTransactionsSection refreshSignal={transactionsRefreshKey} />
       </div>
     </div>
   );

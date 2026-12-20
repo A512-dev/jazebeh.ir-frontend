@@ -3,6 +3,7 @@ import { ApiResponse } from './api';
 import { getApiUrl } from '../config/environment';
 import {
   AdminCreateTransactionInvoiceRequest,
+  AdminUpdateTransactionInvoiceRequest,
   AdminDeleteTransactionInvoiceResponse,
   AdminDetachTransactionInvoiceResponse,
   AdminTransactionInvoice,
@@ -69,6 +70,12 @@ export interface AssignmentPage {
   page_size: number;
   has_more: boolean;
 }
+const serializeTransactionInvoicePayload = (payload: object) =>
+  JSON.stringify(payload).replace(
+    /("invoice_number":)("[0-9]+")/,
+    (_match, key: string, quotedNumber: string) =>
+      `${key}${quotedNumber.slice(1, -1)}`
+  );
 
 // Separate storage keys to avoid clash with normal user tokens
 const ADMIN_ACCESS_TOKEN_KEY = 'admin_access_token';
@@ -253,7 +260,10 @@ class AdminApiService {
   private async requestJson<T>(
     endpoint: string,
     options: RequestInit = {},
-    config: { timeoutMs?: number; allowNoContent?: boolean } = {}
+    config: {
+      timeoutMs?: number;
+      allowNoContent?: boolean;
+    } = {}
   ): Promise<ApiResponse<T>> {
     const url = getApiUrl(endpoint);
 
@@ -688,6 +698,8 @@ class AdminApiService {
     limit?: number;
     offset?: number;
     order?: string;
+    page?: number;
+    page_size?: number;
   }): Promise<ApiResponse<any>> {
     const search = new URLSearchParams();
     if (params.status) search.set('status', params.status);
@@ -696,6 +708,12 @@ class AdminApiService {
     if (params.limit) search.set('limit', String(params.limit));
     if (params.offset) search.set('offset', String(params.offset));
     if (params.order) search.set('order', params.order);
+    const usesOffsetPagination =
+      params.limit !== undefined || params.offset !== undefined;
+    if (!usesOffsetPagination && params.page !== undefined)
+      search.set('page', String(params.page));
+    if (!usesOffsetPagination && params.page_size !== undefined)
+      search.set('page_size', String(params.page_size));
     return this.requestJson<any>(
       `/admin/payments/deposit-receipts${search.toString() ? `?${search.toString()}` : ''}`,
       {
@@ -880,7 +898,21 @@ class AdminApiService {
       {
         method: 'POST',
         headers: this.getAdminAuthHeaders(),
-        body: JSON.stringify(payload),
+        body: serializeTransactionInvoicePayload(payload),
+      }
+    );
+  }
+
+  async updateTransactionInvoice(
+    transactionUuid: string,
+    payload: AdminUpdateTransactionInvoiceRequest
+  ): Promise<ApiResponse<AdminTransactionInvoice>> {
+    return this.requestJson<AdminTransactionInvoice>(
+      `/admin/payments/transaction-invoices/${encodeURIComponent(transactionUuid)}`,
+      {
+        method: 'PUT',
+        headers: this.getAdminAuthHeaders(),
+        body: serializeTransactionInvoicePayload(payload),
       }
     );
   }
@@ -1230,19 +1262,135 @@ class AdminApiService {
   }
 
   async getCampaignById(
-    id: number
+    id: number,
+    signal?: AbortSignal
   ): Promise<ApiResponse<import('../types/admin').AdminGetCampaignResponse>> {
     const response = await this.requestJson<
       import('../types/admin').AdminGetCampaignResponse
     >(`/admin/campaigns/${id}`, {
       method: 'GET',
       headers: this.getAdminAuthHeaders('none'),
+      signal,
     });
 
     return this.withFallbackData(
       response,
       {} as import('../types/admin').AdminGetCampaignResponse
     );
+  }
+
+  async getCampaignReview(
+    id: number
+  ): Promise<ApiResponse<import('../types/admin').AdminCampaignReviewDetail>> {
+    return this.requestJson<import('../types/admin').AdminCampaignReviewDetail>(
+      `/admin/campaigns/${id}/review`,
+      { method: 'GET', headers: this.getAdminAuthHeaders('none') }
+    );
+  }
+
+  async getCampaignBundle(id: number, signal?: AbortSignal) {
+    return this.requestJson<import('../types/bundle').GetBundlePayload>(
+      `/admin/campaigns/${encodeURIComponent(String(id))}/bundle`,
+      { method: 'GET', headers: this.getAdminAuthHeaders('none'), signal },
+      {}
+    );
+  }
+
+  async getCampaignActionMetrics(id: number, signal?: AbortSignal) {
+    return this.requestJson<import('../types/campaign').CampaignActionMetric>(
+      `/admin/campaigns/${encodeURIComponent(String(id))}/action-metrics`,
+      { method: 'GET', headers: this.getAdminAuthHeaders('none'), signal },
+      {}
+    );
+  }
+
+  async listBundleSmartTargetingTags(
+    campaignId: number,
+    params: import('../types/campaign').ListBundleSmartTargetingTagsParams,
+    signal?: AbortSignal
+  ) {
+    const query = new URLSearchParams({
+      page: String(params.page),
+      page_size: String(params.page_size),
+    });
+    if (params.search?.trim()) query.set('search', params.search.trim());
+    if (params.capacity !== undefined)
+      query.set('capacity', String(params.capacity));
+    if (params.min_bundle_persona_fit_score !== undefined)
+      query.set(
+        'min_bundle_persona_fit_score',
+        String(params.min_bundle_persona_fit_score)
+      );
+    if (params.min_test_phase_avg_ctr !== undefined)
+      query.set(
+        'min_test_phase_avg_ctr',
+        String(params.min_test_phase_avg_ctr)
+      );
+    if (params.min_overall_avg_ctr !== undefined)
+      query.set('min_overall_avg_ctr', String(params.min_overall_avg_ctr));
+    if (params.min_bundle_persona_fit_score !== undefined)
+      query.set(
+        'min_bundle_persona_fit_score',
+        String(params.min_bundle_persona_fit_score)
+      );
+    if (params.min_test_phase_avg_ctr !== undefined)
+      query.set(
+        'min_test_phase_avg_ctr',
+        String(params.min_test_phase_avg_ctr)
+      );
+    if (params.min_overall_avg_ctr !== undefined)
+      query.set('min_overall_avg_ctr', String(params.min_overall_avg_ctr));
+    if (params.sort_by) query.set('sort_by', params.sort_by);
+    if (params.sort_direction)
+      query.set('sort_direction', params.sort_direction);
+    if (params.selected_campaign_uuid?.trim())
+      query.set('selected_campaign_uuid', params.selected_campaign_uuid.trim());
+    if (params.used_in_campaign !== undefined)
+      query.set('used_in_campaign', String(params.used_in_campaign));
+    return this.requestJson<
+      import('../types/campaign').ListSmartTargetingTagsResponse
+    >(
+      `/admin/campaigns/${encodeURIComponent(String(campaignId))}/smart-targeting/tags?${query.toString()}`,
+      { method: 'GET', headers: this.getAdminAuthHeaders('none'), signal },
+      {}
+    );
+  }
+
+  async exportCampaignReport(id: number, kind: 'report' | 'click') {
+    const endpoint = kind === 'report' ? 'export' : 'click-report';
+    try {
+      const response = await fetch(
+        getApiUrl(
+          `/admin/campaigns/${encodeURIComponent(String(id))}/${endpoint}`
+        ),
+        {
+          method: 'GET',
+          headers: this.getAdminAuthHeaders('none'),
+          signal: AbortSignal.timeout(60000),
+        }
+      );
+      if (!response.ok) {
+        if (response.status === 401) this.handleUnauthorized();
+        const payload = await this.parseJsonResponse(response);
+        const error = this.normalizeErrorPayload(
+          payload,
+          response.status,
+          this.getStatusErrorCode(response.status)
+        );
+        return { success: false, message: error.code };
+      }
+      const blob = await response.blob();
+      const disposition = response.headers.get('Content-Disposition') || '';
+      const match = disposition.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i);
+      return {
+        success: true,
+        message: 'OK',
+        blob,
+        filename: match ? decodeURIComponent(match[1]) : undefined,
+      };
+    } catch {
+      return { success: false, message: 'Failed to export report' };
+    }
   }
 
   async getCustomerDiscountsHistory(

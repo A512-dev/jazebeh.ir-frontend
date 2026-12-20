@@ -82,6 +82,9 @@ const budgetEn = {
     'Send one best-effort test message to your representative mobile number.',
   testMessageSendAction: 'Send Test Message',
   testMessageSending: 'Sending...',
+  testMessageReviewInProgress: 'Review in progress',
+  testMessageIdempotencyConflict: 'This request cannot reuse the previous key because its inputs changed.',
+  testMessageInputsChanged: 'The campaign changed during review, so the preview was stopped.',
   testMessageNoSideEffect:
     'This action does not change campaign state or saved campaign data.',
   testMessageTargetPhoneLabel: 'Target phone number',
@@ -193,6 +196,9 @@ const budgetFa = {
     'یک پیام تست به‌صورت best-effort به شماره نماینده شما ارسال می‌شود.',
   testMessageSendAction: 'ارسال پیام تست',
   testMessageSending: 'در حال ارسال...',
+  testMessageReviewInProgress: 'بررسی در حال انجام است',
+  testMessageIdempotencyConflict: 'به دلیل تغییر ورودی‌ها، این درخواست نمی‌تواند از کلید قبلی استفاده کند.',
+  testMessageInputsChanged: 'کمپین هنگام بررسی تغییر کرد و پیش‌نمایش متوقف شد.',
   testMessageNoSideEffect:
     'این عملیات هیچ تغییری در وضعیت یا داده‌های ذخیره‌شده کمپین ایجاد نمی‌کند.',
   testMessageTargetPhoneLabel: 'شماره مقصد',

@@ -171,7 +171,7 @@ describe('deposit charge limit', () => {
     expect(screen.getByText('مبلغ قابل واریز: ۱۱۰٬۰۰۰٬۰۰۰ تومان')).toBeTruthy();
   });
 
-  it('accepts 2 billion and requests a numeric preview including tax', async () => {
+  it('accepts the deposit receipt maximum and requests a numeric preview including tax', async () => {
     jest
       .spyOn(apiService, 'setAccessToken')
       .mockImplementation(() => undefined);
@@ -183,7 +183,7 @@ describe('deposit charge limit', () => {
         accessToken='token'
         language='en'
         currencyLabel='Toman'
-        amount={2_000_000_000}
+        amount={8_000_000_000}
       />
     );
     const button = screen.getByRole('button', {
@@ -192,14 +192,14 @@ describe('deposit charge limit', () => {
     expect(button.disabled).toBe(false);
     fireEvent.click(button);
     await waitFor(() =>
-      expect(preview).toHaveBeenCalledWith(2_200_000_000, 'EN')
+      expect(preview).toHaveBeenCalledWith(8_800_000_000, 'EN')
     );
     rerender(
       <DepositReceiptSection
         accessToken='token'
         language='en'
         currencyLabel='Toman'
-        amount={2_000_100_000}
+        amount={8_000_100_000}
       />
     );
     expect(button.disabled).toBe(true);

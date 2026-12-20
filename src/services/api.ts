@@ -77,6 +77,7 @@ import {
   ListActiveLineNumbersResponse,
   ListLatestSegmentPriceFactorsResponse,
   GetLastInitiatedCampaignResponse,
+  GetCampaignResponse,
 } from '../types/campaign';
 import {
   SubmitDepositReceiptRequest,
@@ -1225,6 +1226,34 @@ class ApiService {
     );
   }
 
+  async getCampaign(
+    uuid: string,
+    signal?: AbortSignal
+  ): Promise<ApiResponse<GetCampaignResponse>> {
+    if (typeof uuid !== 'string' || !uuid.trim()) {
+      return this.createErrorResponse('INVALID_CAMPAIGN_UUID');
+    }
+
+    // The customer API exposes campaign details through the paginated list.
+    for (let page = 1; ; page += 1) {
+      const response = await this.listCampaigns({ page, limit: 100 }, signal);
+      if (!response.success || !response.data) {
+        return this.createErrorResponse(
+          response.error?.code || 'CAMPAIGN_LOOKUP_FAILED',
+          response.message
+        );
+      }
+      const campaign = response.data.items.find(
+        item => item.uuid === uuid.trim()
+      );
+      if (campaign)
+        return { success: true, message: response.message, data: campaign };
+      if (page >= response.data.pagination.total_pages || signal?.aborted)
+        break;
+    }
+    return this.createErrorResponse('CAMPAIGN_NOT_FOUND');
+  }
+
   async cloneCampaign(
     uuid: string
   ): Promise<ApiResponse<CloneCampaignResponse>> {
@@ -1315,6 +1344,18 @@ class ApiService {
     if (params.capacity !== undefined) {
       query.set('capacity', String(params.capacity));
     }
+    if (params.min_bundle_persona_fit_score !== undefined) {
+      query.set(
+        'min_bundle_persona_fit_score',
+        String(params.min_bundle_persona_fit_score)
+      );
+    }
+    if (params.min_test_phase_avg_ctr !== undefined) {
+      query.set('min_test_phase_avg_ctr', String(params.min_test_phase_avg_ctr));
+    }
+    if (params.min_overall_avg_ctr !== undefined) {
+      query.set('min_overall_avg_ctr', String(params.min_overall_avg_ctr));
+    }
     if (params.sort_by) query.set('sort_by', params.sort_by);
     if (params.sort_direction) {
       query.set('sort_direction', params.sort_direction);
@@ -1322,6 +1363,10 @@ class ApiService {
 
     if (params.selected_campaign_uuid?.trim()) {
       query.set('selected_campaign_uuid', params.selected_campaign_uuid.trim());
+    }
+
+    if (params.used_in_campaign !== undefined) {
+      query.set('used_in_campaign', params.used_in_campaign ? 'true' : 'false');
     }
 
     const path = config.endpoints.bundles.smartTargetingTags.replace(

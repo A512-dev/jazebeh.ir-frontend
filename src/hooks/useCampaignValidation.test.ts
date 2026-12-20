@@ -51,8 +51,6 @@ const createValidCampaign = (): CampaignData => ({
     totalBudget: 100000,
   },
   payment: {
-    paymentMethod: '',
-    termsAccepted: false,
     finalCost: 100000,
     total: 100000,
     hasEnoughBalance: true,
@@ -83,6 +81,16 @@ describe('useCampaignValidation transitions', () => {
     expect(result.current.getStepErrors(1)).toContain(
       'Please select at least one audience score class'
     );
+  });
+
+  it('allows progression from content containing a prohibited term', () => {
+    const campaign = createValidCampaign();
+    campaign.content.text = 'Learn about bitcoin today';
+    const { result } = renderHook(() => useCampaignValidation(campaign, 2));
+
+    expect(result.current.canProceedToNextStep(2)).toBe(true);
+    expect(result.current.isStepAccessible(3)).toBe(true);
+    expect(result.current.getStepErrors(2)).toEqual([]);
   });
 
   it('requires every preceding step before the payment step can finish', () => {

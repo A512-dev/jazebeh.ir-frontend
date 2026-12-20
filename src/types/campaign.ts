@@ -92,8 +92,6 @@ export interface CampaignBudget {
 }
 
 export interface CampaignPayment {
-  paymentMethod: string;
-  termsAccepted: boolean;
   hasEnoughBalance?: boolean; // Track if user has sufficient wallet balance
   finalCost?: number; // Populated by API, not stored in localStorage
   total?: number; // Populated by API, not stored in localStorage
@@ -279,11 +277,16 @@ export interface UnhideCampaignsResponse {
 }
 
 export interface SendCampaignTestMessageResponse {
+  delivery?: string | { accepted?: boolean; status?: string; [key: string]: unknown };
+  review_result?: string | { status?: string; [key: string]: unknown };
+  duplicate?: boolean;
+  review_id?: number | string;
   [key: string]: unknown;
 }
 
 export interface SendCampaignTestMessageRequest {
   target_phone_number: string;
+  idempotency_key: string;
 }
 
 export interface CampaignStep {
@@ -387,6 +390,8 @@ export interface PaginationInfo {
   limit: number;
   total_items: number;
   total_pages: number;
+  /** Available item count; some endpoints report `total` instead of `total_items`. */
+  total?: number;
 }
 
 export interface SmartTargetingTagItem {
@@ -441,6 +446,10 @@ export interface ListSmartTargetingTagsParams {
   page_size: number;
   search?: string;
   capacity?: number;
+  min_bundle_persona_fit_score?: number;
+  /** CTR minimums are sent as ratios (for example, 25% is 0.25). */
+  min_test_phase_avg_ctr?: number;
+  min_overall_avg_ctr?: number;
   sort_by?: SmartTargetingSortBy;
   sort_direction?: SmartTargetingSortDirection;
 }
@@ -448,6 +457,8 @@ export interface ListSmartTargetingTagsParams {
 export interface ListBundleSmartTargetingTagsParams extends ListSmartTargetingTagsParams {
   /** Restrict results to this owned campaign's saved selection in the bundle. */
   selected_campaign_uuid?: string;
+  /** Restrict results to tags reported as used by that campaign. */
+  used_in_campaign?: boolean;
 }
 
 export interface ListSmartTargetingTagsResponse {

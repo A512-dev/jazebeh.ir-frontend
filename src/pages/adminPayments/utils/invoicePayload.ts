@@ -1,4 +1,8 @@
-import type { AdminCreateTransactionInvoiceRequest } from '../../../types/payments';
+import type {
+  AdminCreateTransactionInvoiceRequest,
+  AdminTransactionInvoice,
+  AdminUpdateTransactionInvoiceRequest,
+} from '../../../types/payments';
 import type {
   AdminHtmlInvoiceDraft,
   AdminHtmlInvoiceItemDraft,
@@ -10,6 +14,38 @@ export const normalizeInvoiceDigits = (raw: string) =>
   raw
     .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
     .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+
+const MAX_INVOICE_NUMBER = 9223372036854775807n;
+
+export const normalizeInvoiceNumber = (raw: string) => {
+  const normalized = normalizeInvoiceDigits(raw).trim();
+  if (!/^\d+$/.test(normalized)) return normalized;
+  try {
+    return BigInt(normalized).toString();
+  } catch {
+    return normalized;
+  }
+};
+
+export const isInvoiceDateValid = (raw: string) => {
+  const match = normalizeInvoiceDigits(raw).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return false;
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  return month >= 1 && month <= 12 && day >= 1 && day <= 31;
+};
+
+export const isInvoiceNumberValid = (raw: string, required = false) => {
+  const normalized = normalizeInvoiceNumber(raw);
+  if (!normalized) return !required;
+  if (!/^\d+$/.test(normalized)) return false;
+  try {
+    const value = BigInt(normalized);
+    return value > 0n && value <= MAX_INVOICE_NUMBER;
+  } catch {
+    return false;
+  }
+};
 
 export const parseInvoiceAmount = (raw: string): number | null | undefined => {
   const normalized = normalizeInvoiceDigits(raw).trim();
@@ -44,7 +80,10 @@ const invalidOrMissing = (raw: string) =>
     parseInvoiceAmount(raw)! % 10 !== 0);
 
 export const isInvoiceDraftValid = (draft: AdminHtmlInvoiceDraft) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalizeInvoiceDigits(draft.date))) {
+  if (
+    !isInvoiceDateValid(draft.date) ||
+    !isInvoiceNumberValid(draft.invoiceNumber)
+  ) {
     return false;
   }
 
@@ -133,6 +172,9 @@ export const buildAdminTransactionInvoiceRequest = (
   effectiveAmounts: { subtotal: string; tax: string; payable: string }
 ): AdminCreateTransactionInvoiceRequest => ({
   transaction_uuid: transactionUuid,
+  ...(draft.invoiceNumber.trim()
+    ? { invoice_number: normalizeInvoiceNumber(draft.invoiceNumber) }
+    : {}),
   invoice_date: normalizeInvoiceDigits(draft.date),
   seller_name: draft.sellerName,
   seller_national_id: draft.sellerNationalId,
@@ -159,3 +201,19 @@ export const buildAdminTransactionInvoiceRequest = (
   ),
   items: draft.items.map(itemRequest),
 });
+
+export const buildAdminTransactionInvoiceUpdateRequest = (
+  invoice: AdminTransactionInvoice,
+  draft: AdminHtmlInvoiceDraft
+): AdminUpdateTransactionInvoiceRequest => {
+  const invoiceNumber = normalizeInvoiceNumber(draft.invoiceNumber);
+  const savedInvoiceNumber = String(invoice.invoice_number ?? '');
+  const invoiceDate = normalizeInvoiceDigits(draft.date);
+  const savedInvoiceDate = normalizeInvoiceDigits(invoice.invoice_date || '');
+  return {
+    ...(invoiceNumber !== savedInvoiceNumber
+      ? { invoice_number: invoiceNumber }
+      : {}),
+    ...(invoiceDate !== savedInvoiceDate ? { invoice_date: invoiceDate } : {}),
+  };
+};
