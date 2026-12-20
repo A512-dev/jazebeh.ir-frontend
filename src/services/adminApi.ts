@@ -1,4 +1,5 @@
 import { ApiResponse } from './api';
+
 import { getApiUrl } from '../config/environment';
 import {
   AdminCreateTransactionInvoiceRequest,
@@ -45,6 +46,29 @@ import {
   AdminCreateShortLinksResponse,
   AdminShortLinkUploadJobDTO,
 } from '../types/admin';
+
+export interface AssignmentPair {
+  customer_id: number;
+  line_number_id: number;
+}
+export interface AssignmentResult extends AssignmentPair {
+  status: string;
+}
+export interface AssignmentItem extends AssignmentPair {
+  id: number;
+  line_number: string;
+  name?: string;
+  provider: string;
+  usage_type: string;
+  is_active: boolean | null;
+  created_at: string;
+}
+export interface AssignmentPage {
+  items: AssignmentItem[];
+  page: number;
+  page_size: number;
+  has_more: boolean;
+}
 
 // Separate storage keys to avoid clash with normal user tokens
 const ADMIN_ACCESS_TOKEN_KEY = 'admin_access_token';
@@ -487,6 +511,38 @@ class AdminApiService {
       },
       { allowNoContent: true }
     );
+  }
+
+  async listLineNumberAssignments(
+    params: URLSearchParams
+  ): Promise<ApiResponse<AssignmentPage>> {
+    return this.requestJson<AssignmentPage>(
+      `/admin/line-number-assignments?${params.toString()}`,
+      {
+        method: 'GET',
+        headers: this.getAdminAuthHeaders('none'),
+      }
+    );
+  }
+
+  async changeLineNumberAssignments(
+    method: 'POST' | 'DELETE',
+    items: AssignmentPair[]
+  ): Promise<ApiResponse<{ results: AssignmentResult[] }>> {
+    return this.requestJson('/admin/line-number-assignments', {
+      method,
+      headers: this.getAdminAuthHeaders(),
+      body: JSON.stringify({ items }),
+    });
+  }
+
+  async clearLineNumberAssignments(
+    customerId: number
+  ): Promise<ApiResponse<{ customer_id: number; removed_count: number }>> {
+    return this.requestJson(`/admin/line-number-assignments/${customerId}`, {
+      method: 'DELETE',
+      headers: this.getAdminAuthHeaders(),
+    });
   }
 
   async createLineNumber(

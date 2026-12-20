@@ -432,6 +432,15 @@ class ApiService {
           response.status,
           this.getStatusErrorCode(response.status)
         );
+        // TODO: this doesnt seem the right place to dispatch this event, but we need to do it somewhere central and relevant to the line numbers
+        if (
+          typeof window !== 'undefined' &&
+          ['LINE_NUMBER_NOT_ASSIGNED', 'LINE_NUMBER_UNAVAILABLE'].includes(
+            normalized.code
+          )
+        ) {
+          window.dispatchEvent(new Event('customer-line-access-changed'));
+        }
         return this.createErrorResponse(
           normalized.code,
           normalized.message,
