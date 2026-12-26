@@ -20,6 +20,8 @@ interface AdminDepositReceiptsSectionProps {
   onReceiptStatusUpdated?: () => void;
 }
 
+const beforeTaxAmount = (amount: number) => Math.round(amount / 1.1);
+
 const AdminDepositReceiptsSection: React.FC<
   AdminDepositReceiptsSectionProps
 > = ({ onReceiptStatusUpdated }) => {
@@ -236,7 +238,7 @@ const AdminDepositReceiptsSection: React.FC<
               <div>
                 <dt className='font-medium'>{copy.receipts.table.amount}</dt>
                 <dd>
-                  {item.amount.toLocaleString()} {item.currency}
+                  {beforeTaxAmount(item.amount).toLocaleString()} {item.currency}
                 </dd>
               </div>
               <div>
@@ -358,7 +360,7 @@ const AdminDepositReceiptsSection: React.FC<
               <tr key={item.uuid} className='bg-white'>
                 <td className='px-3 py-2'>{renderCustomerFullName(item)}</td>
                 <td className='px-3 py-2'>
-                  {item.amount.toLocaleString()} {item.currency}
+                  {beforeTaxAmount(item.amount).toLocaleString()} {item.currency}
                 </td>
                 <td className='px-3 py-2 capitalize'>{item.status}</td>
                 <td className='px-3 py-2'>

@@ -734,7 +734,7 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                     {copy.transactions.table.amount}
                   </dt>
                   <dd>
-                    {afterTaxAmount(item.amount).toLocaleString()}{' '}
+                    {item.amount.toLocaleString()}{' '}
                     {item.currency}
                   </dd>
                 </div>
@@ -922,7 +922,7 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                       copy.transactions.customerInfo.missingValue}
                   </td>
                   <td className='px-3 py-2'>
-                    {afterTaxAmount(item.amount).toLocaleString()}{' '}
+                    {item.amount.toLocaleString()}{' '}
                     {item.currency}
                   </td>
                   <td className='px-3 py-2'>
