@@ -11,10 +11,13 @@ import { adminPaymentsApi } from '../api';
 import { downloadBlob } from '../../wallet/utils/download';
 import {
   AdminUpdateDepositReceiptStatusRequest,
+  AdminTransactionItem,
   DepositReceiptItem,
 } from '../../../types/payments';
 import ConfirmationModal from '../../../components/ConfirmationModal';
 import { formatAdminPaymentsDateTime } from '../utils';
+import AdminSavedInvoicePreview, { AdminSavedInvoicePreviewState } from './AdminSavedInvoicePreview';
+import { getWalletCopy } from '../../wallet/translations';
 
 interface AdminDepositReceiptsSectionProps {
   onReceiptStatusUpdated?: () => void;
@@ -35,6 +38,8 @@ const AdminDepositReceiptsSection: React.FC<
   const { showError, showSuccess } = useToast();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selectedNote, setSelectedNote] = useState<string | null>(null);
+  const [invoicePreview, setInvoicePreview] = useState<AdminSavedInvoicePreviewState>({ status: 'closed' });
+  const [receiptTransactions, setReceiptTransactions] = useState<Record<string, AdminTransactionItem>>({});
   const appliedFilters = useRef(JSON.stringify(['', '', '']));
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [langFilter, setLangFilter] = useState<string>('');
@@ -61,6 +66,43 @@ const AdminDepositReceiptsSection: React.FC<
     customer_name: customerName.trim() || undefined,
   });
   useEffect(() => {
+    const unresolved = new Map(
+      items
+        .filter(item => item.status.toLowerCase() === 'approved' && !item.customer_invoice_uuid && (item.transaction_invoice_id == null || !item.transaction_uuid))
+        .map(item => [item.uuid, item])
+    );
+    if (!unresolved.size) {
+      setReceiptTransactions({});
+      return;
+    }
+    let cancelled = false;
+    const loadTransactions = async () => {
+      const matches: Record<string, AdminTransactionItem> = {};
+      let page = 1;
+      try {
+        while (unresolved.size && !cancelled) {
+          const response = await adminPaymentsApi.listTransactions({ page, page_size: 100 });
+          if (!response.success || !response.data) break;
+          for (const transaction of response.data.items || []) {
+            for (const [receiptUuid, receipt] of unresolved) {
+              if (transaction.receipt_uuid === receiptUuid || (receipt.transaction_uuid && transaction.uuid === receipt.transaction_uuid)) {
+                matches[receiptUuid] = transaction;
+                unresolved.delete(receiptUuid);
+              }
+            }
+          }
+          if (!response.data.pagination?.has_next) break;
+          page += 1;
+        }
+      } catch {
+        // Keep matches found before a failed page request.
+      }
+      if (!cancelled) setReceiptTransactions(matches);
+    };
+    void loadTransactions();
+    return () => { cancelled = true; };
+  }, [items]);
+  useEffect(() => {
     const node = loadMoreRef.current;
     if (
       !node ||
@@ -83,6 +125,35 @@ const AdminDepositReceiptsSection: React.FC<
   const renderCustomerFullName = (receipt: DepositReceiptItem) => {
     const fullName = receipt.customer_full_name?.trim();
     return fullName || <span className='text-gray-400'>-</span>;
+  };
+  const openStructuredInvoice = async (uuid: string) => {
+    setInvoicePreview({ status: 'loading', transactionUuid: uuid });
+    try {
+      const response = await adminPaymentsApi.getTransactionInvoice(uuid);
+      if (response.success && response.data) {
+        setInvoicePreview({ status: 'ready', transactionUuid: uuid, invoice: response.data });
+      } else {
+        setInvoicePreview({ status: 'error', transactionUuid: uuid, kind: 'load-failed' });
+      }
+    } catch {
+      setInvoicePreview({ status: 'error', transactionUuid: uuid, kind: 'load-failed' });
+    }
+  };
+  const renderInvoiceActions = (receipt: DepositReceiptItem) => {
+    const transaction = receiptTransactions[receipt.uuid];
+    const transactionUuid = receipt.transaction_uuid || transaction?.uuid;
+    const structuredInvoiceId = receipt.transaction_invoice_id ?? transaction?.transaction_invoice_id;
+    const uploadedInvoiceUuid = receipt.customer_invoice_uuid || transaction?.customer_invoice_uuid;
+    return <div className='flex flex-wrap justify-center gap-2'>
+      {structuredInvoiceId != null && transactionUuid && <Button size='sm' variant='outline' onClick={() => void openStructuredInvoice(transactionUuid)}>{copy.transactions.table.htmlInvoice}</Button>}
+      {uploadedInvoiceUuid && <Button size='sm' variant='outline' onClick={async () => {
+        try {
+          const response = await adminPaymentsApi.downloadMultimediaByAdmin(uploadedInvoiceUuid);
+          if (!response.success || !response.blob) { showError(response.message || copy.transactions.errors.fileViewFailed); return; }
+          downloadBlob(response.blob, response.filename || `invoice-${receipt.uuid}`);
+        } catch { showError(copy.transactions.errors.fileViewFailed); }
+      }}>{copy.transactions.table.invoice}</Button>}
+    </div>;
   };
   const renderNote = (note?: string | null) => {
     if (!note?.trim()) return <span className='text-gray-400'>-</span>;
@@ -297,6 +368,7 @@ const AdminDepositReceiptsSection: React.FC<
                 </div>
               </dl>
             </MobileExpandableFields>
+            {renderInvoiceActions(item)}
             <div className='mt-3 flex flex-wrap gap-2'>
               <Button
                 size='sm'
@@ -351,6 +423,7 @@ const AdminDepositReceiptsSection: React.FC<
                 {copy.receipts.table.note}
               </th>
               <th className='px-3 py-2'>{copy.receipts.table.download}</th>
+              <th className='px-3 py-2'>{copy.transactions.table.invoice}</th>
               <th className='px-3 py-2'>{copy.receipts.table.approve}</th>
               <th className='px-3 py-2'>{copy.receipts.table.reject}</th>
             </tr>
@@ -393,6 +466,7 @@ const AdminDepositReceiptsSection: React.FC<
                     <Download className='h-4 w-4' />
                   </Button>
                 </td>
+                <td className='px-3 py-2'>{renderInvoiceActions(item)}</td>
                 <td className='px-3 py-2'>
                   <Button
                     size='sm'
@@ -417,7 +491,7 @@ const AdminDepositReceiptsSection: React.FC<
             ))}
             {items.length === 0 && !loading && (
               <tr>
-                <td className='px-3 py-4 text-center text-gray-500' colSpan={9}>
+                <td className='px-3 py-4 text-center text-gray-500' colSpan={10}>
                   {copy.receipts.noData}
                 </td>
               </tr>
@@ -444,6 +518,13 @@ const AdminDepositReceiptsSection: React.FC<
         </div>
       )}
 
+      {invoicePreview.status !== 'closed' && <AdminSavedInvoicePreview
+        state={invoicePreview}
+        language={language === 'fa' ? 'fa' : 'en'}
+        copy={getWalletCopy(language).invoicePreview}
+        onClose={() => setInvoicePreview({ status: 'closed' })}
+        onRetry={() => { void openStructuredInvoice(invoicePreview.transactionUuid); }}
+      />}
       <SatrapDialog
         open={selectedNote !== null}
         title={copy.receipts.table.note}

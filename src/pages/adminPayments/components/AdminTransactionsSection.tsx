@@ -21,6 +21,7 @@ import { formatAdminPaymentsDateTime } from '../utils';
 import { getAdminInvoiceLifecycleState } from '../utils/invoiceLifecycle';
 import AdminSavedInvoicePreview from './AdminSavedInvoicePreview';
 import { getWalletCopy } from '../../wallet/translations';
+import { downloadBlob } from '../../wallet/utils/download';
 import AdminHtmlInvoiceEditor, {
   AdminHtmlInvoiceDraft,
 } from './AdminHtmlInvoiceEditor';
@@ -87,6 +88,8 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
     JSON.stringify(['', '', '', DEFAULT_PAGE_SIZE])
   );
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [selectedNote, setSelectedNote] = useState<string | null>(null);
+  const [receiptDownloadUuid, setReceiptDownloadUuid] = useState<string | null>(null);
   const [customerName, setCustomerName] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -128,6 +131,41 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
     uuid: string;
     kind: 'number-conflict' | 'invalid' | 'immutable';
   } | null>(null);
+
+  const renderNote = (note?: string | null) => {
+    if (!note?.trim()) return <span className='text-gray-400'>-</span>;
+    const characters = Array.from(note.replace(/\s+/g, ' ').trim());
+    return (
+      <button
+        type='button'
+        onClick={() => setSelectedNote(note)}
+        className='max-w-full break-words text-start text-primary-700 underline hover:text-primary-900'
+        dir='auto'
+      >
+        {characters.slice(0, 80).join('')}
+        {characters.length > 80 ? '…' : ''}
+      </button>
+    );
+  };
+
+  const downloadReceipt = async (receiptUuid: string) => {
+    if (receiptDownloadUuid) return;
+    setReceiptDownloadUuid(receiptUuid);
+    try {
+      const response = await adminPaymentsApi.downloadDepositReceiptFile(receiptUuid);
+      if (!response.success || !response.blob) {
+        showError(response.message || copy.receipts.errors.downloadFailed);
+        return;
+      }
+      downloadBlob(response.blob, response.filename || `receipt-${receiptUuid}`);
+    } catch {
+      showError(copy.receipts.errors.downloadFailed);
+    } finally {
+      setReceiptDownloadUuid(null);
+    }
+  };
+
+  const receiptDownloadLabel = language === 'fa' ? 'دانلود فیش واریز' : 'Download deposit receipt';
 
   const setInvoiceLookup = useCallback(
     (uuid: string, lookup: InvoiceLookup) => {
@@ -770,9 +808,22 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                       item.customer?.full_name ||
                       copy.transactions.customerInfo.missingValue}
                   </dd>
+                  {item.receipt_method && <dd>{language === 'fa' ? 'فیش واریز' : 'Deposit receipt'}</dd>}
                 </dl>
               </MobileExpandableFields>
+              {item.note?.trim() && (
+                <dl className='mt-2'>
+                  <dt className='font-medium'>{copy.receipts.table.note}</dt>
+                  <dd>{renderNote(item.note)}</dd>
+                </dl>
+              )}
               <div className='mt-3 flex flex-wrap gap-2'>
+                {item.receipt_uuid && (
+                  <Button size='sm' variant='outline' className='min-h-11' disabled={receiptDownloadUuid !== null} onClick={() => void downloadReceipt(item.receipt_uuid!)} aria-label={receiptDownloadLabel} title={receiptDownloadLabel}>
+                    <Download className='h-4 w-4' />
+                    <span>{receiptDownloadLabel}</span>
+                  </Button>
+                )}
                 {(invoiceConflict || invalidFile) && (
                   <span role='status'>
                     {copy.transactions.invoice.associationConflict}
@@ -879,6 +930,8 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
               <th className='px-3 py-2'>
                 {copy.transactions.table.customerId}
               </th>
+              <th className='px-3 py-2'>{copy.receipts.table.note}</th>
+              <th className='px-3 py-2'>{language === 'fa' ? 'فیش واریز' : 'Deposit receipt'}</th>
               <th className='px-3 py-2'>{copy.transactions.table.amount}</th>
               <th className='px-3 py-2'>
                 {copy.transactions.table.customerInfo}
@@ -920,6 +973,17 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                     {item.customer_full_name ||
                       item.customer?.full_name ||
                       copy.transactions.customerInfo.missingValue}
+                    {item.receipt_method && <div>{language === 'fa' ? 'فیش واریز' : 'Deposit receipt'}</div>}
+                  </td>
+                  <td className='px-3 py-2 max-w-xs whitespace-pre-wrap break-words' dir='auto'>
+                    {renderNote(item.note)}
+                  </td>
+                  <td className='px-3 py-2'>
+                    {item.receipt_uuid ? (
+                      <Button size='sm' variant='outline' disabled={receiptDownloadUuid !== null} onClick={() => void downloadReceipt(item.receipt_uuid!)} aria-label={receiptDownloadLabel} title={receiptDownloadLabel}>
+                        <Download className='h-4 w-4' />
+                      </Button>
+                    ) : <span className='text-gray-400'>-</span>}
                   </td>
                   <td className='px-3 py-2'>
                     {item.amount.toLocaleString()}{' '}
@@ -1039,7 +1103,7 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
             })}
             {data.items.length === 0 && !loading && (
               <tr>
-                <td className='px-3 py-4 text-center text-gray-500' colSpan={6}>
+                <td className='px-3 py-4 text-center text-gray-500' colSpan={8}>
                   {copy.transactions.errors.noData}
                 </td>
               </tr>
@@ -1071,6 +1135,19 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
           {copy.transactions.nextPage}
         </button>
       </div>
+
+      <SatrapDialog
+        open={selectedNote !== null}
+        title={copy.receipts.table.note}
+        closeLabel={copy.receipts.cancel}
+        presentation='sheet'
+        desktopMaxWidthClassName='sm:max-w-md'
+        onClose={() => setSelectedNote(null)}
+      >
+        <p className='whitespace-pre-wrap break-words' dir='auto'>
+          {selectedNote}
+        </p>
+      </SatrapDialog>
 
       <ConfirmationModal
         isOpen={!!selectedTx}
