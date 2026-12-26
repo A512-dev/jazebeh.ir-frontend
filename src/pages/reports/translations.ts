@@ -5,11 +5,13 @@ export interface ReportsTranslations {
   filterByBundle: string;
   filterByCampaign: string;
   filterByPhase: string;
+  filterByStatus: string;
   filterByPlatform: string;
   filterByStartDate: string;
   filterByEndDate: string;
   bundleAll: string;
   phaseAll: string;
+  statusAll: string;
   phaseTest: string;
   phaseExecution: string;
   bundleLoading: string;
@@ -273,11 +275,13 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
     filterByBundle: 'Bundle Title',
     filterByCampaign: 'Campaign Title',
     filterByPhase: 'Phase',
+    filterByStatus: 'Status',
     filterByPlatform: 'Platform',
     filterByStartDate: 'Start Date',
     filterByEndDate: 'End Date',
     bundleAll: 'All bundles',
     phaseAll: 'All phases',
+    statusAll: 'All statuses',
     phaseTest: 'Test',
     phaseExecution: 'Execution',
     bundleLoading: 'Loading bundles...',
@@ -568,11 +572,13 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
     filterByBundle: 'عنوان کمپین',
     filterByCampaign: 'عنوان ارسال',
     filterByPhase: 'فاز',
+    filterByStatus: 'وضعیت',
     filterByPlatform: 'کانال ارسال',
     filterByStartDate: 'از تاریخ',
     filterByEndDate: 'تا تاریخ',
     bundleAll: 'همه کمپین‌ها',
     phaseAll: 'همه فازها',
+    statusAll: 'همه وضعیت‌ها',
     phaseTest: 'تست',
     phaseExecution: 'اجرا',
     bundleLoading: 'در حال بارگذاری کمپین‌ها...',
