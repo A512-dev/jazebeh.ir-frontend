@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BellRing, Download, LoaderCircle } from 'lucide-react';
 import Button from '../../../components/ui/Button';
-import SatrapDialog from '../../../components/admin/SatrapDialog';
 import { useTranslation } from '../../../hooks/useTranslation';
 import { TransactionHistoryItem } from '../../../types/payments';
 import apiService from '../../../services/api';
@@ -101,40 +100,10 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
   const { t } = useTranslation();
   const { showError, showSuccess } = useToast();
   const [loadingActionId, setLoadingActionId] = useState<string | null>(null);
-  const [receiptLoadingId, setReceiptLoadingId] = useState<string | null>(null);
-  const [selectedNote, setSelectedNote] = useState<string | null>(null);
   const notificationPendingRef = useRef(false);
   const structuredInvoiceRequestRef = useRef<AbortController | null>(null);
   const previousAccessTokenRef = useRef(accessToken);
   const rows = useMemo(() => buildHistoryRows(items), [items]);
-
-  const downloadReceipt = async (receiptUuid: string) => {
-    if (!accessToken || receiptLoadingId) return;
-    setReceiptLoadingId(receiptUuid);
-    apiService.setAccessToken(accessToken);
-    try {
-      const response = await apiService.downloadDepositReceiptFile(receiptUuid);
-      if (!response.success || !response.blob) {
-        showError(response.message || copy.depositDownloadFile);
-        return;
-      }
-      downloadBlob(response.blob, response.filename || `receipt-${receiptUuid}`);
-    } catch {
-      showError(copy.depositDownloadFile);
-    } finally {
-      setReceiptLoadingId(null);
-    }
-  };
-
-  const renderNote = (note?: string | null) => {
-    if (!note?.trim()) return <span className='text-gray-400'>-</span>;
-    const characters = Array.from(note.replace(/\s+/g, ' ').trim());
-    return (
-      <button type='button' className='max-w-full break-words text-start text-primary-700 underline hover:text-primary-900' dir='auto' onClick={() => setSelectedNote(note)}>
-        {characters.slice(0, 80).join('')}{characters.length > 80 ? '…' : ''}
-      </button>
-    );
-  };
 
   useEffect(() => {
     if (previousAccessTokenRef.current === accessToken) return;
@@ -416,12 +385,6 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
                 {copy.table.kind}
               </th>
               <th className='px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider'>
-                {copy.depositColumnNote}
-              </th>
-              <th className='px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider'>
-                {language === 'fa' ? 'فیش واریز' : 'Deposit receipt'}
-              </th>
-              <th className='px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider'>
                 {copy.table.amount}
               </th>
               <th className='px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider'>
@@ -432,14 +395,14 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
           <tbody className='bg-white divide-y divide-gray-200'>
             {error && (
               <tr>
-                <td colSpan={7} className='px-4 py-6 text-center text-red-600'>
+                <td colSpan={5} className='px-4 py-6 text-center text-red-600'>
                   {error}
                 </td>
               </tr>
             )}
             {!error && rows.length === 0 && !loading && (
               <tr>
-                <td colSpan={7} className='px-4 py-6 text-center text-gray-500'>
+                <td colSpan={5} className='px-4 py-6 text-center text-gray-500'>
                   {copy.table.noTransactions}
                 </td>
               </tr>
@@ -456,14 +419,6 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
                   <td className='px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center'>
                     {kindLabel(row.kind)}
                     {row.source.receipt_method && <div>{language === 'fa' ? 'فیش واریز' : 'Deposit receipt'}</div>}
-                  </td>
-                  <td className='px-4 py-3 text-sm text-center max-w-xs'>{renderNote(row.source.note)}</td>
-                  <td className='px-4 py-3 text-sm text-center'>
-                    {row.source.receipt_uuid ? (
-                      <Button size='sm' variant='outline' onClick={() => void downloadReceipt(row.source.receipt_uuid!)} disabled={!accessToken || receiptLoadingId !== null} aria-label={language === 'fa' ? 'دانلود فیش واریز' : 'Download deposit receipt'} title={language === 'fa' ? 'دانلود فیش واریز' : 'Download deposit receipt'}>
-                        <Download className='h-4 w-4' />
-                      </Button>
-                    ) : <span className='text-gray-400'>-</span>}
                   </td>
                   <td className='px-4 py-3 whitespace-nowrap text-sm text-gray-900 text-center'>
                     {`${row.amount.toLocaleString()} ${currencyLabel}`}
@@ -495,9 +450,6 @@ const HistoryTable: React.FC<HistoryTableProps> = ({
           </tbody>
         </table>
       </div>
-      <SatrapDialog open={selectedNote !== null} title={copy.depositColumnNote} closeLabel={copy.close} presentation='sheet' desktopMaxWidthClassName='sm:max-w-md' onClose={() => setSelectedNote(null)}>
-        <p className='whitespace-pre-wrap break-words' dir='auto'>{selectedNote}</p>
-      </SatrapDialog>
       <div className='flex justify-between items-center mt-4'>
         <Button
           variant='outline'

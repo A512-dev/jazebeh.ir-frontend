@@ -1955,9 +1955,13 @@ class ApiService {
   }
 
   async listDepositReceipts(
-    lang?: string
+    lang?: string,
+    page = 1,
+    pageSize = 10
   ): Promise<ApiResponse<ListDepositReceiptsResponse>> {
-    const query = lang ? `?lang=${encodeURIComponent(lang)}` : '';
+    const params = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+    if (lang) params.set('lang', lang);
+    const query = `?${params.toString()}`;
     return this.request<ListDepositReceiptsResponse>(
       `/payments/deposit-receipts${query}`,
       {

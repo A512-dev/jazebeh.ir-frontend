@@ -17,11 +17,10 @@ import { useAdminTransactions } from '../hooks/useAdminTransactions';
 import { AdminTransactionItem } from '../../../types/payments';
 import { AdminTransactionInvoice } from '../../../types/payments';
 import { adminPaymentsApi } from '../api';
-import { formatAdminPaymentsDateTime } from '../utils';
+import { formatAdminPaymentsDateTime, formatAdminPaymentsRial } from '../utils';
 import { getAdminInvoiceLifecycleState } from '../utils/invoiceLifecycle';
 import AdminSavedInvoicePreview from './AdminSavedInvoicePreview';
 import { getWalletCopy } from '../../wallet/translations';
-import { downloadBlob } from '../../wallet/utils/download';
 import AdminHtmlInvoiceEditor, {
   AdminHtmlInvoiceDraft,
 } from './AdminHtmlInvoiceEditor';
@@ -89,7 +88,6 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
   );
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selectedNote, setSelectedNote] = useState<string | null>(null);
-  const [receiptDownloadUuid, setReceiptDownloadUuid] = useState<string | null>(null);
   const [customerName, setCustomerName] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -147,25 +145,6 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
       </button>
     );
   };
-
-  const downloadReceipt = async (receiptUuid: string) => {
-    if (receiptDownloadUuid) return;
-    setReceiptDownloadUuid(receiptUuid);
-    try {
-      const response = await adminPaymentsApi.downloadDepositReceiptFile(receiptUuid);
-      if (!response.success || !response.blob) {
-        showError(response.message || copy.receipts.errors.downloadFailed);
-        return;
-      }
-      downloadBlob(response.blob, response.filename || `receipt-${receiptUuid}`);
-    } catch {
-      showError(copy.receipts.errors.downloadFailed);
-    } finally {
-      setReceiptDownloadUuid(null);
-    }
-  };
-
-  const receiptDownloadLabel = language === 'fa' ? 'دانلود فیش واریز' : 'Download deposit receipt';
 
   const setInvoiceLookup = useCallback(
     (uuid: string, lookup: InvoiceLookup) => {
@@ -772,8 +751,7 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                     {copy.transactions.table.amount}
                   </dt>
                   <dd>
-                    {item.amount.toLocaleString()}{' '}
-                    {item.currency}
+                    {formatAdminPaymentsRial(item.amount, language)}
                   </dd>
                 </div>
                 <div>
@@ -818,12 +796,6 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                 </dl>
               )}
               <div className='mt-3 flex flex-wrap gap-2'>
-                {item.receipt_uuid && (
-                  <Button size='sm' variant='outline' className='min-h-11' disabled={receiptDownloadUuid !== null} onClick={() => void downloadReceipt(item.receipt_uuid!)} aria-label={receiptDownloadLabel} title={receiptDownloadLabel}>
-                    <Download className='h-4 w-4' />
-                    <span>{receiptDownloadLabel}</span>
-                  </Button>
-                )}
                 {(invoiceConflict || invalidFile) && (
                   <span role='status'>
                     {copy.transactions.invoice.associationConflict}
@@ -931,7 +903,6 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                 {copy.transactions.table.customerId}
               </th>
               <th className='px-3 py-2'>{copy.receipts.table.note}</th>
-              <th className='px-3 py-2'>{language === 'fa' ? 'فیش واریز' : 'Deposit receipt'}</th>
               <th className='px-3 py-2'>{copy.transactions.table.amount}</th>
               <th className='px-3 py-2'>
                 {copy.transactions.table.customerInfo}
@@ -979,15 +950,7 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
                     {renderNote(item.note)}
                   </td>
                   <td className='px-3 py-2'>
-                    {item.receipt_uuid ? (
-                      <Button size='sm' variant='outline' disabled={receiptDownloadUuid !== null} onClick={() => void downloadReceipt(item.receipt_uuid!)} aria-label={receiptDownloadLabel} title={receiptDownloadLabel}>
-                        <Download className='h-4 w-4' />
-                      </Button>
-                    ) : <span className='text-gray-400'>-</span>}
-                  </td>
-                  <td className='px-3 py-2'>
-                    {item.amount.toLocaleString()}{' '}
-                    {item.currency}
+                    {formatAdminPaymentsRial(item.amount, language)}
                   </td>
                   <td className='px-3 py-2'>
                     <Button
@@ -1103,7 +1066,7 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
             })}
             {data.items.length === 0 && !loading && (
               <tr>
-                <td className='px-3 py-4 text-center text-gray-500' colSpan={8}>
+                <td className='px-3 py-4 text-center text-gray-500' colSpan={7}>
                   {copy.transactions.errors.noData}
                 </td>
               </tr>
@@ -1250,8 +1213,7 @@ const AdminTransactionsSection: React.FC<AdminTransactionsSectionProps> = ({
           <div className='space-y-3 text-sm'>
             <div className='rounded-md bg-gray-50 p-3 font-medium text-gray-800'>
               {copy.transactions.customerInfo.transactionAmount}:{' '}
-              {afterTaxAmount(selectedCustomerTx.amount).toLocaleString()}{' '}
-              {selectedCustomerTx.currency}
+              {formatAdminPaymentsRial(afterTaxAmount(selectedCustomerTx.amount), language)}
             </div>
             {[
               {

@@ -49,10 +49,21 @@ const DepositReceiptSection: React.FC<DepositReceiptSectionProps> = ({
   const { showError, showSuccess } = useToast();
   const langCode = (language || 'en').toLowerCase() === 'fa' ? 'FA' : 'EN';
   const copy = useMemo(() => getWalletCopy(language), [language]);
-  const { items, loading, error, refresh } = useDepositReceipts(
+  const { items, loading, loadingMore, error, refresh, pagination, pageSize, setPageSize, hasMore, loadNextPage } = useDepositReceipts(
     accessToken,
     langCode
   );
+
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const node = loadMoreRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined' || !hasMore || loading || loadingMore || error) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) void loadNextPage();
+    }, { rootMargin: '200px' });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, loading, loadingMore, error, loadNextPage]);
 
   const [filePayload, setFilePayload] = useState<FilePayload | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -459,7 +470,7 @@ const DepositReceiptSection: React.FC<DepositReceiptSectionProps> = ({
               </div>
             </article>
           ))}
-          {items.length === 0 && <p className='py-4 text-center text-sm text-gray-500'>{copy.table.noTransactions}</p>}
+          {items.length === 0 && !loading && !error && <p className='py-4 text-center text-sm text-gray-500'>{copy.table.noTransactions}</p>}
         </div>
         <div className='hidden max-w-full overflow-x-auto md:block'>
           <table className='w-full min-w-[900px] table-fixed divide-y divide-gray-200 text-sm text-center'>
@@ -543,7 +554,7 @@ const DepositReceiptSection: React.FC<DepositReceiptSectionProps> = ({
                   <td className='px-3 py-2'>{renderInvoiceActions(item)}</td>
                 </tr>
               ))}
-              {items.length === 0 && (
+              {items.length === 0 && !loading && !error && (
                 <tr>
                   <td
                     className='px-3 py-4 text-center text-gray-500'
@@ -556,6 +567,18 @@ const DepositReceiptSection: React.FC<DepositReceiptSectionProps> = ({
             </tbody>
           </table>
         </div>
+        <div className='flex flex-wrap items-center justify-between gap-2 text-sm text-gray-600'>
+          <label>
+            {langCode === 'FA' ? 'تعداد در هر صفحه' : 'Receipts per page'}{' '}
+            <select value={pageSize} onChange={event => setPageSize(Number(event.target.value))} className='rounded border border-gray-300 p-1'>
+              {[3, 10, 25, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}
+            </select>
+          </label>
+          {pagination && <span>{items.length} / {pagination.total} · {langCode === 'FA' ? 'صفحه' : 'Page'} {pagination.page} / {pagination.total_pages}</span>}
+          {loadingMore && <span>{langCode === 'FA' ? 'در حال بارگذاری…' : 'Loading…'}</span>}
+          {error && <button type='button' className='underline' onClick={() => pagination ? loadNextPage() : refresh()}>{langCode === 'FA' ? 'تلاش مجدد' : 'Retry'}</button>}
+        </div>
+        {hasMore && <div ref={loadMoreRef} aria-hidden='true' />}
       </div>
 
       {proformaPreview && (
