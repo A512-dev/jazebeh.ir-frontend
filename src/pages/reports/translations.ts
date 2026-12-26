@@ -252,9 +252,7 @@ export interface ReportsTranslations {
     exportUnauthorized: string;
     exportForbidden: string;
     exportNotFound: string;
-    actionAtr: string;
     actionCount: string;
-    eligibleDelivered: string;
     campaignAtr: string;
     exportClickReport: string;
     exportingClickReport: string;
@@ -548,9 +546,7 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
       exportUnauthorized: 'You are not authorized. Please log in again.',
       exportForbidden: 'You do not have access to export this campaign report.',
       exportNotFound: 'Campaign report was not found.',
-      actionAtr: 'Campaign ATR',
       actionCount: 'Action count',
-      eligibleDelivered: 'Eligible delivered',
       campaignAtr: 'Campaign ATR',
       exportClickReport: 'Download Campaign Audience Report',
       exportingClickReport: 'Preparing Campaign Audience Report...',
@@ -837,9 +833,7 @@ export const reportsTranslations: Record<'en' | 'fa', ReportsTranslations> = {
       exportUnauthorized: 'احراز هویت ناموفق بود. لطفا دوباره وارد شوید.',
       exportForbidden: 'شما دسترسی لازم برای دریافت خروجی این گزارش را ندارید.',
       exportNotFound: 'گزارش ارسال پیدا نشد.',
-      actionAtr: 'ATR ارسال',
       actionCount: 'تعداد اکشن',
-      eligibleDelivered: 'تحویل‌شده واجد شرایط',
       campaignAtr: 'ATR ارسال',
       exportClickReport: 'دانلود گزارش مخاطبان ارسال',
       exportingClickReport: 'در حال آماده‌سازی گزارش مخاطبان ارسال...',
