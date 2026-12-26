@@ -44,7 +44,7 @@ const ReportsPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const limit = 10;
   const [hasMore, setHasMore] = useState(true);
-  const [orderBy, setOrderBy] = useState<ReportsOrderBy>('newest');
+  const [orderBy, setOrderBy] = useState<ReportsOrderBy>('schedule_time_desc');
 
   const [campaignTitleInput, setCampaignTitleInput] = useState('');
   const [campaignTitleFilter, setCampaignTitleFilter] = useState('');

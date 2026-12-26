@@ -613,6 +613,7 @@ class AdminApiService {
     if (filter.end_date) qs.set('end_date', filter.end_date);
     if (filter.page) qs.set('page', String(filter.page));
     if (filter.limit) qs.set('limit', String(filter.limit));
+    if (filter.orderby) qs.set('orderby', filter.orderby);
     const response = await this.requestJson<AdminListCampaignsResponse>(
       `/admin/campaigns${qs.toString() ? `?${qs.toString()}` : ''}`,
       {

@@ -148,6 +148,7 @@ export interface AdminListCampaignsFilter {
   end_date?: string; // RFC3339 string
   page?: number;
   limit?: number;
+  orderby?: string; // e.g., "schedule_time_desc"
 }
 
 export interface AdminGetCampaignResponse {
